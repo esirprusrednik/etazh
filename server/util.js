@@ -110,13 +110,27 @@ function fem(look) {
 const g = (look, m, f) => (fem(look) ? f : m);
 
 // Герб банды для клиента: собранный (или null — клиент соберёт сам из того, что объединяет, интересов и id)
+// Уровень банды для обода жетона: считает Лига, сюда отдаёт функцию (с минутным кэшем), чтобы герб везде был с одним ободом
+let gangLvl = null;
+const lvlCache = new Map();
+function setGangLevel(fn) { gangLvl = fn; lvlCache.clear(); }
+function lvlOf(gid) {
+  if (!gangLvl || !gid) return 0;
+  const c = lvlCache.get(gid), t = Date.now();
+  if (c && t - c.at < 60000) return c.n;
+  let n = 0;
+  try { n = gangLvl(gid) || 0; } catch {}
+  if (lvlCache.size > 2000) lvlCache.clear();
+  lvlCache.set(gid, { n, at: t });
+  return n;
+}
 function crestPub(row) {
   let crest = null, interests = [];
   try { crest = row.crest ? JSON.parse(row.crest) : null; } catch {}
   try { interests = JSON.parse(row.interests || '[]'); } catch {}
   let style = {};
   try { style = row.style ? JSON.parse(row.style) : {}; } catch {}
-  return { crest, area: row.area || null, interests, style };
+  return { crest, area: row.area || null, interests, style, lvl: lvlOf(row.gid || row.id) };
 }
 
 // ---------- Шифрование текста переписки в базе (AES-256-GCM) ----------
@@ -150,7 +164,7 @@ function unseal(v) {
 }
 
 module.exports = { companyByEmail, setExtraCompanies, companyInfo, seal, unseal,
-  fem, g, crestPub,
+  fem, g, crestPub, setGangLevel,
   now, msk, isAfterCheckinCutoff, isQuietHour,
   b64url, fromB64url, randomToken, sha256, hashEmail, normalizeEmail, emailDomainAllowed, shortCode,
   moderationProblem, cleanText

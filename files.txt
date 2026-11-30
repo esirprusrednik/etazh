@@ -141,6 +141,7 @@ public/art/buoy.webp
 public/art/clink.webp
 public/art/crest/em.webp
 public/art/crest/tops.webp
+public/art/crest/tok.webp
 public/art/coffee.webp
 public/art/cup.webp
 public/art/dice.webp

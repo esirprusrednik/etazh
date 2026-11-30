@@ -5,7 +5,7 @@ import { SHIP_DEFS } from './ships.js';
 import { DUEL_DEFS, SIDE, handSvg, handDuo, dieSvg, tttMark, tttLine, confetti, raincloud } from './duelart.js';
 import * as PR from './practice.js';
 import { seaFxSync } from './seafx.js';
-import { crestSvg, crestOf, autoCrest, randomCrest, CREST_PARTS, TINCTURES, TINCTURE_NAMES, SHAPE_NAMES, DIV_NAMES, CHARGE_NAMES, TOP_NAMES } from './crest.js';
+import { crestSvg, crestOf, autoCrest, randomCrest, CREST_PARTS, TINCTURES, TINCTURE_NAMES, DIV_NAMES, CHARGE_NAMES, TOP_NAMES } from './crest.js';
 
 const $ = (sel) => document.querySelector(sel);
 const root = $('#app');
@@ -4114,7 +4114,7 @@ function renderCrestVote() {
   const total = Math.max(1, a.members);
   return `<section class="card cv">
     <div class="chats-head"><h3>shield Голосуем за герб</h3><span class="small">ещё ${hrs} ч</span></div>
-    <div class="cv-pair"><div>${crestSvg(crestOf(g), { size: 74, full: true })}<span class="small">сейчас</span></div><span class="cv-arrow" aria-hidden="true">→</span><div>${crestSvg(a.crest, { size: 74, full: true, motto: g.motto || g.name })}<span class="small">предлагает ${esc(a.author)}</span></div></div>
+    <div class="cv-pair"><div>${crestSvg(crestOf(g), { size: 74, full: true })}<span class="small">сейчас</span></div><span class="cv-arrow" aria-hidden="true">→</span><div>${crestSvg({ ...a.crest, lvl: crestOf(g).lvl }, { size: 74, full: true, motto: g.motto || g.name })}<span class="small">предлагает ${esc(a.author)}</span></div></div>
     <div class="cv-bar"><span class="za" style="width:${(a.za / total) * 100}%"></span><span class="pr" style="width:${(a.protiv / total) * 100}%"></span></div>
     <div class="small">За — <b>${a.za}</b>, против — <b>${a.protiv}</b> из ${a.members}. Голос тайный. Досрочно решит ${a.needEarly} ${plural(a.needEarly, 'голос', 'голоса', 'голосов')}, иначе через ${hrs} ч — если «за» больше и проголосовала хотя бы треть банды (${a.quorum}).</div>
     <div class="row"><button class="btn grow ${a.my === 1 ? 'green' : ''}" data-act="cv-vote" data-id="${a.id}" data-v="1">thumbUp За${a.my === 1 ? ' ✓' : ''}</button><button class="btn ghost grow ${a.my === -1 ? 'on' : ''}" data-act="cv-vote" data-id="${a.id}" data-v="-1">thumbDown Против${a.my === -1 ? ' ✓' : ''}</button></div>
@@ -4183,26 +4183,23 @@ function crestField(d, ctx) {
     <div class="grow" style="display:flex;flex-direction:column;gap:6px"><span class="small" style="font-weight:600">${d.crest ? 'Собран вручную' : 'Собирается сам — по тому, что вас объединяет, и интересам'}</span>
     <button class="btn small" data-act="crest-open" data-ctx="${ctx}">shield Собрать герб</button></div></div></div>`;
 }
-const CREST_TABS = [['shape', 'Щит'], ['field', 'Поле'], ['charge', 'Фигура'], ['top', 'Навершие']];
+const CREST_TABS = [['field', 'Цвет и узор'], ['charge', 'Фигура'], ['top', 'Украшение']];
 function renderCrestEditor() {
   const e = S.crestEd;
-  const c = e.crest;
-  const tab = e.tab || 'shape';
+  const c = { ...e.crest, lvl: (e.base && crestOf(e.base).lvl) || 0 };
+  const tab = CREST_TABS.some(([id]) => id === e.tab) ? e.tab : 'field';
   const mini = (patch, size = 46) => crestSvg({ ...c, ...patch }, { size });
   const tile = (k, v, name) => `<button class="ava-tile crest-tile ${c[k] === v ? 'on' : ''}" data-act="crest-set" data-k="${k}" data-v="${v}">${mini({ [k]: v })}<span>${esc(name)}</span></button>`;
   const sw = (k) => `<div class="row" style="flex-wrap:wrap;gap:8px">${CREST_PARTS.tincture.map((t) => `<button class="swatch ${c[k] === t ? 'on' : ''}" style="background:${TINCTURES[t][0]}" data-act="crest-set" data-k="${k}" data-v="${t}" title="${TINCTURE_NAMES[t]}" aria-label="${TINCTURE_NAMES[t]}"></button>`).join('')}</div>`;
   const body = {
-    shape: `<div class="ava-tiles">${CREST_PARTS.shape.map((v) => tile('shape', v, SHAPE_NAMES[v])).join('')}</div>`,
-    field: `<div class="field">Основной цвет${sw('c1')}</div><div class="field">Второй цвет${sw('c2')}</div>
-      <div class="field">Деление<div class="ava-tiles">${CREST_PARTS.div.map((v) => tile('div', v, DIV_NAMES[v])).join('')}</div></div>
-      <p class="small" style="margin:0">Правило геральдики: металл (золото, серебро) кладут на цвет, а цвет — на металл. Так герб читается даже в маленьком значке.</p>`,
+    field: `<div class="field">Цвет жетона${sw('c1')}</div><div class="field">Цвет узора${sw('c2')}</div>
+      <div class="field">Узор<div class="ava-tiles">${CREST_PARTS.div.map((v) => tile('div', v, DIV_NAMES[v])).join('')}</div></div>
+      <p class="small" style="margin:0">Обод жетона выбирать не нужно: бронзу, серебро и золото банда получает с уровнем — на 3-м, 5-м и 8-м.</p>`,
     charge: `<div class="field">Цвет фигуры${sw('cc')}</div><div class="ava-tiles crest-charges">${CREST_PARTS.charge.map((v) => tile('charge', v, CHARGE_NAMES[v])).join('')}</div>`,
-    top: `<div class="ava-tiles">${CREST_PARTS.top.map((v) => `<button class="ava-tile crest-tile ${c.top === v ? 'on' : ''}" data-act="crest-set" data-k="top" data-v="${v}">${crestSvg({ ...c, top: v }, { size: 52, full: true })}<span>${TOP_NAMES[v]}</span></button>`).join('')}</div>
-      <div class="chips"><button class="chip ${c.motto !== false ? 'on' : ''}" data-act="crest-set" data-k="motto" data-v="${c.motto !== false ? '0' : '1'}">${c.motto !== false ? '✓ ' : ''}Лента с девизом</button></div>
-      <p class="small" style="margin:0">На ленте — девиз банды (покупается в Лавке), а пока его нет — название.</p>`
+    top: `<div class="ava-tiles">${CREST_PARTS.top.map((v) => `<button class="ava-tile crest-tile ${c.top === v ? 'on' : ''}" data-act="crest-set" data-k="top" data-v="${v}">${crestSvg({ ...c, top: v }, { size: 58, full: true, badge: false })}<span>${TOP_NAMES[v]}</span></button>`).join('')}</div>`
   }[tab];
   return `<div class="ava-ed">
-    <div class="ava-stage crest-stage">${crestSvg(c, { size: 150, full: true, motto: e.mottoText })}
+    <div class="ava-stage crest-stage">${crestSvg(c, { size: 170, full: true })}
       <div class="ava-tools"><button class="tool" data-act="crest-random" aria-label="Случайный герб">dice</button><button class="tool" data-act="crest-auto" aria-label="Подобрать по тому, что объединяет, и интересам" title="По смыслу банды">spark</button></div></div>
     <p class="small" style="margin:0;text-align:center">dice — случайный, spark — по направлению и интересам банды</p>
     <div class="cats" role="tablist">${CREST_TABS.map(([id, label]) => `<button class="cat ${tab === id ? 'on' : ''}" role="tab" aria-selected="${tab === id}" data-act="crest-tab" data-v="${id}">${label}</button>`).join('')}</div>
@@ -4280,7 +4277,7 @@ function renderGangProfile() {
   const cell = (n, a, b) => `<div><b>${n}</b><span>${a}<br>${b}</span></div>`;
   const tl = trophyLine(c.trophies);
   const rows = [['Вступление', `${accT.toLowerCase()} — ${accD}`], c.owner ? ['Владелец', esc(c.owner)] : null, c.officeName ? ['Офис', esc(c.officeName)] : null, tl ? ['Трофеи Лиги', tl] : null].filter(Boolean);
-  return `<div class="gprof" style="--gc:${esc(c.color)}"><div class="g-hero"><span class="g-crest ${auraCls(c)} ${L && L.ring ? 'ring-' + L.ring : ''}">${crestSvg(crestOf(c), { size: 96, full: true })}</span><div class="gh-body"><div class="g-title">${gangName(c)}${c.gold ? ' \uE000crown\uE001' : ''}</div>
+  return `<div class="gprof" style="--gc:${esc(c.color)}"><div class="g-hero"><span class="g-crest ${auraCls(c)}">${crestSvg(crestOf(c), { size: 104, full: true })}</span><div class="gh-body"><div class="g-title">${gangName(c)}${c.gold ? ' \uE000crown\uE001' : ''}</div>
       ${L ? `<div class="gh-lvl"><span class="gh-badge">Уровень ${L.n}</span><span class="gh-num">${L.next ? `${L.xp} / ${L.next}` : `${L.xp} · максимум`}</span></div><div class="gh-xp"><i style="width:${pct}%"></i></div>` : ''}</div></div>
     ${c.legend ? `<div class="g-legend">\uE000crown\uE001 ${esc(c.legend)}</div>` : ''}
     ${c.motto ? `<p class="gp-motto">«${esc(c.motto)}»</p>` : ''}
@@ -4436,7 +4433,7 @@ function renderGang() {
   const tabs = `<div class="g-tabs" role="tablist">${[['crew', 'Свои', reqN], ['life', 'Жизнь', 0], ['chat', 'Чат', tab === 'chat' ? 0 : (S.state && S.state.badges && S.state.badges.chat) || 0]].map(([k, l, n]) => `<button role="tab" aria-selected="${tab === k}" class="${tab === k ? 'on' : ''}" data-act="gang-tab" data-v="${k}">${l}${n ? `<i>${n}</i>` : ''}</button>`).join('')}</div>`;
   const head = `<section class="card g-head" style="${g.gold ? 'border:3px solid #FFC93C' : ''}">
     ${gst(g).cardbg ? `<div class="g-banner ${gst(g).cardbg}" aria-hidden="true"></div>` : ''}
-    <div class="row"><button class="g-who" data-act="gang-profile" data-id="${g.id}" aria-label="Профиль банды «${esc(g.name)}»"><span class="crest-btn ${auraCls(g)} ${g.glevel && g.glevel.ring ? 'ring-' + g.glevel.ring : ''}">${crestSvg(crestOf(g), { size: 78, full: true })}</span><span class="grow" style="min-width:0"><h2 style="margin:0">${gangName(g)} <span class="chev" aria-hidden="true">›</span></h2><span class="small">${v.gang.count}${g.max ? '/' + g.max : ''} ${plural(v.gang.count, 'участник', 'участника', 'участников')}${g.glevel ? ` · уровень ${g.glevel.n}` : ''}</span></span></button>
+    <div class="row"><button class="g-who" data-act="gang-profile" data-id="${g.id}" aria-label="Профиль банды «${esc(g.name)}»"><span class="crest-btn ${auraCls(g)}">${crestSvg(crestOf(g), { size: 84, full: true })}</span><span class="grow" style="min-width:0"><h2 style="margin:0">${gangName(g)} <span class="chev" aria-hidden="true">›</span></h2><span class="small">${v.gang.count}${g.max ? '/' + g.max : ''} ${plural(v.gang.count, 'участник', 'участника', 'участников')}${g.glevel ? ` · уровень ${g.glevel.n}` : ''}</span></span></button>
       ${g.isOwner ? '<button class="icon-btn" data-act="gang-settings" aria-label="Настройки банды">gear</button>' : ''}</div>
     ${tabs}
   </section>`;
@@ -7001,8 +6998,8 @@ const actions = {
     else if (ctx === 'set') { saveGangForm('set'); src = S.gset; }
     else { const g = S.gang.gang; src = { name: g.name, color: g.color, area: g.area, interests: g.interests, crest: g.crest }; }
     const gid = ctx === 'new' ? 0 : S.gang.gang.id;
-    const base = { id: gid, name: src.name || 'Банда', color: src.color, area: src.area, interests: src.interests, crest: src.crest };
-    S.crestEd = { ctx, gid, base, crest: crestOf(base), mottoText: (ctx !== 'new' && S.gang && S.gang.gang.motto) || src.name || 'Банда', tab: 'shape' };
+    const base = { id: gid, name: src.name || 'Банда', color: src.color, area: src.area, interests: src.interests, crest: src.crest, lvl: ctx === 'new' ? 0 : crestOf(S.gang.gang).lvl };
+    S.crestEd = { ctx, gid, base, crest: crestOf(base), mottoText: (ctx !== 'new' && S.gang && S.gang.gang.motto) || src.name || 'Банда', tab: 'field' };
     S.sheet = 'crest'; render();
   },
   'war-new': () => run(async () => {

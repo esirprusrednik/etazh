@@ -19,10 +19,10 @@ const WIN = 3, DRAW = 1;
 const LEVELS = [0, 60, 150, 300, 500, 800, 1200, 1700, 2400, 3200];
 // Что даёт уровень. Слава в казну — за каждый новый уровень: 10 × уровень
 const PERKS = [
-  { at: 3, id: 'calls4', text: '4 зова в час вместо 3' },
-  { at: 5, id: 'silver', text: 'серебряная кайма герба' },
+  { at: 3, id: 'calls4', text: '4 зова в час вместо 3 и бронзовый обод герба' },
+  { at: 5, id: 'silver', text: 'серебряный обод герба' },
   { at: 6, id: 'calls5', text: '5 зовов в час' },
-  { at: 8, id: 'gold', text: 'золотая кайма герба' }
+  { at: 8, id: 'gold', text: 'золотой обод герба' }
 ];
 const levelOfXp = (xp) => { let l = 1; while (l < LEVELS.length && xp >= LEVELS[l]) l++; return l; };
 const COUNT_REASONS = new Set(['checkin', 'home', 'canteen', 'reply', 'signal_confirmed', 'thanks', 'wave', 'sea_win', 'guess', 'quiz', 'food_rate', 'blitz', 'quest', 'quest_all', 'ach', 'gangwar', 'gangwar_team', 'tour_win', 'tour_final']);
@@ -136,8 +136,9 @@ function register(ctx) {
     // Слава в казну за каждый взятый уровень — один раз (казна сама не даст начислить дважды)
     if (treasury && treasury.award) for (let l = 2; l <= lvl; l++) treasury.award(gid, 10 * l, 'level', l);
     return { n: lvl, xp, week, from: LEVELS[lvl - 1], next: LEVELS[lvl] || null, max: LEVELS.length,
-      perks: PERKS.map((x) => ({ ...x, open: lvl >= x.at })), ring: lvl >= 8 ? 'gold' : lvl >= 5 ? 'silver' : null };
+      perks: PERKS.map((x) => ({ ...x, open: lvl >= x.at })), ring: lvl >= 8 ? 'gold' : lvl >= 5 ? 'silver' : lvl >= 3 ? 'bronze' : null };
   }
+  U.setGangLevel((gid) => levelOfXp(xpOf(gid).xp));
   const callsPerHour = (gid) => { const l = levelOfXp(xpOf(gid).xp); return l >= 6 ? 5 : l >= 3 ? 4 : 3; };
 
   // Таблица Лиги: только битвы банд и матчи Кубка, решённые в этот период

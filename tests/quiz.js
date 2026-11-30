@@ -250,7 +250,7 @@ const mskToday = () => new Date(Date.now() + (12 - new Date().getUTCHours()) * 3
     if (!v.set) { console.log('    (блиц сейчас не активен по датам — пропускаю)'); return; }
     assert.equal(v.state, 'new');
     v = (await a.post('/api/blitz/start')).json;
-    assert.equal(v.state, 'play'); assert.ok(v.leftMs > 170000);
+    assert.equal(v.state, 'play'); assert.ok(v.leftMs > v.set.secs * 1000 - 10000, 'время идёт от длины набора этой недели');
     assert.ok(v.question && v.question.options.length === 4 && !('right' in v.question), 'ответ не уходит клиенту');
     const { SETS } = require('../server/blitz');
     const set = SETS.find((x) => x.id === v.set.id);

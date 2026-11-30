@@ -2627,8 +2627,6 @@ main > .top-strip { margin: 6px 0 0; width: 100%; opacity: .8; }
 .g-xp { height: 10px; border-radius: 999px; background: var(--s2); overflow: hidden; }
 .g-xp i { display: block; height: 100%; border-radius: 999px; background: linear-gradient(90deg, var(--violet), #A9D4FF); }
 .g-level li.muted { color: var(--muted); }
-.ring-silver svg { filter: drop-shadow(0 0 3px #B8C2D6) drop-shadow(0 0 1px #8D99B3); }
-.ring-gold svg { filter: drop-shadow(0 0 3px #FFC53D) drop-shadow(0 0 1px #D99400); }
 
 /* Плюс и минус у раскрывающихся блоков, столовая в одну строку, подпись «блиц на весь Этаж» */
 .pm { flex: none; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; background: var(--s2); color: var(--ink); font: 900 18px/1 system-ui, sans-serif; }

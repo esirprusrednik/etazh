@@ -1,44 +1,38 @@
-// Гербы банд: щит из частей — форма, деление поля, два цвета, фигура, навершие и лента с девизом.
-// Щит векторный и «лепится» градиентами; фигуры, навершия и лента — вылепленные картинки (tools/art/README.md).
-// Ключи частей совпадают с CREST в server/catalog.js — сервер проверяет, что пришли только они.
+// Гербы банд: жетон — скруглённый квадрат, как иконка приложения. Цвет, узор вторым цветом, фигура, украшение сверху.
+// Сам жетон и ободы (бронза, серебро, золото — по уровню банды) отрисованы в 3D, фигуры и украшения вылеплены (tools/art/README.md).
+// Цвет и узор кладём под картинку вектором: серое лицо жетона превращено в слой теней и бликов, поэтому любая комбинация собирается на лету.
+// Ключи частей совпадают с CREST в server/catalog.js — сервер проверяет, что пришли только они. Ключ shape остался от щитов и на вид не влияет.
 // Если банда герб не собирала, он собирается сам из того, что объединяет банду, интересов и id — у каждой банды свой.
 
 export const TINCTURES = {
-  gold: ['#F2B705', '#A87C00'], silver: ['#E9EDF3', '#9AA3B5'], red: ['#D7263D', '#8E1424'], blue: ['#2563C9', '#173E80'],
-  green: ['#1F8A4C', '#11552E'], purple: ['#7B3FE4', '#4B2295'], black: ['#1E2433', '#05070C'], orange: ['#F97316', '#A44508'],
-  sky: ['#38BDF8', '#0E7DB0'], pink: ['#EC4899', '#9D1B5E']
+  gold: ['#FFC93C', '#B07A00'], silver: ['#EEF2F8', '#8F9AB0'], red: ['#E5484D', '#96202B'], blue: ['#2F6FE0', '#173E80'],
+  green: ['#22A45D', '#11552E'], purple: ['#8B5CF6', '#4B2295'], black: ['#2B3350', '#05070C'], orange: ['#FF8A1F', '#A44508'],
+  sky: ['#3EC5F5', '#0E7DB0'], pink: ['#F0569F', '#9D1B5E']
 };
 export const TINCTURE_NAMES = { gold: 'Золото', silver: 'Серебро', red: 'Червлень', blue: 'Лазурь', green: 'Зелень', purple: 'Пурпур', black: 'Чернь', orange: 'Апельсин', sky: 'Небо', pink: 'Фуксия' };
 
-// Формы щита в квадрате 100×120
-const SHAPES = {
-  heater: 'M10 10 H90 V55 C90 86 70 101 50 111 C30 101 10 86 10 55 Z',
-  french: 'M10 10 H90 V82 Q90 97 74 99 H60 Q52 100 50 110 Q48 100 40 99 H26 Q10 97 10 82 Z',
-  round: 'M10 10 H90 V64 A40 46 0 0 1 10 64 Z',
-  kite: 'M50 6 C73 8 90 18 90 38 C90 70 69 96 50 113 C31 96 10 70 10 38 C10 18 27 8 50 6 Z',
-  badge: 'M50 5 L89 19 V62 C89 87 71 103 50 113 C29 103 11 87 11 62 V19 Z',
-  swiss: 'M10 12 Q50 2 90 12 V58 C90 88 68 102 50 112 C32 102 10 88 10 58 Z'
-};
-export const SHAPE_NAMES = { heater: 'Классика', french: 'Французский', round: 'Испанский', kite: 'Миндаль', badge: 'Шеврон', swiss: 'Швейцарский' };
+// Формы остались ключами для старых гербов: сервер их принимает, жетон у всех один
+const SHAPES = { heater: 1, french: 1, round: 1, kite: 1, badge: 1, swiss: 1 };
+export const SHAPE_NAMES = { heater: 'Жетон', french: 'Жетон', round: 'Жетон', kite: 'Жетон', badge: 'Жетон', swiss: 'Жетон' };
 
-// Деления поля: что закрашивается вторым цветом
+// Узоры: что закрашивается вторым цветом. Рисуются в квадрате 100×100, который растягивается на лицо жетона
 const DIVS = {
   plain: () => '',
-  pale: (c) => `<rect x="50" y="0" width="60" height="130" fill="${c}"/>`,
-  fess: (c) => `<rect x="0" y="58" width="110" height="70" fill="${c}"/>`,
-  bend: (c) => `<polygon points="0,0 34,0 110,92 110,130 76,130 0,38" fill="${c}"/>`,
-  perbend: (c) => `<polygon points="100,0 100,130 0,130" fill="${c}"/>`,
-  quarterly: (c) => `<rect x="50" y="0" width="60" height="58" fill="${c}"/><rect x="0" y="58" width="50" height="70" fill="${c}"/>`,
-  chevron: (c) => `<polygon points="0,96 50,46 100,96 100,120 50,70 0,120" fill="${c}"/>`,
-  chief: (c) => `<rect x="0" y="0" width="110" height="34" fill="${c}"/>`,
-  cross: (c) => `<rect x="42" y="0" width="16" height="130" fill="${c}"/><rect x="0" y="46" width="110" height="16" fill="${c}"/>`,
-  saltire: (c) => `<polygon points="0,0 14,0 110,116 110,130 96,130 0,14" fill="${c}"/><polygon points="100,0 86,0 -10,116 -10,130 4,130 100,14" fill="${c}"/>`,
-  bars: (c) => [26, 50, 74, 98].map((y) => `<rect x="0" y="${y}" width="110" height="11" fill="${c}"/>`).join(''),
-  paly: (c) => [18, 42, 66].map((x) => `<rect x="${x}" y="0" width="12" height="130" fill="${c}"/>`).join(''),
-  checky: (c) => { let s = ''; for (let y = 0; y < 8; y++) for (let x = 0; x < 7; x++) if ((x + y) % 2) s += `<rect x="${x * 15}" y="${y * 15}" width="15" height="15" fill="${c}"/>`; return s; },
-  bordure: (c) => `<path d="SHAPE" fill="none" stroke="${c}" stroke-width="14"/>`
+  pale: (c) => `<rect x="50" y="-10" width="70" height="130" fill="${c}"/>`,
+  fess: (c) => `<rect x="-10" y="52" width="130" height="70" fill="${c}"/>`,
+  bend: (c) => `<polygon points="-10,76 76,-10 112,-10 112,24 24,112 -10,112" fill="${c}"/>`,
+  perbend: (c) => `<polygon points="110,-10 110,110 -10,110" fill="${c}"/>`,
+  quarterly: (c) => `<rect x="50" y="-10" width="70" height="60" fill="${c}"/><rect x="-10" y="50" width="60" height="70" fill="${c}"/>`,
+  chevron: (c) => `<polygon points="-10,84 50,30 110,84 110,118 50,64 -10,118" fill="${c}"/>`,
+  chief: (c) => `<rect x="-10" y="-10" width="130" height="42" fill="${c}"/>`,
+  cross: (c) => `<rect x="39" y="-10" width="22" height="130" fill="${c}"/><rect x="-10" y="39" width="130" height="22" fill="${c}"/>`,
+  saltire: (c) => `<polygon points="-10,6 6,-10 110,94 110,110 94,110 -10,6" fill="${c}"/><polygon points="110,6 94,-10 -10,94 -10,110 6,110 110,6" fill="${c}"/>`,
+  bars: (c) => [14, 43, 72].map((y) => `<rect x="-10" y="${y}" width="130" height="14" fill="${c}"/>`).join(''),
+  paly: (c) => [14, 43, 72].map((x) => `<rect x="${x}" y="-10" width="14" height="130" fill="${c}"/>`).join(''),
+  checky: (c) => { let s = ''; for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) if ((x + y) % 2) s += `<rect x="${x * 25 - (x ? 0 : 10)}" y="${y * 25 - (y ? 0 : 10)}" width="${x === 0 || x === 3 ? 35 : 25}" height="${y === 0 || y === 3 ? 35 : 25}" fill="${c}"/>`; return s; },
+  bordure: (c) => `<rect x="11" y="11" width="78" height="78" rx="24" fill="none" stroke="${c}" stroke-width="9"/>`
 };
-export const DIV_NAMES = { plain: 'Без деления', pale: 'Рассечён', fess: 'Пересечён', bend: 'Перевязь', perbend: 'Скошен', quarterly: 'Четверочастный', chevron: 'Стропило', chief: 'Глава', cross: 'Крест', saltire: 'Андреевский', bars: 'Пояса', paly: 'Столбы', checky: 'Шахматы', bordure: 'Кайма' };
+export const DIV_NAMES = { plain: 'Без узора', pale: 'Пополам', fess: 'Горизонт', bend: 'Лента', perbend: 'Диагональ', quarterly: 'Четверти', chevron: 'Шеврон', chief: 'Шапка', cross: 'Крест', saltire: 'Икс', bars: 'Полосы', paly: 'Столбы', checky: 'Шахматы', bordure: 'Кольцо' };
 
 // Фигуры: линейные значки 40×40. Рисуем дважды — тёмная подложка и цвет, чтобы читались на любом поле
 const C = {
@@ -80,7 +74,7 @@ const C = {
 };
 export const CHARGE_NAMES = { chart: 'График', search: 'Лупа', gear: 'Шестерня', code: 'Код', coin: 'Рубль', megaphone: 'Рупор', scales: 'Весы', tower: 'Вышка связи', briefcase: 'Портфель', bag: 'Пакет', headset: 'Гарнитура', people: 'Команда', lock: 'Замок', crown: 'Корона', star: 'Звезда', bolt: 'Молния', cup: 'Кофе', book: 'Книга', note: 'Нота', plane: 'Самолёт', ball: 'Мяч', rocket: 'Ракета', flame: 'Пламя', tree: 'Ель', heart: 'Сердце', dice: 'Кубик', film: 'Кино', pizza: 'Пицца', medal: 'Медаль', globe: 'Глобус', snake: 'Питон', wolf: 'Волк', owl: 'Сова', anchor: 'Якорь', sword: 'Меч' };
 
-export const TOP_NAMES = { none: 'Без навершия', crown: 'Корона', laurel: 'Лавры', wings: 'Крылья', stars: 'Звёзды', helm: 'Шлем' };
+export const TOP_NAMES = { none: 'Без украшения', crown: 'Корона', laurel: 'Лавры', wings: 'Крылья', stars: 'Звёзды', helm: 'Шлем' };
 
 // Направления и интересы → фигура для автогерба
 const AREA_CHARGE = { 'Кофейный клуб': 'cup', 'Обеденный отряд': 'pizza', 'Соседи по этажу': 'tower', 'Проектная тусовка': 'rocket', 'Спорт и движ': 'medal',
@@ -113,58 +107,64 @@ export function randomCrest(g, keepCharge = false) {
     charge: keepCharge && g.crest ? g.crest.charge : charges.length && Math.random() < 0.8 ? pick(charges, r()) : pick(Object.keys(C), r()),
     cc: pick(['gold', 'silver', 'gold'], r()), top: pick(Object.keys(TOP_NAMES), r()), motto: true };
 }
-export const crestOf = (g) => ({ ...autoCrest(g), ...(g.crest || {}) });
+// Обод жетона — по уровню банды: с 3-го бронза, с 5-го серебро, с 8-го золото
+export const rimOf = (lvl) => (lvl >= 8 ? 'gold' : lvl >= 5 ? 'silver' : lvl >= 3 ? 'bronze' : 'plain');
+export const crestOf = (g) => ({ ...autoCrest(g), ...(g.crest || {}), lvl: (g.glevel && g.glevel.n) || g.lvl || 0 });
 
-// ----- Объёмный герб («пластилин») -----
-// Щит, деления и цвета остаются векторными — любая из комбинаций собирается на лету; объём дают градиенты и фаска.
-// Фигуры и навершия — вылепленные картинки из атласов /art/crest/*.webp. Фигура серая и красится фильтром в цвет cc.
+// ----- Жетон -----
+// Атлас /art/crest/tok.webp: 4 клетки 320×336 (без обода, бронза, серебро, золото); верхний ряд — тени, блики и сам обод,
+// нижний — силуэт, по которому обрезается цветной слой. face — где у жетона лицо: [x, y, ширина, высота], em — центр и размер фигуры.
+const TOK = { file: '/art/crest/tok.webp', w: 1280, h: 672, cw: 320, ch: 336, order: ['plain', 'bronze', 'silver', 'gold'],
+  plain: { face: [10, 8, 300, 298], em: [160, 153, 204] }, bronze: { face: [33, 31, 252, 251], em: [159, 156, 178] },
+  silver: { face: [34, 33, 249, 252], em: [159, 159, 178] }, gold: { face: [34, 32, 250, 251], em: [159, 158, 178] } };
+// Фигуры: вылепленные серые картинки в атласе, красятся фильтром в цвет cc
 const EM = { file: '/art/crest/em.webp', cell: 160, cols: 6, rows: 6,
   keys: ['chart', 'search', 'gear', 'code', 'coin', 'megaphone', 'scales', 'tower', 'briefcase', 'bag', 'headset', 'people', 'lock', 'crown', 'star', 'bolt', 'cup', 'book',
     'note', 'plane', 'ball', 'rocket', 'flame', 'tree', 'heart', 'dice', 'film', 'pizza', 'medal', 'globe', 'snake', 'wolf', 'owl', 'anchor', 'sword'] };
-// Навершия и лента: [x, y, w, h в атласе, x, y, w, h на гербе]
+// Украшения: [x, y, w, h в атласе, x, y, w, h на жетоне]
 const TOPS = { file: '/art/crest/tops.webp', w: 960, h: 640,
-  crown: [0, 0, 320, 320, 25.5, -29.5, 49, 49], stars: [320, 0, 320, 320, 21.5, -32, 57, 57], helm: [640, 0, 320, 320, 27.5, -28.5, 45, 45],
-  wings: [0, 320, 320, 320, -13.5, -25.5, 127, 127], laurel: [320, 320, 320, 320, -13.5, 2.5, 127, 127], ribbon: [640, 320, 320, 320, 0, 67, 100, 100] };
+  crown: [0, 0, 320, 320, 76, -92, 168, 168], stars: [320, 0, 320, 320, 60, -112, 200, 200], helm: [640, 0, 320, 320, 86, -98, 148, 148],
+  wings: [0, 320, 320, 320, -70, -116, 460, 460], laurel: [320, 320, 320, 320, -50, -44, 420, 420] };
 const atlasImg = (a, [sx, sy, sw, sh, x, y, w, h], extra = '') =>
   `<svg x="${x}" y="${y}" width="${w}" height="${h}" viewBox="${sx} ${sy} ${sw} ${sh}" ${extra}><image href="${a.file}" width="${a.w}" height="${a.h}"/></svg>`;
 const mix = (hex, to, k) => { const a = parseInt(hex.slice(1), 16), b = parseInt(to.slice(1), 16);
   const ch = (sh) => Math.round(((a >> sh) & 255) * (1 - k) + ((b >> sh) & 255) * k);
   return '#' + [16, 8, 0].map((sh) => ch(sh).toString(16).padStart(2, '0')).join(''); };
 
-// size — px; full — с навершием и лентой; motto — текст на ленте
-export function crestSvg(crestIn, { size = 40, full = false, motto = '' } = {}) {
-  const c = crestIn;
-  const shape = SHAPES[c.shape] || SHAPES.heater;
-  const [f1, f1d] = TINCTURES[c.c1] || TINCTURES.blue;
-  const [f2] = TINCTURES[c.c2] || TINCTURES.gold;
-  const div = (DIVS[c.div] || DIVS.plain)(f2).replace('SHAPE', shape);
-  const ei = Math.max(0, EM.keys.indexOf(c.charge in C ? c.charge : 'star'));
-  const cell = [(ei % EM.cols) * EM.cell, Math.floor(ei / EM.cols) * EM.cell, EM.cell, EM.cell, 22, 29, 56, 56];
-  const charge = atlasImg({ file: EM.file, w: EM.cols * EM.cell, h: EM.rows * EM.cell }, cell);
-  const showTop = full && c.top && c.top !== 'none' && TOPS[c.top];
-  const hasRibbon = full && c.motto !== false && !!motto;
-  const ribbon = hasRibbon ? `${atlasImg(TOPS, TOPS.ribbon)}
-      <text x="50" y="113.2" text-anchor="middle" font-family="system-ui,sans-serif" font-weight="900" font-size="${Math.min(8, 84 / Math.max(6, String(motto).length))}" fill="#3A2F1E">${String(motto).replace(/[&<>"]/g, '').slice(0, 22)}</text>` : '';
-  const top0 = showTop && !['wings', 'laurel'].includes(c.top) ? -30 : 0, bottom = hasRibbon ? 137 : c.top === 'laurel' && showTop ? 124 : 120;
-  const vb = full ? `-14 ${top0} 128 ${bottom - top0}` : '5 4 90 114';
-  const w = size, h = Math.round(size * (full ? (bottom - top0) / 128 : 114 / 90));
-  const back = showTop && ['wings', 'laurel'].includes(c.top);
-  const side = mix(f1d, '#000000', 0.25);
+// size — ширина в px; full — с украшением и уровнем (badge: false — без цифры уровня); crest.lvl — уровень банды, от него обод
+export function crestSvg(crestIn, { size = 40, full = false, badge = full } = {}) {
+  const c = crestIn || {};
+  const k1 = TINCTURES[c.c1] ? c.c1 : 'blue', k2 = TINCTURES[c.c2] ? c.c2 : 'gold';
+  const patterned = c.div && c.div !== 'plain' && DIVS[c.div] && k2 !== k1;
+  // Фигура того же цвета, что и поле под ней, пропадает — подменяем на металл
+  let tk = TINCTURES[c.cc] ? c.cc : 'gold';
+  if (tk === 'gold' && k1 === 'orange') tk = 'silver';
+  if (tk === k1 || (patterned && tk === k2 && ['fess', 'pale', 'quarterly', 'perbend', 'checky'].includes(c.div))) tk = ['gold', 'silver'].find((m) => m !== k1 && m !== k2) || 'silver';
+  const rim = rimOf(c.lvl || 0), T = TOK[rim], ti = TOK.order.indexOf(rim);
+  const [fx, fy, fw, fh] = T.face, [ex, ey, es] = T.em;
+  const ei = Math.max(0, EM.keys.indexOf(EM.keys.includes(c.charge) ? c.charge : 'star'));
+  const charge = atlasImg({ file: EM.file, w: EM.cols * EM.cell, h: EM.rows * EM.cell },
+    [(ei % EM.cols) * EM.cell, Math.floor(ei / EM.cols) * EM.cell, EM.cell, EM.cell, ex - es / 2, ey - es / 2, es, es]);
+  const top = full && c.top && c.top !== 'none' && TOPS[c.top] ? c.top : null;
+  const back = top === 'wings' || top === 'laurel';
+  const lvl = full && badge && c.lvl > 0 ? c.lvl : 0;
+  const vb = full ? [-52, top && !back ? -104 : -8, 424, (top === 'laurel' ? 372 : 340) - (top && !back ? -104 : -8)] : [6, 4, 308, 322];
+  const w = size, h = Math.round(size * vb[3] / vb[2]);
   crestDefs();
-  const sk = SHAPES[c.shape] ? c.shape : 'heater', tk = TINCTURES[c.cc] ? c.cc : 'gold';
-  return `<svg class="crest" width="${w}" height="${h}" viewBox="${vb}" aria-hidden="true">
-    ${back ? atlasImg(TOPS, TOPS[c.top]) : ''}
-    <path d="${shape}" fill="${side}" transform="translate(0 4)"/>
-    <g clip-path="url(#crc-${sk})"><rect x="-10" y="-10" width="130" height="140" fill="${f1}"/>${div}
-      <rect x="-10" y="-10" width="130" height="140" fill="url(#crg)"/><rect x="-10" y="-10" width="130" height="140" fill="url(#crh)"/>
-      <path d="${shape}" fill="none" stroke="url(#crb)" stroke-width="${size < 50 ? 9 : 7}" stroke-linejoin="round"/>
-      <g filter="url(#crt-${tk})">${charge}</g></g>
-    ${showTop && !back ? atlasImg(TOPS, TOPS[c.top]) : ''}
-    ${ribbon}
+  return `<svg class="crest" width="${w}" height="${h}" viewBox="${vb.join(' ')}" aria-hidden="true">
+    ${back ? atlasImg(TOPS, TOPS[top]) : ''}
+    <g mask="url(#tkm-${rim})"><rect width="320" height="336" fill="${TINCTURES[k1][0]}"/>
+      ${patterned ? `<g transform="translate(${fx} ${fy}) scale(${fw / 100} ${fh / 100})">${DIVS[c.div](TINCTURES[k2][0])}</g>` : ''}
+      <rect width="320" height="336" fill="url(#tkg)"/></g>
+    ${atlasImg(TOK, [ti * TOK.cw, 0, TOK.cw, TOK.ch, 0, 0, TOK.cw, TOK.ch])}
+    <g filter="url(#crt-${tk})">${charge}</g>
+    ${top && !back ? atlasImg(TOPS, TOPS[top]) : ''}
+    ${lvl ? `<circle cx="292" cy="284" r="44" fill="#fff"/><circle cx="292" cy="284" r="36" fill="url(#tkl)"/>
+      <text x="292" y="${lvl > 9 ? 299 : 301}" text-anchor="middle" font-family="Onest,system-ui,sans-serif" font-weight="900" font-size="${lvl > 9 ? 40 : 48}" fill="#3B2A00">${lvl}</text>` : ''}
   </svg>`;
 }
 
-// Общие для всех гербов градиенты, обрезки по форме щита и фильтры покраски фигуры — один раз на страницу, вне #root
+// Общие для всех гербов маски силуэта, блик и фильтры покраски фигуры — один раз на страницу, вне #root
 function crestDefs() {
   if (typeof document === 'undefined' || document.getElementById('crest-defs')) return;
   const filt = (k, [cc, ccd]) => `<filter id="crt-${k}" x="-15%" y="-15%" width="130%" height="140%" color-interpolation-filters="sRGB">
@@ -173,14 +173,13 @@ function crestDefs() {
       <feBlend in="sh" in2="flat" mode="multiply" result="m"/>
       <feComponentTransfer in="SourceGraphic" result="hi"><feFuncR type="linear" slope="2.6" intercept="-1.9"/><feFuncG type="linear" slope="2.6" intercept="-1.9"/><feFuncB type="linear" slope="2.6" intercept="-1.9"/></feComponentTransfer>
       <feBlend in="hi" in2="m" mode="screen" result="lit"/><feComposite in="lit" in2="SourceAlpha" operator="in" result="fig"/>
-      <feFlood flood-color="${mix(ccd, '#000000', 0.5)}" flood-opacity=".55"/><feComposite in2="SourceAlpha" operator="in"/><feOffset dx="1.2" dy="2.4" result="drop"/>
+      <feFlood flood-color="${mix(ccd, '#000000', 0.55)}" flood-opacity=".5"/><feComposite in2="SourceAlpha" operator="in"/><feOffset dx="3" dy="7" result="o"/><feGaussianBlur in="o" stdDeviation="2.5" result="drop"/>
       <feMerge><feMergeNode in="drop"/><feMergeNode in="fig"/></feMerge></filter>`;
   const el = document.createElement('div');
   el.innerHTML = `<svg id="crest-defs" width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
-    ${Object.entries(SHAPES).map(([k, d]) => `<clipPath id="crc-${k}"><path d="${d}"/></clipPath>`).join('')}
-    <linearGradient id="crg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".30"/><stop offset=".45" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".28"/></linearGradient>
-    <linearGradient id="crb" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".75"/><stop offset=".4" stop-color="#fff" stop-opacity=".12"/><stop offset=".6" stop-color="#000" stop-opacity=".12"/><stop offset="1" stop-color="#000" stop-opacity=".5"/></linearGradient>
-    <radialGradient id="crh" cx=".3" cy=".2" r=".5"><stop offset="0" stop-color="#fff" stop-opacity=".42"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
+    ${TOK.order.map((k, i) => `<mask id="tkm-${k}" maskUnits="userSpaceOnUse" x="0" y="0" width="${TOK.cw}" height="${TOK.ch}" style="mask-type:alpha">${atlasImg(TOK, [i * TOK.cw, TOK.ch, TOK.cw, TOK.ch, 0, 0, TOK.cw, TOK.ch])}</mask>`).join('')}
+    <radialGradient id="tkg" gradientUnits="userSpaceOnUse" cx="96" cy="70" r="300"><stop offset="0" stop-color="#fff" stop-opacity=".30"/><stop offset=".45" stop-color="#fff" stop-opacity=".04"/><stop offset="1" stop-color="#000" stop-opacity=".20"/></radialGradient>
+    <linearGradient id="tkl" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFD966"/><stop offset="1" stop-color="#F5B21A"/></linearGradient>
     ${Object.entries(TINCTURES).map(([k, t]) => filt(k, t)).join('')}
   </defs></svg>`;
   document.body.appendChild(el.firstChild);

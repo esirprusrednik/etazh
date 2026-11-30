@@ -126,6 +126,11 @@ const { b64url, fromB64url, moderationProblem, emailDomainAllowed } = require('.
     const missing = ['server', 'public', 'scripts'].flatMap(walk).filter((f) => !listed.has(f));
     assert.deepEqual(missing, [], 'нет в files.txt: ' + missing.join(', '));
     console.log('  ✓ files.txt содержит все файлы сервера и клиента');
+    // Сервис-воркер кладёт в кэш весь список разом: один несуществующий файл — и новая версия не ставится вовсе
+    const shell = [...fsx.readFileSync(px.join(root, 'public/sw.js'), 'utf8').match(/const SHELL = \[(.*?)\];/s)[1].matchAll(/'([^']+)'/g)].map((m) => m[1]);
+    const gone = shell.filter((f) => f !== '/' && !fsx.existsSync(px.join(root, 'public', f)));
+    assert.deepEqual(gone, [], 'в sw.js указаны файлы, которых нет: ' + gone.join(', '));
+    console.log('  ✓ все файлы из списка кэша существуют');
   }
   // Клиент: в шаблонах `${...}` не вызываются несуществующие функции. Такая опечатка не видна, пока экран не дойдёт
   // до нужной ветки: блиц молча вставал на серии из трёх верных ответов
