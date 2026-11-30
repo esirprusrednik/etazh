@@ -124,7 +124,7 @@ const EM = { file: '/art/crest/em.webp', cell: 160, cols: 6, rows: 6,
 // Украшения: [x, y, w, h в атласе, x, y, w, h на жетоне]
 const TOPS = { file: '/art/crest/tops.webp', w: 960, h: 640,
   crown: [0, 0, 320, 320, 76, -92, 168, 168], stars: [320, 0, 320, 320, 60, -112, 200, 200], helm: [640, 0, 320, 320, 86, -98, 148, 148],
-  wings: [0, 320, 320, 320, -70, -116, 460, 460], laurel: [320, 320, 320, 320, -50, -44, 420, 420] };
+  wings: [0, 320, 320, 320, -56, -106, 432, 432], laurel: [320, 320, 320, 320, -50, -44, 420, 420] };
 const atlasImg = (a, [sx, sy, sw, sh, x, y, w, h], extra = '') =>
   `<svg x="${x}" y="${y}" width="${w}" height="${h}" viewBox="${sx} ${sy} ${sw} ${sh}" ${extra}><image href="${a.file}" width="${a.w}" height="${a.h}"/></svg>`;
 const mix = (hex, to, k) => { const a = parseInt(hex.slice(1), 16), b = parseInt(to.slice(1), 16);
