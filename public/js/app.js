@@ -1290,7 +1290,7 @@ async function loadState() {
 async function loadGang() {
   if (!S.activeGang) { S.gang = null; return; }
   try { S.gang = await get(`/api/gangs/${S.activeGang}`); } catch { S.gang = null; S.activeGang = null; }
-  await Promise.all([loadPolls(), loadGEvents(), loadCV(), loadWars(), loadSanta(), loadFriday(), loadWave()]);
+  await Promise.all([loadPolls(), loadBets(), loadGEvents(), loadCV(), loadWars(), loadSanta(), loadFriday(), loadWave()]);
   // Личную ссылку-приглашение готовим заранее: «Поделиться» на iPhone срабатывает только сразу по нажатию
   if (S.gang && S.gang.gang.canInvite && !linkCache(S.gang.gang.id)) inviteLink(S.gang.gang.id);
 }
@@ -1667,6 +1667,10 @@ function renderFriday() {
 async function loadGEvents() {
   if (!S.activeGang) { S.gev = null; return; }
   try { S.gev = await get(`/api/gangs/${S.activeGang}/gevents`); } catch { S.gev = null; }
+}
+async function loadBets() {
+  if (!S.activeGang) { S.bets = null; return; }
+  try { const r = await get(`/api/gangs/${S.activeGang}/bets`); S.bets = r.items; S.betMeta = { stakes: r.stakes, hours: r.hours }; } catch { S.bets = []; }
 }
 async function loadPolls() {
   if (!S.activeGang) { S.polls = null; return; }
@@ -3574,6 +3578,57 @@ function renderPoll(p) {
     ${p.mine && !p.closed ? `<button class="linkbtn" data-act="poll-close" data-id="${p.id}">Завершить опрос</button>` : ''}
   </div>`;
 }
+// ----- Споры банды: ставки зёрнами на то, чем кончится -----
+const beansN = (n) => `${n} ${plural(n, 'зерно', 'зерна', 'зёрен')}`;
+function renderBet(b) {
+  const open = b.status === 'open';
+  const canPut = b.taking && !b.judge && b.my == null;
+  const pick = S.betPick && S.betPick.id === b.id ? S.betPick.opt : null;
+  const state = b.status === 'void' ? 'спор отменён, ставки вернулись' : !open ? 'спор решён' : b.taking ? `ставки ещё ${pollLeft(b.closesAt)}` : 'ставки закрыты, слово за судьёй';
+  const todo = canPut ? 'Ставки принимают' : b.judge && open && !b.taking ? 'Рассуди спор' : '';
+  const mine = b.won == null ? (b.my != null && open ? `Твоя ставка — ${beansN(b.stake)}` : '') : b.status === 'void' || b.won === b.stake ? 'Ставка вернулась' : b.won > 0 ? `Твой выигрыш — ${beansN(b.won)}` : `Мимо: минус ${beansN(b.stake)}`;
+  const who = (v) => v.length ? `<span class="poll-who">${esc(v.slice(0, 3).join(', '))}${v.length > 3 ? ` +${v.length - 3}` : ''}</span>` : '';
+  const act = b.judge && open ? 'bet-pick' : canPut ? 'bet-pick' : '';
+  const po = pick != null && b.options.find((o) => o.id === pick);
+  return `<div class="poll bet ${open ? '' : 'closed'} ${todo ? 'todo' : ''}">
+    ${todo ? `<span class="poll-todo">${todo}</span>` : ''}
+    <div class="poll-q">${esc(b.question)}</div>
+    <div class="small">судья — ${b.judge ? 'ты' : esc(b.author)} · ставка ${beansN(b.stake)} · в банке ${b.pot} · ${state}</div>
+    <div class="poll-opts">${b.options.map((o) => `<button class="poll-opt ${b.my === o.id || pick === o.id ? 'me' : ''} ${o.win ? 'lead' : ''}" ${act ? `data-act="${act}" data-id="${b.id}" data-v="${o.id}"` : 'disabled'} aria-pressed="${b.my === o.id}">
+      <span class="poll-bar" style="width:${b.people ? Math.round((o.who.length / b.people) * 100) : 0}%"></span>
+      <span class="poll-mark" aria-hidden="true">${b.my === o.id || pick === o.id ? '✓' : ''}</span>
+      <span class="poll-txt"><span>${esc(o.text)}${o.win ? ' trophy' : ''}</span>${who(o.who)}</span>
+      <span class="poll-pct">${o.who.length || ''}</span></button>`).join('')}</div>
+    ${po ? `<div class="bet-go${unfold('bet' + b.id)}"><span class="small">${b.judge ? `Исход — «${esc(po.text)}»? Банк уйдёт тем, кто угадал, и это уже не поменять.` : `Ставишь ${beansN(b.stake)} на «${esc(po.text)}»? Передумать будет нельзя.`}</span>
+      <div class="row"><button class="btn small grow" data-act="bet-go" data-id="${b.id}">${b.judge ? 'Да, так и вышло' : 'Ставлю'}</button><button class="btn small ghost" data-act="bet-pick-x">Отмена</button></div></div>` : ''}
+    ${mine ? `<div class="bet-mine ${b.won > b.stake ? 'win' : ''}">${mine}</div>` : ''}
+    ${b.judge && open && !po ? `<span class="small">${b.people ? 'Нажми на исход, когда всё решится.' : 'Пока никто не поставил.'} <button class="linkbtn" data-act="bet-cancel" data-id="${b.id}">Отменить спор</button></span>` : ''}
+  </div>`;
+}
+function renderBets() {
+  const items = S.bets || [];
+  if (!items.length) return `<button class="starter" data-act="bet-new">${art('dice', 46)}<span class="grow"><b>Споры</b><span class="small">Кончится ли совещание до трёх — ставь зёрна</span></span><span class="addpill" aria-hidden="true"><i>+</i>Создать</span></button>`;
+  const n = items.filter((b) => b.status === 'open').length;
+  return `<section class="card polls bets">
+    <div class="chats-head"><h3>${art('dice', 28)}Споры${n ? ` <span class="chats-n">${n}</span>` : ''}</h3>${addPill('bet-new', 'Спор')}</div>
+    ${items.map(renderBet).join('')}
+  </section>`;
+}
+function renderBetNew() {
+  const d = S.betDraft, m = S.betMeta || { stakes: [1, 3, 5, 10], hours: [1, 4, 24, 72] };
+  const hn = { 1: 'час', 4: '4 часа', 24: 'сутки', 72: '3 дня' };
+  return `<label class="field">О чём спорим<input id="bd-q" maxlength="120" placeholder="Совещание закончится до 15:00?" value="${esc(d.q)}"></label>
+    <div class="field">Исходы
+      ${d.options.map((o, i) => `<input class="bd-o" data-i="${i}" maxlength="40" placeholder="Исход ${i + 1}" value="${esc(o)}">`).join('')}
+      ${d.options.length < 4 ? '<button class="linkbtn" style="align-self:flex-start" data-act="bd-more">＋ ещё исход</button>' : ''}
+    </div>
+    <div class="field">Ставка с каждого
+      <div class="chips">${m.stakes.map((v) => `<button class="chip ${d.stake === v ? 'on' : ''}" data-act="bd-stake" data-v="${v}">${beansN(v)}</button>`).join('')}</div></div>
+    <div class="field">Сколько принимаем ставки
+      <div class="chips">${m.hours.map((v) => `<button class="chip ${d.hours === v ? 'on' : ''}" data-act="bd-hours" data-v="${v}">${hn[v] || v + ' ч'}</button>`).join('')}</div></div>
+    <button class="btn" data-act="bet-create">Начать спор</button>
+    <p class="small" style="margin:0">Ты — судья: сам не ставишь и отмечаешь, чем кончилось. Банк делят угадавшие. Не рассудишь за неделю — ставки вернутся. Спор про кого-то из своих — только если человек не против.</p>`;
+}
 // ----- События банды: встречи, сабантуи, дни рождения -----
 const WD_SHORT = ['вс', 'пн', 'вт', 'ср', 'чт', 'пт', 'сб'];
 function evWhen(e) {
@@ -4427,6 +4482,7 @@ function renderGang() {
   if (f && f.canAnswer && !f.done) life.push(['chat', 'Пятиминутка ждёт тебя', 'Три строчки о неделе · +3 зерна', '.friday']);
   for (const e of (S.gev && S.gev.upcoming) || []) if (!e.my && e.inDays <= 7) life.push(['cal', esc(e.title), `${e.inDays === 0 ? 'сегодня' : e.inDays === 1 ? 'завтра' : `через ${e.inDays} ${plural(e.inDays, 'день', 'дня', 'дней')}`} · ответь, придёшь ли`, '.gevents']);
   for (const p of S.polls || []) if (!p.closed && !p.voted && !p.mine) life.push(['vote', esc(p.question), 'Опрос ждёт твой голос', '.polls']);
+  for (const b of S.bets || []) if (b.status === 'open' && (b.judge ? !b.taking : b.taking && b.my == null)) life.push(['vote', esc(b.question), b.judge ? 'Пора рассудить спор' : `Спор: ставка ${beansN(b.stake)}`, '.bets']);
   if (cv && !cv.my && !cv.mine) life.push(['shield', 'Голосуем за новый герб', 'Твой голос решает', '.cv']);
   const reqN = (v.requests || []).length;
   const tab = S.gangTab || 'life';
@@ -4462,7 +4518,7 @@ function renderGang() {
   </section>`;
   // ----- Жизнь: всё, что банда делает вместе
   // Заголовков групп нет: у каждого блока своё название, а пустые разделы — строки-стартеры, идут подряд без воздуха
-  const lifeTab = `${w && w.active && w.active.mine ? renderWave() : ''}${renderGEvents()}${renderSanta()}${renderGangBirthdays()}${w && !w.active ? renderWave() : ''}${renderGangShelf()}${renderGangBoard(g)}${renderPolls()}${renderCrestVote()}`;
+  const lifeTab = `${w && w.active && w.active.mine ? renderWave() : ''}${renderGEvents()}${renderSanta()}${renderGangBirthdays()}${w && !w.active ? renderWave() : ''}${renderGangShelf()}${renderGangBoard(g)}${renderBets()}${renderPolls()}${renderCrestVote()}`;
   // ----- Банда: кто мы, люди, неделя, казна, лига, битвы
   // «Банда на неделе» — первой: кто когда в офисе важнее описания банды
   const crewTab = `${waveBanner()}${renderCrewWeek(v, g)}
@@ -5389,6 +5445,7 @@ function renderSheet() {
     case 'office-req': return sheetWrap('Заявка на офис', renderOfficeReq());
     case 'blitz': return sheetWrap(S.blitz && S.blitz.set ? S.blitz.set.title : 'Блиц', renderBlitzPlay());
     case 'poll-new': return sheetWrap('Новый опрос', renderPollNew());
+    case 'bet-new': return sheetWrap('Новый спор', renderBetNew());
     case 'gev-new': return sheetWrap(S.gevDraft && S.gevDraft.editId ? 'Изменить событие' : 'Новое событие', renderGEventNew());
     case 'war-new': return sheetWrap('swords Вызов на битву', renderWarNew());
     case 'war-accept': return sheetWrap('swords Принять вызов', renderWarAccept());
@@ -6207,15 +6264,15 @@ const tabSound = (tab) => sfx('tab', tab);
 // Какой звук у какого нажатия. Свои звуки у вкладок, выстрелов, сдачи и Лавки — их играют сами действия
 const FEEL_SELF = new Set(['todo-done', 'wave-launch', 'wave-join', 'tr-buy', 'tr-vote', 'tr-equip', 'duel-go', 'war-bet', 'war-cheer', 'war-volunteer', 'tourney-reg', 'duel-rps', 'duel-roll', 'duel-cell', 'duel-new', 'war-start', 'war-send', 'war-accept', 'tab', 'blitz-pick', 'bshoot', 'bresign', 'sound-toggle', 'vibro-toggle', 'sound-test', 'splash-skip']);
 const FEEL = {
-  open: 'open', 'open-sec': 'open', person: 'open', 'find-open': 'open', 'poll-new': 'open', 'gev-new': 'open', 'ava-open': 'open', 'ava-open-vac': 'open', 'vac-party': 'open', 'meme-open': 'open', 'pcall-open': 'open',
+  open: 'open', 'open-sec': 'open', person: 'open', 'find-open': 'open', 'poll-new': 'open', 'bet-new': 'open', 'gev-new': 'open', 'ava-open': 'open', 'ava-open-vac': 'open', 'vac-party': 'open', 'meme-open': 'open', 'pcall-open': 'open',
   'call-open': 'open', 'dm-call-open': 'open', 'battle-new': 'open', 'crew-share': 'open',
   'gang-open': 'open', 'dm-open': 'open', 'battle-open': 'open', 'inbox-open': 'open', 'inbox-go': 'open', 'notif-go': 'open', 'gev-edit': 'open', 'quest-go': 'open',
   close: 'close', 'close-bg': 'close', 'chats-back': 'close', 'dm-back': 'close', 'battle-back': 'close', 'onb-back': 'close', 'nick-no': 'close', 'food-cancel': 'close', 'feed-close': 'close', 'coach-skip': 'close',
-  'poll-vote': 'vote', vote: 'vote', 'quiz-pick': 'vote', 'guess-pick': 'vote', 'food-pick': 'vote', reply: 'vote', 'dm-reply': 'vote', 'coffee-reply': 'vote',
+  'poll-vote': 'vote', 'bet-pick': 'vote', vote: 'vote', 'quiz-pick': 'vote', 'guess-pick': 'vote', 'food-pick': 'vote', reply: 'vote', 'dm-reply': 'vote', 'coffee-reply': 'vote',
   buy: 'confirm', 'ava-buy': 'confirm', equip: 'confirm', 'invite-accept': 'confirm', 'crew-accept': 'confirm', 'nick-yes': 'confirm', checkin: 'confirm', 'canteen-in': 'confirm',
   'lunch-join': 'confirm', 'gang-join': 'confirm', bready: 'confirm', 'whatsnew-ok': 'confirm', 'ava-save': 'confirm', 'ava-save-vac': 'confirm', 'prof-save': 'confirm', 'name-save': 'confirm',
   'gang-leave': 'danger', 'invite-decline': 'danger', 'crew-decline': 'danger', 'crew-remove': 'danger', 'crew-block': 'danger', logout: 'danger', 'delete-account': 'danger',
-  'lunch-leave': 'danger', 'lunch-cancel': 'danger', 'poll-close': 'danger', checkout: 'danger', 'canteen-out': 'danger', 'vac-del': 'danger', report: 'danger'
+  'lunch-leave': 'danger', 'lunch-cancel': 'danger', 'poll-close': 'danger', 'bet-cancel': 'danger', checkout: 'danger', 'canteen-out': 'danger', 'vac-del': 'danger', report: 'danger'
 };
 function feelFor(act, el) {
   if (FEEL_SELF.has(act)) return null;
@@ -7650,6 +7707,31 @@ const actions = {
     if (!confirmInline('gev-cancel' + el.dataset.id, 'Нажми ещё раз: событие отменится, кто собирался — получит пуш')) return;
     await post(`/api/gevents/${el.dataset.id}/cancel`); toast('Событие отменено'); await Promise.all([loadGEvents(), loadGang()]);
   }),
+  'bet-new'() { S.betDraft = { q: '', options: ['Да', 'Нет'], stake: 3, hours: 24 }; S.sheet = 'bet-new'; S.error = ''; render(); },
+  'bd-more'() { saveBetDraft(); S.betDraft.options.push(''); render(); const l = [...document.querySelectorAll('.bd-o')].pop(); if (l) l.focus(); },
+  'bd-stake'(el) { saveBetDraft(); S.betDraft.stake = Number(el.dataset.v); render(); },
+  'bd-hours'(el) { saveBetDraft(); S.betDraft.hours = Number(el.dataset.v); render(); },
+  'bet-create': () => run(async () => {
+    saveBetDraft();
+    const d = S.betDraft;
+    await post(`/api/gangs/${S.activeGang}/bets`, { question: d.q, options: d.options.filter((o) => o.trim()), stake: d.stake, hours: d.hours });
+    S.sheet = null; S.betDraft = null; toast('Спор начат — банда уже знает'); await loadBets();
+  }),
+  'bet-pick'(el) { S.betPick = { id: Number(el.dataset.id), opt: Number(el.dataset.v) }; S.just = 'bet' + el.dataset.id; render(); },
+  'bet-pick-x'() { S.betPick = null; render(); },
+  'bet-go': (el) => run(async () => {
+    const pk = S.betPick; if (!pk) return;
+    const b = (S.bets || []).find((x) => x.id === pk.id);
+    const r = await post(`/api/bets/${pk.id}/${b && b.judge ? 'settle' : 'put'}`, { option: pk.opt });
+    S.betPick = null; S.bets = (S.bets || []).map((x) => (x.id === r.bet.id ? r.bet : x));
+    toast(b && b.judge ? 'Спор решён' : 'Ставка принята'); sfx('coin');
+    loadState().then(render).catch(() => {});
+  }),
+  'bet-cancel': (el) => run(async () => {
+    const r = await post(`/api/bets/${el.dataset.id}/cancel`);
+    S.bets = (S.bets || []).map((x) => (x.id === r.bet.id ? r.bet : x)); toast('Спор отменён, ставки вернулись');
+    loadState().then(render).catch(() => {});
+  }),
   'poll-new'() { S.pollDraft = { q: '', options: ['', ''], open: true, multi: false, days: 1 }; S.sheet = 'poll-new'; S.error = ''; render(); },
   'pd-more'() { savePollDraft(); S.pollDraft.options.push(''); render(); const l = [...document.querySelectorAll('.pd-o')].pop(); if (l) l.focus(); },
   'pd-days'(el) { savePollDraft(); S.pollDraft.days = Number(el.dataset.v); render(); },
@@ -8378,6 +8460,11 @@ function confirmInline(key, text = 'Нажми ещё раз для подтве
   return false;
 }
 function saveComposeText() { const el = $('#c-text'); if (el && S.compose) S.compose.text = el.value; }
+function saveBetDraft() {
+  const d = S.betDraft; if (!d) return;
+  const qn = $('#bd-q'); if (qn) d.q = qn.value;
+  document.querySelectorAll('.bd-o').forEach((x) => { d.options[Number(x.dataset.i)] = x.value; });
+}
 function savePollDraft() {
   const d = S.pollDraft; if (!d) return;
   const qn = $('#pd-q'); if (qn) d.q = qn.value;

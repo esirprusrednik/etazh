@@ -3323,3 +3323,13 @@ body.fx-punch .b-stage .b-sea > .board-wrap { transform: scale(1.022); transitio
 .gev-body { display: flex; flex-direction: column; gap: 6px; padding: 2px 14px 14px; border-top: 1px solid var(--line); padding-top: 10px; }
 .gev-past { margin: 0 0 10px; }
 .gev-past > summary { cursor: pointer; min-height: 36px; display: flex; align-items: center; padding: 0 6px; }
+
+/* ----- Споры банды ----- */
+.bet-go { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border-radius: 12px; background: var(--tint-y); color: var(--tint-y-fg); }
+.bet-go .small { color: inherit; font-weight: 700; }
+.bet-go .btn:not(.ghost) { color: #fff; }
+.bet.todo .poll-opts { align-self: stretch; }
+.bet-mine { align-self: flex-start; font-size: 13px; font-weight: 900; padding: 4px 10px; border-radius: 999px; background: var(--s2); }
+.bet-mine.win { background: var(--tint-y); color: var(--tint-y-fg); }
+.bet .poll-pct { min-width: 14px; text-align: right; }
+.starter > img.art { flex: none; }

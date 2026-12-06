@@ -85,6 +85,7 @@ server/inbox.js
 server/index.js
 server/mailer.js
 server/polls.js
+server/bets.js
 server/quiz.js
 server/santa.js
 server/seaday.js

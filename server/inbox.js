@@ -101,6 +101,14 @@ function register(ctx) {
         else out.push({ id: `gev-soon-${e.id}-${e.day}`, kind: 'gev', icon: 'cal', push: false, title: `${x.tail.startsWith('сегодня') ? 'Сегодня' : 'Завтра'}: ${e.title}`, text: `${x.gname}${e.time ? ' · ' + e.time : ''}${e.place ? ' · ' + e.place : ''}${x.maybe ? ' · ты пока «может быть»' : ''}`, go: { act: 'gang-open', id: x.gang || e.gang_id, to: '.gevents' } });
       }
     }
+    // Споры: где ещё не поставил и свои, которые пора рассудить
+    if (ctx.bets) {
+      for (const g of myGangs(uid)) {
+        const w = ctx.bets.waiting(uid, g.id);
+        for (const b of w.judge) out.push({ id: `bet-judge-${b.id}`, kind: 'poll', icon: 'scales', push: true, title: 'Пора рассудить спор', text: b.question, go: { act: 'gang-open', id: g.id, to: '.bets' } });
+        if (w.put.length) out.push({ id: `bets-${g.id}-${w.put.map((b) => b.id).join('.')}`, kind: 'poll', icon: 'scales', push: false, title: w.put.length === 1 ? `Спор в «${g.name}»: ${w.put[0].question}` : `В «${g.name}» спорят — ставки ещё принимают`, go: { act: 'gang-open', id: g.id, to: '.bets' } });
+      }
+    }
     // Опросы банды без твоего голоса
     if (ctx.polls) {
       for (const g of myGangs(uid)) {

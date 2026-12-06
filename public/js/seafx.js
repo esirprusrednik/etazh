@@ -547,7 +547,13 @@ const kick = () => { if (!raf) { last = performance.now(); raf = requestAnimatio
 export function seaFxSync({ on, fresh, freshUntil, win }) {
   if (still()) return;
   if (!on) {
-    if (active) { active = false; timers.forEach(clearTimeout); timers = []; parts = parts.filter((p) => p.k !== 'glint'); lastFresh = null; }
+    // Ушёл с экрана боя — со сцены уходит всё разом: облака и живность живут по полминуты и иначе доплывали бы поверх других вкладок
+    if (active || parts.length) {
+      active = false; timers.forEach(clearTimeout); timers = []; parts = []; born = []; lastFresh = null; slowUntil = 0;
+      if (ctx && cv) { ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cv.width, cv.height); }
+      if (cine) cine.classList.remove('on');
+      document.body.classList.remove('fx-kill', 'fx-punch');
+    }
     return;
   }
   ensure();

@@ -581,6 +581,41 @@ const mskToday = () => new Date(Date.now() + SHIFT_H * 3600e3).toISOString().sli
     }
   });
 
+  await step('споры: ставка одна и без отмены, судья не ставит, банк — угадавшим, отмена и ничья возвращают зёрна', async () => {
+    const z = await new Client().login('zoya@mts.ru', 'тихий_барсук');
+    const beans = async (x) => (await x.get('/api/me')).json.user.beans;
+    await b.post('/api/checkin', { office: 'smol' }); await c.post('/api/checkin', { office: 'smol' });
+    const [b0, c0] = [await beans(b), await beans(c)];
+    assert.ok(b0 >= 3 && c0 >= 3, 'на ставку хватает');
+    assert.equal((await a.post(`/api/gangs/${g.id}/bets`, { question: 'Успеем?', options: ['Да'] })).status, 400, 'нужно два исхода');
+    assert.equal((await z.post(`/api/gangs/${g.id}/bets`, { question: 'Совещание до трёх?', options: ['Да', 'Нет'] })).status, 404, 'чужим спор не завести');
+    const bet = (await a.post(`/api/gangs/${g.id}/bets`, { question: 'Совещание закончится до трёх?', options: ['Да', 'Нет'], stake: 3, hours: 4 })).json.bet;
+    const [yes, no] = bet.options.map((o) => o.id);
+    assert.equal(bet.judge, true); assert.equal(bet.taking, true);
+    assert.equal((await a.post(`/api/bets/${bet.id}/put`, { option: yes })).status, 400, 'судья не ставит');
+    assert.equal((await z.get(`/api/gangs/${g.id}/bets`)).status, 404);
+    assert.equal((await z.post(`/api/bets/${bet.id}/put`, { option: yes })).status, 404, 'чужой не ставит');
+    assert.equal((await b.post(`/api/bets/${bet.id}/put`, { option: yes })).json.bet.my, yes);
+    assert.equal((await b.post(`/api/bets/${bet.id}/put`, { option: no })).status, 400, 'передумать нельзя');
+    await c.post(`/api/bets/${bet.id}/put`, { option: no });
+    assert.equal(await beans(b), b0 - 3); assert.equal(await beans(c), c0 - 3);
+    assert.equal((await b.post(`/api/bets/${bet.id}/settle`, { option: yes })).status, 400, 'рассудить может только автор');
+    const done = (await a.post(`/api/bets/${bet.id}/settle`, { option: yes })).json.bet;
+    assert.equal(done.status, 'done'); assert.equal(done.pot, 6); assert.equal(done.options.find((o) => o.id === yes).win, true);
+    assert.equal(await beans(b), b0 + 3, 'угадавший забрал банк'); assert.equal(await beans(c), c0 - 3);
+    assert.equal((await b.get(`/api/gangs/${g.id}/bets`)).json.items[0].won, 6);
+    assert.equal((await a.post(`/api/bets/${bet.id}/settle`, { option: no })).status, 400, 'дважды не рассудить');
+    // Все поставили на одно — выигрывать не у кого, ставки возвращаются; отмена — тоже
+    const same = (await a.post(`/api/gangs/${g.id}/bets`, { question: 'Пицца приедет вовремя?', options: ['Да', 'Нет'], stake: 1 })).json.bet;
+    await b.post(`/api/bets/${same.id}/put`, { option: same.options[0].id }); await c.post(`/api/bets/${same.id}/put`, { option: same.options[0].id });
+    await a.post(`/api/bets/${same.id}/settle`, { option: same.options[0].id });
+    const off = (await a.post(`/api/gangs/${g.id}/bets`, { question: 'Кто первым придёт в понедельник?', options: ['Енот', 'Филин', 'Бобр'], stake: 1 })).json.bet;
+    await b.post(`/api/bets/${off.id}/put`, { option: off.options[1].id });
+    assert.equal((await a.post(`/api/bets/${off.id}/cancel`)).json.bet.status, 'void');
+    assert.equal(await beans(b), b0 + 3); assert.equal(await beans(c), c0 - 3);
+    assert.ok((await c.get('/api/inbox')).json.items.every((x) => !String(x.id).startsWith('bet')), 'закрытые споры в сводке не висят');
+  });
+
   console.log(`\nВсё прошло: ${passed} проверок`);
 })()
   .catch((e) => { console.error('\nПровал:', e.message, '\n--- лог ---\n' + log.slice(-2000)); process.exitCode = 1; })

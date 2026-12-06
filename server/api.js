@@ -248,6 +248,7 @@ function createApi(db) {
   let quiz = null;
   let feedback = null;
   let polls = null;
+  let bets = null;
   let blitz = null;
   const q = (sql) => db.prepare(sql);
   const adminHashes = new Set(config.adminEmails.map((e) => U.hashEmail(e)));
@@ -1951,6 +1952,7 @@ function createApi(db) {
   battle = require('./battle').register({ db, q, route, requireUser, bad, U, notify, fireAndForget, HttpError, publicLook, addBeans, spendBeans, canDm: (u, t) => (crew ? crew.canDm(u, t) : false), onEvent: (t, uid, d) => features && features.onEvent(t, uid, d) });
   blitz = require('./blitz').register({ db, q, route, requireUser, bad, U, addBeans, notify, fireAndForget, onEvent: (t, uid, d) => features && features.onEvent(t, uid, d) });
   polls = require('./polls').register({ db, q, route, requireUser, bad, U, isMember, gangMembers, notify, fireAndForget, HttpError, rateLimit, onEvent: (t, uid, d) => features && features.onEvent(t, uid, d) });
+  bets = require('./bets').register({ db, q, route, requireUser, bad, U, isMember, gangMembers, notify, fireAndForget, HttpError, rateLimit, addBeans, spendBeans });
   gevents = require('./gevents').register({ db, q, route, requireUser, bad, U, isMember, gangMembers, notify, fireAndForget, HttpError, rateLimit, config, readProfile, onEvent: (t, uid, d) => features && features.onEvent(t, uid, d) });
   treasury = require('./treasury').register({ db, q, route, requireUser, bad, U, isMember, gangMembers, notify, fireAndForget, HttpError });
   crestvote = require('./crestvote').register({ db, q, route, requireUser, bad, U, isMember, gangMembers, notify, fireAndForget, HttpError, crestClean });
@@ -1990,7 +1992,7 @@ function createApi(db) {
     battery: (uid) => !!(battery && battery.pending(uid)),
     blitz: (uid) => { const set = blitz && blitz.activeSet(); return !!(set && !q('SELECT 1 FROM blitz_runs WHERE user_id = ? AND set_id = ?').get(uid, set.id)); }
   });
-  inbox = require('./inbox').register({ recentNotifs, markStreak, db, q, route, requireUser, U, notify, fireAndForget, myGangs, readProfile, weekdayName, features, blitz, advent, santa, duels, gevents, polls, weather, friday, wave, battery: () => battery, todos: () => todos });
+  inbox = require('./inbox').register({ recentNotifs, markStreak, db, q, route, requireUser, U, notify, fireAndForget, myGangs, readProfile, weekdayName, features, blitz, advent, santa, duels, gevents, polls, bets, weather, friday, wave, battery: () => battery, todos: () => todos });
   feedback = require('./feedback').register({ db, q, route, requireUser, requireAdmin, bad, U, addBeans, notify, fireAndForget, HttpError, BUILD });
 
   // Разово шифруем старую переписку, лежащую в базе открытым текстом (повторный запуск ничего не меняет)
@@ -2096,6 +2098,7 @@ function createApi(db) {
     if (todos) todos.cleanup();
     if (feedback) feedback.cleanup();
     if (polls) polls.cleanup();
+    if (bets) bets.cleanup();
     if (gevents) gevents.cleanup();
     if (duels) duels.cleanup();
     if (voice) voice.cleanup();
