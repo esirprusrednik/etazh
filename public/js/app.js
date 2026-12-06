@@ -4051,14 +4051,35 @@ const RPS_NAME = { rock: 'Камень', scissors: 'Ножницы', paper: 'Б�
 const PIPS = { 1: [4], 2: [0, 8], 3: [0, 4, 8], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8] };
 const dieFace = (n, cls = '') => `<span class="die ${cls}" aria-label="${n}">${Array.from({ length: 9 }, (_, i) => `<i class="${PIPS[n] && PIPS[n].includes(i) ? 'on' : ''}"></i>`).join('')}</span>`;
 async function loadDuels(withId) {
-  try { const r = await get(`/api/duels${withId ? '?with=' + withId : ''}`); if (withId) S.duelsWith = r.items; else S.duels = r.items; } catch {}
+  try { const r = await get(`/api/duels${withId ? '?with=' + withId : ''}`); if (withId) S.duelsWith = r.items; else S.duels = r.items; S.forfeits = r.forfeits || S.forfeits; S.duelDebts = r.debts || []; } catch {}
+}
+// Фант в дуэли: дело из готового списка. Коротко — на кнопке, целиком — в подсказке и в самой дуэли
+const FORFEIT_SHORT = { coffee: 'кофе', sweet: 'шоколадка', cookie: 'печенье на всех', joke: 'анекдот', praise: 'комплименты', hello: 'здороваться первым' };
+function forfeitPicker() {
+  const all = S.forfeits || {}, cur = S.duelForfeit && all[S.duelForfeit] ? S.duelForfeit : null;
+  if (!Object.keys(all).length) return '';
+  return `<div class="duel-stake"><span class="small">Фант:</span><button class="chip ${cur ? '' : 'on'}" data-act="duel-forfeit" data-v="">без фанта</button>${Object.keys(all).map((k) => `<button class="chip ${cur === k ? 'on' : ''}" data-act="duel-forfeit" data-v="${k}">${FORFEIT_SHORT[k] || esc(all[k])}</button>`).join('')}</div>
+    ${cur ? `<p class="small" style="margin:0">Проигравший ${esc(all[cur])}. Соперник увидит фант до первого хода и может отказаться. В морском бою фантов нет.</p>` : ''}`;
+}
+function forfeitLine(d) {
+  const f = d.forfeit;
+  if (!f) return '';
+  if (!f.owe) return `<div class="duel-forfeit">Фант: проигравший ${esc(f.text)}</div>`;
+  if (f.done) return `<div class="duel-forfeit done">Фант получен — долг закрыт</div>`;
+  return f.owe === 'me' ? `<div class="duel-forfeit owe">За тобой фант: проигравший ${esc(f.text)}</div>`
+    : `<div class="duel-forfeit owe"><span>Тебе должны фант: проигравший ${esc(f.text)}</span><button class="btn small" data-act="duel-forfeit-done" data-id="${d.id}">Получено</button></div>`;
+}
+function renderDebts() {
+  const ds = S.duelDebts || [];
+  if (!ds.length) return '';
+  return `<div class="duel-debts">${ds.map((f) => `<div class="duel-forfeit owe"><span>${f.mine ? `За тобой фант для <b>${esc(f.opp.nick)}</b>` : `Фант от <b>${esc(f.opp.nick)}</b>`}: проигравший ${esc(f.text)}</span>${f.mine ? '' : `<button class="btn small" data-act="duel-forfeit-done" data-id="${f.id}">Получено</button>`}</div>`).join('')}</div>`;
 }
 function duelHead(d) {
   const stakeTag = d.stake ? `<span class="duel-stake-tag">coin ${d.stake}${d.needPay ? ' — заплатишь первым ходом' : d.mine && !d.oppPaid && d.status === 'play' ? ' — соперник ещё не ответил' : ''}</span>` : '';
   const res = d.result === 'win' ? `<span class="duel-res win">${art('trophy', 24)}Победа</span>` : d.result === 'lose' ? `<span class="duel-res lose">${art('flag', 24)}${d.resigned ? 'Сдался' : 'Поражение'}</span>` : d.result === 'draw' ? `<span class="duel-res">${art('shake', 24)}Ничья</span>` : '';
   const score = '';
   const untouched = !d.mine && (d.game === 'ttt' ? !d.board.includes('me') : !d.rounds.some((r) => r.me));
-  return `<div class="duel-head"><b>${{ rps: 'rock Камень, ножницы, бумага', dice: 'dice Кости', ttt: 'x Крестики-нолики' }[d.game]}</b>${score}${res}${d.status === 'play' ? `<button class="linkbtn small" data-act="duel-resign" data-id="${d.id}" data-soft="${untouched ? 1 : 0}">${untouched ? 'отказаться' : 'сдаться'}</button>` : ''}</div>${d.result ? `<div class="res-hero">${art(d.result === 'win' ? 'win' : d.result === 'lose' ? 'lose' : 'draw', 104)}</div>` : ''}${stakeTag}`;
+  return `<div class="duel-head"><b>${{ rps: 'rock Камень, ножницы, бумага', dice: 'dice Кости', ttt: 'x Крестики-нолики' }[d.game]}</b>${score}${res}${d.status === 'play' ? `<button class="linkbtn small" data-act="duel-resign" data-id="${d.id}" data-soft="${untouched ? 1 : 0}">${untouched ? 'отказаться' : 'сдаться'}</button>` : ''}</div>${d.result ? `<div class="res-hero">${art(d.result === 'win' ? 'win' : d.result === 'lose' ? 'lose' : 'draw', 104)}</div>` : ''}${stakeTag}${forfeitLine(d)}`;
 }
 // Эмоции на аватаре: рот и глаза поверх своего образа
 // Эмоция меняет только рот: форма глаз — часть внешности, по ней человека узнают
@@ -4156,6 +4177,7 @@ function renderDuelsBox(f) {
   return `${DUEL_DEFS}<section class="card duels">
     <div class="chats-head"><h3>game Сыграть</h3><span class="small">победа +2 зерна</span></div>
     <div class="duel-stake"><span class="small">Ставка:</span>${[0, 5, 10].map((x) => `<button class="chip ${(S.duelStake || 0) === x ? 'on' : ''}" data-act="duel-stake" data-v="${x}">${x ? x + ' зёрен' : 'без ставки'}</button>`).join('')}</div>
+    ${forfeitPicker()}
     <div class="duel-new ${DUEL_GAMES.length === 1 ? 'n1' : sea ? 'n4' : ''}">${[['rps', rpsDuo(), 'Камень, ножницы, бумага'], ['dice', 'dice', 'Кости'], ['ttt', 'xcircle', 'Крестики-нолики'], ...(sea ? [['sea', 'anchor', 'Морской бой']] : [])].filter((x) => DUEL_GAMES.includes(x[0])).map(([g, e, t], _i, all) => g === 'sea' && all.length === 1
       ? seaHeroBtn(`data-act="dm-sea" data-to="${f.id}" data-v="sea"`, art('ship', 62), t, S.dmSea)
       : `<button class="duel-start ${g === 'sea' && S.dmSea ? 'on' : ''}" data-act="${g === 'sea' ? 'dm-sea' : 'duel-new'}" data-to="${f.id}" data-v="${g}"><span>${e}</span><b>${hy(t)}</b></button>`).join('')}</div>
@@ -4174,6 +4196,7 @@ function renderDuelsCard() {
     <div class="duel-new n${games.length}">${games.map(([act, g, e, t]) => g === 'sea' && games.length === 1
       ? seaHeroBtn(`data-act="${act}" data-v="${g}"`, e, t)
       : `<button class="duel-start has-art" data-act="${act}" data-v="${g}"><span>${e}</span><b>${hy(t)}</b></button>`).join('')}</div>
+    ${renderDebts()}
     ${items.length || battles.length ? '' : (S.gHelp ? '<p class="small" style="margin:0">Нажми игру — дальше выбери соперника или «Практику» с компьютером. В дуэлях можно играть на ставку 5 или 10 зёрен — победитель забирает обе. Морской бой — быстрый или без спешки. <button class="linkbtn small" data-act="g-help">Скрыть</button></p>' : '<button class="linkbtn small g-help" data-act="g-help">Как играть?</button>')}
     ${battles.map((x) => `<button class="chat-row" data-act="battle-go" data-id="${x.id}" data-opp="${x.oppId}"><span class="duel-ico">anchor</span><span class="grow"><span class="chat-title">${esc(nickOf(x.oppId))}</span><span class="where">Морской бой · ${x.mode === 'fast' ? 'быстрая · ' : ''}${x.status === 'setup' ? 'расстановка' : x.myTurn ? 'твой ход!' : 'ход соперника'}</span></span>${x.myTurn ? '<span class="crew-badge">!</span>' : ''}</button>`).join('')}
     ${items.map((d) => `<button class="chat-row" data-act="dm-open" data-id="${d.opp.id}">${avatar(d.opp.look, 32)}<span class="grow"><span class="chat-title">${nk(d.opp)}</span><span class="where">${{ rps: 'rock Камень, ножницы, бумага', dice: 'dice Кости', ttt: 'x Крестики-нолики' }[d.game]}${d.score ? ` · ${d.score.me}:${d.score.opp}` : ''}</span></span>${d.myTurn ? '<span class="crew-badge">!</span>' : ''}</button>`).join('')}</section>`;
@@ -5498,6 +5521,7 @@ function renderSheet() {
       <div class="pr-or"><span>или со своими</span></div>
       ${S.duelGame === 'sea' ? seaModes({ pick: S.seaMode || 'calm' }) : ''}
       <div class="duel-stake"><span class="small">Ставка:</span>${[0, 5, 10].map((x) => `<button class="chip ${(S.duelStake || 0) === x ? 'on' : ''}" data-act="duel-stake" data-v="${x}">${x ? x + ' зёрен' : 'без ставки'}</button>`).join('')}</div>
+    ${S.duelGame === 'sea' ? '' : forfeitPicker()}
       ${(S.people || []).length ? (S.people || []).map((p) => `<button class="chat-row" data-act="duel-go" data-id="${p.id}">${avatar(p.look, 36)}<span class="grow"><span class="chat-title">${p.crew ? '<span class="fav-star">★</span> ' : ''}${nk(p)}</span><span class="where">${esc(whereText(p)[0])}</span></span><span aria-hidden="true">swords</span></button>`).join('') : '<p class="sub">Пока некого вызвать: найди своих по нику или вступи в банду.</p>'}
       <button class="find-bar light" data-act="find-open">${ico('search', 18)}<span>Найти соперника по нику</span></button>
       <p class="small" style="margin:0">${S.duelGame === 'sea' ? 'Вызвать можно любого, кому можно написать лично. Соперник платит ставку, когда нажимает «В бой»; откажется — зёрна вернутся.' : 'Вызвать можно любого, кому можно написать лично. Дуэль появится у вас в личке.'}</p>`);
@@ -7154,7 +7178,7 @@ const actions = {
   'war-start': () => run(async () => { S.blitz = await post(`/api/wars/${S.blitzWar}/start`); S.blitzFb = null; S.blitzLastTick = null; sfx('fanfare'); blitzTick(); }),
   'war-play-close': () => run(async () => { S.sheet = null; S.blitzWar = null; await Promise.all([loadBlitz(), loadWars()]); }),
   'duel-new': (el) => run(async () => {
-    const r = await post('/api/duels', { to: Number(el.dataset.to), game: el.dataset.v, stake: S.duelStake || 0 });
+    const r = await post('/api/duels', { to: Number(el.dataset.to), game: el.dataset.v, stake: S.duelStake || 0, forfeit: S.duelForfeit || null });
     if (S.duelStake) loadMe().catch(() => {});
     sfx(r.existing ? 'open' : 'fanfare'); toast(r.existing ? 'Эта дуэль уже идёт' : 'Вызов брошен!'); await loadDuels(S.dm);
   }),
@@ -7170,7 +7194,7 @@ const actions = {
       await Promise.all([loadBattle(), loadMe()]); window.scrollTo(0, 0);
       return;
     }
-    const r = await post('/api/duels', { to, game: S.duelGame, stake: S.duelStake || 0 });
+    const r = await post('/api/duels', { to, game: S.duelGame, stake: S.duelStake || 0, forfeit: S.duelForfeit || null });
     sfx(r.existing ? 'open' : 'fanfare'); toast(r.existing ? 'Эта дуэль уже идёт — открываем' : 'Вызов брошен!');
     S.sheet = null; S.tab = 'chats'; S.chatGang = false; S.battle = null; S.dm = to; S.dmView = null; render();
     await Promise.all([loadDm(), loadMe()]); window.scrollTo(0, 0);
@@ -7185,6 +7209,12 @@ const actions = {
     sfx('pick'); prNew(S.practice.game); toast(`${PR.LEVELS[el.dataset.v]} уровень — новая партия`); render();
   },
   'duel-stake'(el) { S.duelStake = Number(el.dataset.v); sfx('pick'); render(); },
+  'duel-forfeit'(el) { S.duelForfeit = el.dataset.v || null; sfx('pick'); render(); },
+  'duel-forfeit-done': (el) => run(async () => {
+    if (!confirmInline('ffd' + el.dataset.id, 'Нажми ещё раз — фант получен, долг закрыт')) return;
+    await post(`/api/duels/${el.dataset.id}/forfeit-done`); sfx('confirm'); toast('Долг закрыт');
+    await Promise.all([loadDuels(), S.dm ? loadDuels(S.dm) : null]);
+  }),
   'duel-rps': (el) => run(async () => {
     if (el.dataset.id === 'bot') { sfx('swish'); PR.duelPlay(S.practice.st, el.dataset.v); prDuelDone(PR.duelView(S.practice.st)); return; }
     sfx('swish'); const d = await post(`/api/duels/${el.dataset.id}/move`, { move: el.dataset.v });

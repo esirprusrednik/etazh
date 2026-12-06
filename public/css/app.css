@@ -3355,3 +3355,11 @@ body.fx-punch .b-stage .b-sea > .board-wrap { transform: scale(1.022); transitio
 div.starter.cup { cursor: default; }
 div.starter.cup .small { white-space: normal; }
 div.starter.cup.mine { background: linear-gradient(90deg, var(--tint-y), var(--card) 70%); }
+
+/* Фант в дуэли */
+.duel-forfeit { display: flex; align-items: center; gap: 10px; font-size: 13px; font-weight: 700; padding: 8px 12px; border-radius: 12px; background: var(--s2); }
+.duel-forfeit span { flex: 1; min-width: 0; }
+.duel-forfeit.owe { background: var(--tint-y); color: var(--tint-y-fg); }
+.duel-forfeit.done { color: var(--muted); }
+.duel-forfeit .btn { color: #fff; flex: none; }
+.duel-debts { display: flex; flex-direction: column; gap: 6px; }

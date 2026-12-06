@@ -230,6 +230,24 @@ async function step(name, fn) {
     assert.ok(won >= a0 + 5, 'победитель забрал банк');
   });
 
+  await step('фант в дуэли: только из готового списка, долг виден обоим и в сводке, закрывает победитель', async () => {
+    const list = (await A2.get('/api/duels')).json.forfeits;
+    assert.ok(list.coffee && Object.keys(list).length >= 4);
+    assert.equal((await A2.post('/api/duels', { to: A3.id, game: 'ttt', forfeit: 'помой мою машину' })).json.duel.forfeit, null, 'своего текста нет — только готовые');
+    await A3.post(`/api/duels/${(await A2.get(`/api/duels?with=${A3.id}`)).json.items[0].id}/resign`);
+    const d = (await A2.post('/api/duels', { to: A3.id, game: 'ttt', forfeit: 'coffee' })).json.duel;
+    assert.equal(d.forfeit.text, list.coffee); assert.equal(d.forfeit.owe, null, 'пока играют — это только условие');
+    assert.equal((await A3.get(`/api/duels/${d.id}`)).json.forfeit.text, list.coffee, 'соперник видит фант до хода');
+    for (const [c, cell] of [[A2, 0], [A3, 3], [A2, 1], [A3, 4], [A2, 2]]) await c.post(`/api/duels/${d.id}/move`, { cell });
+    assert.equal((await A2.get(`/api/duels/${d.id}`)).json.forfeit.owe, 'opp'); assert.equal((await A3.get(`/api/duels/${d.id}`)).json.forfeit.owe, 'me');
+    assert.equal((await A3.get('/api/duels')).json.debts.find((x) => x.id === d.id).mine, true);
+    assert.ok((await A3.get('/api/inbox')).json.items.some((x) => x.id === `forfeit-${d.id}`), 'должнику — напоминание в сводке');
+    assert.equal((await A3.post(`/api/duels/${d.id}/forfeit-done`)).status, 400, 'сам себе долг не закроешь');
+    assert.equal((await A2.post(`/api/duels/${d.id}/forfeit-done`)).json.forfeit.done, true);
+    assert.equal((await A3.get('/api/duels')).json.debts.some((x) => x.id === d.id), false);
+    assert.ok(!(await A3.get('/api/inbox')).json.items.some((x) => x.id === `forfeit-${d.id}`));
+  });
+
   await step('ачивки за дуэли: первая кровь, перчатка, смешные за сдачу и отказ', async () => {
     const got = async (c) => new Set((await c.get('/api/features')).json.achievements.filter((x) => x.got).map((x) => x.id));
     const a1 = await got(A1);

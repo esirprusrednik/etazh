@@ -30,6 +30,8 @@ function register(ctx) {
     // Дуэли, где ждут тебя
     const duelTurns = (ctx.duels && ctx.duels.myTurns) ? ctx.duels.myTurns(uid) : 0;
     if (duelTurns) out.push({ id: 'duels', kind: 'duel', icon: 'game', push: false, title: duelTurns === 1 ? 'Дуэль ждёт твоего хода' : `${duelTurns} дуэли ждут твоего хода`, go: { act: 'tab', v: 'games' } });
+    // Фанты после дуэлей: должнику — напоминание, победителю — что долг ещё открыт
+    for (const f of (ctx.duels && ctx.duels.debts) ? ctx.duels.debts(uid) : []) out.push({ id: `forfeit-${f.id}`, kind: 'duel', icon: 'game', push: false, title: f.mine ? `За тобой фант для ${f.opp.nick}` : `Фант от ${f.opp.nick} ещё не получен`, text: f.mine ? `Проигравший ${f.text}` : `Проигравший ${f.text}. Получишь — отметь в личке`, go: { act: 'tab', v: 'games' } });
 
     // Погода на завтра, если завтра в офис и погода необычная (пуш — отдельно, вечером)
     if (ctx.weather) {
