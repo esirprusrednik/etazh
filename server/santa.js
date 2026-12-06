@@ -193,7 +193,9 @@ function register(ctx) {
     return view(u, g);
   });
   const linkOr404 = (t) => {
-    const l = /^[A-Za-z0-9]{12}$/.test(String(t)) ? q('SELECT * FROM santa_links WHERE token_hash = ? AND expires_at > ?').get(U.sha256(String(t).toUpperCase()), U.now()) : null;
+    const l = /^[A-Za-z0-9]{12}$/.test(String(t)) ? q('SELECT * FROM santa_links WHERE token_hash = ?').get(U.sha256(String(t).toUpperCase())) : null;
+    // Ссылка живёт до дня жеребьёвки. Сверяем по московскому дню, как и всё остальное в Санте, а не по метке времени
+    if (l && U.msk().day >= drawDay(l.year)) throw new HttpError(404, 'Запись по этой ссылке закрыта — попроси новую или спроси у своих.');
     const g = l ? q('SELECT * FROM gangs WHERE id = ? AND hidden = 0').get(l.gang_id) : null;
     if (!g || !open(g.id, l.year)) throw new HttpError(404, 'Запись по этой ссылке закрыта — попроси новую или спроси у своих.');
     return { l, g };

@@ -4429,7 +4429,7 @@ function renderGang() {
   for (const p of S.polls || []) if (!p.closed && !p.voted && !p.mine) life.push(['vote', esc(p.question), 'Опрос ждёт твой голос', '.polls']);
   if (cv && !cv.my && !cv.mine) life.push(['shield', 'Голосуем за новый герб', 'Твой голос решает', '.cv']);
   const reqN = (v.requests || []).length;
-  const tab = S.gangTab || 'crew';
+  const tab = S.gangTab || 'life';
   const tabs = `<div class="g-tabs" role="tablist">${[['crew', 'Свои', reqN], ['life', 'Жизнь', 0], ['chat', 'Чат', tab === 'chat' ? 0 : (S.state && S.state.badges && S.state.badges.chat) || 0]].map(([k, l, n]) => `<button role="tab" aria-selected="${tab === k}" class="${tab === k ? 'on' : ''}" data-act="gang-tab" data-v="${k}">${l}${n ? `<i>${n}</i>` : ''}</button>`).join('')}</div>`;
   const head = `<section class="card g-head" style="${g.gold ? 'border:3px solid #FFC93C' : ''}">
     ${gst(g).cardbg ? `<div class="g-banner ${gst(g).cardbg}" aria-hidden="true"></div>` : ''}
@@ -6936,7 +6936,7 @@ const actions = {
       const atTop = window.scrollY < 12;
       if (!nested && !S.sheet && S.tab === 'chats' && S.me.gangs.length && atTop) {
         const order = ['crew', 'life', 'chat'];
-        return actions['gang-tab']({ dataset: { v: order[(order.indexOf(S.gangTab || 'crew') + 1) % order.length] } }), sfx('tab');
+        return actions['gang-tab']({ dataset: { v: order[(order.indexOf(S.gangTab || 'life') + 1) % order.length] } }), sfx('tab');
       }
       if (!nested && !S.sheet && S.tab === 'games' && !S.practice) {
         // Разделы игр: блиц, «Один на один», «Про своих», соревнования. Следующий ниже текущего положения; дошли до конца — наверх
@@ -6952,7 +6952,7 @@ const actions = {
     }
     collapseAll();
     const keepGangTab = again && S.tab === 'chats' ? S.gangTab : null;
-    S.dmList = false; S.tab = el.dataset.v; S.sheet = null; if (S.tab === 'chats') { ensureGang(); S.gangTab = keepGangTab || 'crew'; } render();
+    S.dmList = false; S.tab = el.dataset.v; S.sheet = null; if (S.tab === 'chats') { ensureGang(); S.gangTab = keepGangTab || 'life'; } render();
     window.scrollTo(0, 0);   // любая вкладка открывается с самого верха
     await run(() => refresh());
   },
