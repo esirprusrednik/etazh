@@ -16,6 +16,9 @@ let active = false;
 let lastFresh = null;
 let lastWin = null;
 let ambientAt = 0;
+// Подбитые, но не потопленные палубы: на каждой горит своё пламя и стоит столб дыма — пока бой не кончится или корабль не утонет
+let burning = [];
+let fireT = 0;
 let last = 0;
 // Живность: когда в следующий раз появится чайка, рыба, плавник
 const due = { gull: 0, fish: 0, fin: 0, bolt: 0, cloud: 0, rare: 0 };
@@ -79,7 +82,8 @@ const spr = (a, i, o) => add({ k: 'spr', a, i, ...o });
 // n — сколько кадров, fps — скорость, loop — зацикленная (чайка, плавник, черепаха) или разовая (остальные).
 const ANIM = {
   gull: { n: 12, fps: 15, loop: true }, fin: { n: 12, fps: 11, loop: true }, turtle: { n: 12, fps: 9, loop: true },
-  dolphin: { n: 16, fps: 13 }, whale: { n: 16, fps: 10 }, kraken: { n: 16, fps: 11 }, boom: { n: 14, fps: 17 }, splash: { n: 14, fps: 17 }
+  dolphin: { n: 16, fps: 13 }, whale: { n: 16, fps: 10 }, kraken: { n: 16, fps: 11 }, boom: { n: 14, fps: 17 }, splash: { n: 14, fps: 17 },
+  flame: { n: 12, fps: 13, loop: true }, smoke: { n: 12, fps: 10, loop: true }, sink: { n: 16, fps: 10 }
 };
 function aimg(name) {
   const key = 'a:' + name;
@@ -215,7 +219,9 @@ function impact(pre, x, y) {
       later(kAt, () => {
         const pts = cells.map(([a, b]) => cellAt(pre, a, b)).filter(Boolean); if (!pts.length) return;
         const kx = pts.reduce((t, q) => t + q.cx, 0) / pts.length, ky = pts.reduce((t, q) => t + q.cy, 0) / pts.length, cs = pts[0].s;
-        anim('kraken', { x: kx, y: ky, size: cs * (3 + cells.length * 0.75) });
+        // Большой корабль забирает кракен; катер и корвет уходят под воду сами — пена, пузыри, обломки
+        if (cells.length >= 3) anim('kraken', { x: kx, y: ky, size: cs * (3 + cells.length * 0.75) });
+        else { anim('sink', { x: kx, y: ky, size: cs * (2.4 + cells.length * 0.7) }); for (let i = 0; i < 10; i++) add({ k: 'drop', x: kx + rnd(-cs * 0.5, cs * 0.5), y: ky + rnd(-cs * 0.3, cs * 0.3), vx: rnd(-30, 30), vy: -rnd(40, 120), g: 320, life: rnd(0.4, 0.8), r: rnd(1.2, 2.4), col: '235,246,255', delay: rnd(0, 0.6) }); }
         for (let i = 0; i < 3; i++) add({ k: 'ring', x: kx, y: ky, r: cs * 0.5, vr: cs * (4 - i), life: 1 + i * 0.3, w: 2.4 - i * 0.6, col: '235,244,255', delay: 0.25 + i * 0.14 });
         later(430, () => shake(1, true));
       });
@@ -230,14 +236,17 @@ function impact(pre, x, y) {
 function ambient() {
   const hits = document.querySelectorAll('.board .bc.hit, .board .bc.sunk');
   let n = 0;
+  burning = [];
   for (const el of hits) {
     if (++n > 28) break;
     const r = el.getBoundingClientRect();
     if (r.bottom < -40 || r.top > window.innerHeight + 40) continue;
     const s = r.width; const cx = r.left + s / 2; const cy = r.top + s / 2;
     const sunk = el.classList.contains('sunk');
-    if (!sunk || R() < 0.45) add({ k: 'fire', x: cx + rnd(-s * 0.16, s * 0.16), y: cy + rnd(-s * 0.05, s * 0.12), vx: rnd(-6, 6), vy: -rnd(18, 42), r: rnd(0.2, 0.36) * s, life: rnd(0.35, 0.6), hot: R() < 0.4 });
-    if (R() < (sunk ? 0.5 : 0.28)) add({ k: 'smoke', x: cx + rnd(-s * 0.15, s * 0.15), y: cy - s * 0.1, vx: rnd(-8, 10), vy: -rnd(16, 34), r: rnd(0.16, 0.26) * s, grow: s * 0.75, life: rnd(1.1, 2), soft: true });
+    if (!sunk) burning.push({ x: cx, y: cy, s, ph: ((Math.round(cx) * 7 + Math.round(cy) * 13) % 97) / 97 });
+    // Над потопленным — только редкий дымок: гореть под водой нечему
+    else if (R() < 0.12) add({ k: 'smoke', x: cx + rnd(-s * 0.15, s * 0.15), y: cy - s * 0.1, vx: rnd(-4, 12), vy: -rnd(14, 28), r: rnd(0.14, 0.22) * s, grow: s * 0.7, life: rnd(1.2, 2.2), soft: true });
+    if (!sunk && s >= 16 && R() < 0.07) add({ k: 'fire', x: cx + rnd(-s * 0.2, s * 0.2), y: cy - s * 0.3, vx: rnd(-10, 22), vy: -rnd(30, 60), r: rnd(0.08, 0.14) * s, life: rnd(0.35, 0.6), hot: true });
     if (R() < 0.1) add({ k: 'spark', x: cx, y: cy, vx: rnd(-40, 40), vy: -rnd(60, 130), g: 200, drag: 1, life: rnd(0.4, 0.8), w: 1.2 });
   }
   scene();
@@ -347,6 +356,20 @@ function frame(now) {
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.clearRect(0, 0, window.innerWidth, window.innerHeight);
   const sx = window.scrollX; const sy = window.scrollY;
+  // Пожары рисуем первыми: взрывы, снаряды и живность идут поверх
+  if (active && burning.length) {
+    fireT += dt;
+    for (const b of burning) {
+      const big = b.s >= 16, fl = 0.86 + 0.14 * Math.sin(fireT * 11 + b.ph * 40) * Math.sin(fireT * 7.3 + b.ph * 9);
+      if (big) drawAnim('smoke', (fireT * ANIM.smoke.fps + b.ph * 12) % ANIM.smoke.n, b.x + b.s * 0.1, b.y - b.s * 0.85, b.s * 2.6, 0, 0.8);
+      ctx.globalCompositeOperation = 'lighter';
+      const g = ctx.createRadialGradient(b.x, b.y - b.s * 0.1, 0, b.x, b.y - b.s * 0.1, b.s * 1.15);
+      g.addColorStop(0, `rgba(255,170,60,${0.34 * fl})`); g.addColorStop(1, 'rgba(255,90,0,0)');
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(b.x, b.y - b.s * 0.1, b.s * 1.15, 0, TAU); ctx.fill();
+      ctx.globalCompositeOperation = 'source-over';
+      drawAnim('flame', (fireT * ANIM.flame.fps + b.ph * 12) % ANIM.flame.n, b.x, b.y - b.s * 0.33, b.s * 1.9 * (0.94 + 0.06 * fl), 0, 1);
+    }
+  }
   const keep = [];
   for (const p of parts) {
     if (p.delay > 0) { p.delay -= dt; keep.push(p); continue; }
@@ -549,7 +572,7 @@ export function seaFxSync({ on, fresh, freshUntil, win }) {
   if (!on) {
     // Ушёл с экрана боя — со сцены уходит всё разом: облака и живность живут по полминуты и иначе доплывали бы поверх других вкладок
     if (active || parts.length) {
-      active = false; timers.forEach(clearTimeout); timers = []; parts = []; born = []; lastFresh = null; slowUntil = 0;
+      active = false; timers.forEach(clearTimeout); timers = []; parts = []; born = []; burning = []; lastFresh = null; slowUntil = 0;
       if (ctx && cv) { ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cv.width, cv.height); }
       if (cine) cine.classList.remove('on');
       document.body.classList.remove('fx-kill', 'fx-punch');
@@ -557,7 +580,7 @@ export function seaFxSync({ on, fresh, freshUntil, win }) {
     return;
   }
   ensure();
-  if (!active) { img('life'); img('fx'); aimg('boom'); aimg('splash'); aimg('kraken'); setTimeout(() => ['gull', 'fin', 'dolphin', 'whale', 'turtle'].forEach(aimg), 2500); }
+  if (!active) { img('life'); img('fx'); aimg('boom'); aimg('splash'); aimg('kraken'); aimg('flame'); aimg('smoke'); aimg('sink'); setTimeout(() => ['gull', 'fin', 'dolphin', 'whale', 'turtle'].forEach(aimg), 2500); }
   active = true;
   if (fresh && fresh !== lastFresh && Date.now() < freshUntil) {
     lastFresh = fresh;
