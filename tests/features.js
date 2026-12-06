@@ -616,6 +616,18 @@ const mskToday = () => new Date(Date.now() + SHIFT_H * 3600e3).toISOString().sli
     assert.ok((await c.get('/api/inbox')).json.items.every((x) => !String(x.id).startsWith('bet')), 'закрытые споры в сводке не висят');
   });
 
+  await step('Горыныч: стадия по уровню банды, сытость — из очков Лиги за рабочие дни, чужим не виден', async () => {
+    const z = await new Client().login('zina@mts.ru', 'быстрый_стриж');
+    assert.equal((await z.get(`/api/gangs/${g.id}/pet`)).status, 404);
+    const p = (await a.get(`/api/gangs/${g.id}/pet`)).json;
+    assert.equal(p.stage, 0, 'банда первого уровня — яйцо'); assert.equal(p.nextAt, 2);
+    assert.equal(p.need, Math.max(1, Math.ceil(p.members * 0.3)));
+    assert.equal(p.days.length, 5); assert.ok(p.days.every((d) => typeof d.n === 'number'));
+    assert.ok(['happy', 'hungry', 'asleep'].includes(p.mood));
+    if (p.workday) { assert.equal(p.days[4].today, true); assert.equal(p.left, Math.max(0, p.need - p.fed.length)); assert.equal(p.mood === 'happy', p.fed.length >= p.need); }
+    else assert.ok(p.days.every((d) => !d.today), 'в выходной сегодняшнего дня в ряду нет');
+  });
+
   console.log(`\nВсё прошло: ${passed} проверок`);
 })()
   .catch((e) => { console.error('\nПровал:', e.message, '\n--- лог ---\n' + log.slice(-2000)); process.exitCode = 1; })

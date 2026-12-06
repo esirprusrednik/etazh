@@ -1290,7 +1290,7 @@ async function loadState() {
 async function loadGang() {
   if (!S.activeGang) { S.gang = null; return; }
   try { S.gang = await get(`/api/gangs/${S.activeGang}`); } catch { S.gang = null; S.activeGang = null; }
-  await Promise.all([loadPolls(), loadBets(), loadGEvents(), loadCV(), loadWars(), loadSanta(), loadFriday(), loadWave()]);
+  await Promise.all([loadPolls(), loadBets(), loadPet(), loadGEvents(), loadCV(), loadWars(), loadSanta(), loadFriday(), loadWave()]);
   // Личную ссылку-приглашение готовим заранее: «Поделиться» на iPhone срабатывает только сразу по нажатию
   if (S.gang && S.gang.gang.canInvite && !linkCache(S.gang.gang.id)) inviteLink(S.gang.gang.id);
 }
@@ -1667,6 +1667,10 @@ function renderFriday() {
 async function loadGEvents() {
   if (!S.activeGang) { S.gev = null; return; }
   try { S.gev = await get(`/api/gangs/${S.activeGang}/gevents`); } catch { S.gev = null; }
+}
+async function loadPet() {
+  if (!S.activeGang) { S.pet = null; return; }
+  try { S.pet = await get(`/api/gangs/${S.activeGang}/pet`); } catch { S.pet = null; }
 }
 async function loadBets() {
   if (!S.activeGang) { S.bets = null; return; }
@@ -3578,6 +3582,30 @@ function renderPoll(p) {
     ${p.mine && !p.closed ? `<button class="linkbtn" data-act="poll-close" data-id="${p.id}">Завершить опрос</button>` : ''}
   </div>`;
 }
+// ----- Горыныч: талисман банды. Растёт с уровнем, сыт, когда банда живёт -----
+const PET_STAGE = ['Яйцо Горыныча', 'Змеёныш', 'Двухголовый Горыныч', 'Горыныч'];
+const WD2 = ['вс', 'пн', 'вт', 'ср', 'чт', 'пт', 'сб'];
+function renderPet() {
+  const p = S.pet;
+  if (!p) return '';
+  const open = S.petOpen;
+  const sad = p.mood !== 'happy';
+  const line = p.mood === 'happy' ? (p.workday ? 'Сыт и доволен' : 'Сыт, отдыхает до понедельника')
+    : p.mood === 'asleep' ? 'Спит: его давно никто не кормил'
+    : !p.workday ? 'Голодный ушёл на выходные' : `Голоден: ${p.left === 1 ? 'нужен ещё один кормилец' : `нужно ещё ${p.left}`}`;
+  const pic = `<i class="pet-pic ${p.mood}" style="background-position:${(p.stage / 3) * 100}% ${sad ? 100 : 0}%" aria-hidden="true"></i>`;
+  return `<section class="card pet ${p.mood}">
+    <button class="pet-head" data-act="pet-toggle" aria-expanded="${!!open}">${pic}
+      <span class="grow"><b>${PET_STAGE[p.stage]}</b><span class="small">${line}</span>
+        <span class="pet-days">${p.days.map((d) => `<i class="${d.ok ? 'ok' : ''} ${d.today ? 'today' : ''}" title="${d.n}">${WD2[new Date(d.day + 'T00:00:00Z').getUTCDay()]}</i>`).join('')}${p.streak > 1 ? `<span class="pet-streak">${p.streak} ${plural(p.streak, 'день', 'дня', 'дней')} подряд</span>` : ''}</span></span>
+      <span class="pm" aria-hidden="true">${open ? '−' : '+'}</span></button>
+    ${open ? `<div class="pet-body${unfold('pet')}">
+      <p class="small" style="margin:0">${p.workday ? (p.fed.length ? `Сегодня кормили: <b>${esc(p.fed.join(', '))}</b>.` : 'Сегодня его ещё никто не кормил.') : 'В выходные Горыныч сам по себе — кормить не нужно.'}
+        ${p.workday && !p.meFed ? ' Твоей порции нет: отметься в офисе, сыграй блиц или викторину — любое дело, за которое банде идут очки.' : ''}</p>
+      <p class="small" style="margin:0">Сыт, когда за рабочий день его покормили хотя бы ${p.need} из ${p.members}. ${p.nextAt ? `Растёт вместе с бандой: следующая голова — на ${p.nextAt}-м уровне, сейчас ${p.level}-й.` : 'Все три головы на месте — выше расти некуда.'}</p>
+    </div>` : ''}
+  </section>`;
+}
 // ----- Споры банды: ставки зёрнами на то, чем кончится -----
 const beansN = (n) => `${n} ${plural(n, 'зерно', 'зерна', 'зёрен')}`;
 function renderBet(b) {
@@ -4518,7 +4546,7 @@ function renderGang() {
   </section>`;
   // ----- Жизнь: всё, что банда делает вместе
   // Заголовков групп нет: у каждого блока своё название, а пустые разделы — строки-стартеры, идут подряд без воздуха
-  const lifeTab = `${w && w.active && w.active.mine ? renderWave() : ''}${renderGEvents()}${renderSanta()}${renderGangBirthdays()}${w && !w.active ? renderWave() : ''}${renderGangShelf()}${renderGangBoard(g)}${renderBets()}${renderPolls()}${renderCrestVote()}`;
+  const lifeTab = `${w && w.active && w.active.mine ? renderWave() : ''}${renderPet()}${renderGEvents()}${renderSanta()}${renderGangBirthdays()}${w && !w.active ? renderWave() : ''}${renderGangShelf()}${renderGangBoard(g)}${renderBets()}${renderPolls()}${renderCrestVote()}`;
   // ----- Банда: кто мы, люди, неделя, казна, лига, битвы
   // «Банда на неделе» — первой: кто когда в офисе важнее описания банды
   const crewTab = `${waveBanner()}${renderCrewWeek(v, g)}
@@ -6264,7 +6292,7 @@ const tabSound = (tab) => sfx('tab', tab);
 // Какой звук у какого нажатия. Свои звуки у вкладок, выстрелов, сдачи и Лавки — их играют сами действия
 const FEEL_SELF = new Set(['todo-done', 'wave-launch', 'wave-join', 'tr-buy', 'tr-vote', 'tr-equip', 'duel-go', 'war-bet', 'war-cheer', 'war-volunteer', 'tourney-reg', 'duel-rps', 'duel-roll', 'duel-cell', 'duel-new', 'war-start', 'war-send', 'war-accept', 'tab', 'blitz-pick', 'bshoot', 'bresign', 'sound-toggle', 'vibro-toggle', 'sound-test', 'splash-skip']);
 const FEEL = {
-  open: 'open', 'open-sec': 'open', person: 'open', 'find-open': 'open', 'poll-new': 'open', 'bet-new': 'open', 'gev-new': 'open', 'ava-open': 'open', 'ava-open-vac': 'open', 'vac-party': 'open', 'meme-open': 'open', 'pcall-open': 'open',
+  open: 'open', 'open-sec': 'open', person: 'open', 'find-open': 'open', 'poll-new': 'open', 'bet-new': 'open', 'pet-toggle': 'open', 'gev-new': 'open', 'ava-open': 'open', 'ava-open-vac': 'open', 'vac-party': 'open', 'meme-open': 'open', 'pcall-open': 'open',
   'call-open': 'open', 'dm-call-open': 'open', 'battle-new': 'open', 'crew-share': 'open',
   'gang-open': 'open', 'dm-open': 'open', 'battle-open': 'open', 'inbox-open': 'open', 'inbox-go': 'open', 'notif-go': 'open', 'gev-edit': 'open', 'quest-go': 'open',
   close: 'close', 'close-bg': 'close', 'chats-back': 'close', 'dm-back': 'close', 'battle-back': 'close', 'onb-back': 'close', 'nick-no': 'close', 'food-cancel': 'close', 'feed-close': 'close', 'coach-skip': 'close',
@@ -7707,6 +7735,7 @@ const actions = {
     if (!confirmInline('gev-cancel' + el.dataset.id, 'Нажми ещё раз: событие отменится, кто собирался — получит пуш')) return;
     await post(`/api/gevents/${el.dataset.id}/cancel`); toast('Событие отменено'); await Promise.all([loadGEvents(), loadGang()]);
   }),
+  'pet-toggle'() { S.petOpen = !S.petOpen; S.just = 'pet'; render(); },
   'bet-new'() { S.betDraft = { q: '', options: ['Да', 'Нет'], stake: 3, hours: 24 }; S.sheet = 'bet-new'; S.error = ''; render(); },
   'bd-more'() { saveBetDraft(); S.betDraft.options.push(''); render(); const l = [...document.querySelectorAll('.bd-o')].pop(); if (l) l.focus(); },
   'bd-stake'(el) { saveBetDraft(); S.betDraft.stake = Number(el.dataset.v); render(); },

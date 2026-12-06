@@ -85,6 +85,7 @@ server/inbox.js
 server/index.js
 server/mailer.js
 server/polls.js
+server/pet.js
 server/bets.js
 server/quiz.js
 server/santa.js
@@ -170,6 +171,7 @@ public/art/ny/gift.webp
 public/art/ny/hat.webp
 public/art/ny/snow.webp
 public/art/pin.webp
+public/art/pet.webp
 public/art/podium.webp
 public/art/popper.webp
 public/art/quiz.webp

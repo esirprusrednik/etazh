@@ -3333,3 +3333,20 @@ body.fx-punch .b-stage .b-sea > .board-wrap { transform: scale(1.022); transitio
 .bet-mine.win { background: var(--tint-y); color: var(--tint-y-fg); }
 .bet .poll-pct { min-width: 14px; text-align: right; }
 .starter > img.art { flex: none; }
+
+/* ----- Горыныч, талисман банды ----- */
+.pet { padding: 0; overflow: hidden; }
+.pet-head { display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px 14px; text-align: left; background: none; border: 0; color: inherit; font: inherit; cursor: pointer; }
+.pet-head .grow { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.pet-head b { font-size: 17px; font-weight: 900; }
+.pet-pic { flex: none; width: 84px; height: 84px; background: url(/art/pet.webp) 0 0 / 400% 200% no-repeat; filter: drop-shadow(0 4px 5px rgba(11,47,107,.2)); transform-origin: 50% 92%; animation: petBob 3.2s ease-in-out infinite; }
+.pet-pic.hungry { animation-duration: 5s; }
+.pet-pic.asleep { animation: none; filter: grayscale(.45) drop-shadow(0 3px 4px rgba(11,47,107,.15)); opacity: .85; }
+@keyframes petBob { 0%, 100% { transform: scale(1, 1); } 50% { transform: scale(1.03, .97) translateY(1px); } }
+.pet-days { display: flex; align-items: center; gap: 4px; margin-top: 3px; flex-wrap: wrap; }
+.pet-days i { font-style: normal; font-size: 10.5px; font-weight: 900; text-transform: uppercase; min-width: 24px; padding: 3px 0; text-align: center; border-radius: 8px; background: var(--s2); color: var(--muted); }
+.pet-days i.ok { background: var(--green); color: #fff; }
+.pet-days i.today { box-shadow: 0 0 0 2px var(--card), 0 0 0 3.5px var(--ic); }
+.pet-streak { font-size: 11.5px; font-weight: 900; color: var(--tint-y-fg); background: var(--tint-y); border-radius: 999px; padding: 2px 8px; margin-left: 4px; }
+.pet-body { display: flex; flex-direction: column; gap: 8px; padding: 0 14px 14px; }
+@media (prefers-reduced-motion: reduce) { .pet-pic { animation: none; } }
