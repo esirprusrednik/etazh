@@ -2,6 +2,7 @@
 // Сыт, если за рабочий день его покормила хотя бы треть банды. Кормит любое дело, за которое банде идут очки Лиги:
 // отметка в офисе, блиц, викторина, морской бой. Отдельной кнопки нет — талисман показывает, как банда живёт.
 // Новых данных не заводим: всё считается из очков Лиги по дням.
+// Отсюда же кубок недели: он у того, кто принёс банде больше всех очков за прошлую неделю.
 
 const STAGES = [1, 2, 4, 7];   // с какого уровня банды какая стадия: яйцо, одна голова, две, три
 const SHARE = 0.3;             // какая доля банды должна покормить за день
@@ -42,11 +43,22 @@ function register(ctx) {
     };
   }
 
+  // Кубок недели: у кого больше очков Лиги для банды за прошлую неделю (пн–вс); рядом — кто впереди на этой
+  function cup(gid, uid) {
+    const today = U.msk().day, dow = new Date(today + 'T00:00:00Z').getUTCDay();
+    const mon = addDays(today, -((dow + 6) % 7));
+    const top = (from, to) => q(`SELECT u.id, u.nick, SUM(p.points) AS pts FROM league_points p JOIN users u ON u.id = p.user_id
+      JOIN gang_members m ON m.gang_id = p.gang_id AND m.user_id = p.user_id
+      WHERE p.gang_id = ? AND p.day >= ? AND p.day <= ? GROUP BY u.id HAVING pts > 0 ORDER BY pts DESC, MIN(p.day), u.id LIMIT 1`).get(gid, from, to);
+    const pub = (r) => (r ? { nick: r.nick, points: r.pts, me: r.id === uid } : null);
+    return { holder: pub(top(addDays(mon, -7), addDays(mon, -1))), leader: pub(top(mon, today)) };
+  }
+
   route('GET', '/api/gangs/:id/pet', async (req, body, query, params) => {
     const u = requireUser(req);
     const gid = Number(params.id);
     if (!isMember(gid, u.id)) throw new HttpError(404, 'Банда не найдена.');
-    return view(gid, u.id);
+    return { ...view(gid, u.id), cup: cup(gid, u.id) };
   });
 
   return { view };

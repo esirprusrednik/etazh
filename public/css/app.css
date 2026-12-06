@@ -3350,3 +3350,8 @@ body.fx-punch .b-stage .b-sea > .board-wrap { transform: scale(1.022); transitio
 .pet-streak { font-size: 11.5px; font-weight: 900; color: var(--tint-y-fg); background: var(--tint-y); border-radius: 999px; padding: 2px 8px; margin-left: 4px; }
 .pet-body { display: flex; flex-direction: column; gap: 8px; padding: 0 14px 14px; }
 @media (prefers-reduced-motion: reduce) { .pet-pic { animation: none; } }
+
+/* Кубок недели: строка, а не кнопка */
+div.starter.cup { cursor: default; }
+div.starter.cup .small { white-space: normal; }
+div.starter.cup.mine { background: linear-gradient(90deg, var(--tint-y), var(--card) 70%); }

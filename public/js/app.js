@@ -3606,6 +3606,16 @@ function renderPet() {
     </div>` : ''}
   </section>`;
 }
+// Кубок недели: переходящий, у того, кто принёс банде больше всех очков за прошлую неделю
+function renderCup() {
+  const c = S.pet && S.pet.cup;
+  if (!c) return '';
+  const pts = (n) => `${n} ${plural(n, 'очко', 'очка', 'очков')}`;
+  const title = c.holder ? (c.holder.me ? 'Кубок недели у тебя' : `Кубок недели у ${esc(c.holder.nick)}`) : 'Кубок недели пока ничей';
+  const now = c.leader ? `сейчас впереди ${c.leader.me ? 'ты' : esc(c.leader.nick)} — ${pts(c.leader.points)}` : 'на этой неделе очков ещё нет';
+  return `<div class="starter cup ${c.holder && c.holder.me ? 'mine' : ''}">${art('trophy', 46)}<span class="grow"><b>${title}</b>
+    <span class="small">${c.holder ? `${pts(c.holder.points)} за прошлую неделю · ` : 'Заберёт тот, кто принесёт банде больше очков · '}${now}</span></span></div>`;
+}
 // ----- Споры банды: ставки зёрнами на то, чем кончится -----
 const beansN = (n) => `${n} ${plural(n, 'зерно', 'зерна', 'зёрен')}`;
 function renderBet(b) {
@@ -4546,7 +4556,7 @@ function renderGang() {
   </section>`;
   // ----- Жизнь: всё, что банда делает вместе
   // Заголовков групп нет: у каждого блока своё название, а пустые разделы — строки-стартеры, идут подряд без воздуха
-  const lifeTab = `${w && w.active && w.active.mine ? renderWave() : ''}${renderPet()}${renderGEvents()}${renderSanta()}${renderGangBirthdays()}${w && !w.active ? renderWave() : ''}${renderGangShelf()}${renderGangBoard(g)}${renderBets()}${renderPolls()}${renderCrestVote()}`;
+  const lifeTab = `${w && w.active && w.active.mine ? renderWave() : ''}${renderPet()}${renderCup()}${renderGEvents()}${renderSanta()}${renderGangBirthdays()}${w && !w.active ? renderWave() : ''}${renderGangShelf()}${renderGangBoard(g)}${renderBets()}${renderPolls()}${renderCrestVote()}`;
   // ----- Банда: кто мы, люди, неделя, казна, лига, битвы
   // «Банда на неделе» — первой: кто когда в офисе важнее описания банды
   const crewTab = `${waveBanner()}${renderCrewWeek(v, g)}

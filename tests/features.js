@@ -624,6 +624,8 @@ const mskToday = () => new Date(Date.now() + SHIFT_H * 3600e3).toISOString().sli
     assert.equal(p.need, Math.max(1, Math.ceil(p.members * 0.3)));
     assert.equal(p.days.length, 5); assert.ok(p.days.every((d) => typeof d.n === 'number'));
     assert.ok(['happy', 'hungry', 'asleep'].includes(p.mood));
+    assert.equal(p.cup.holder, null, 'прошлой недели у банды не было — кубок ничей');
+    assert.ok(p.cup.leader === null || (typeof p.cup.leader.nick === 'string' && p.cup.leader.points > 0));
     if (p.workday) { assert.equal(p.days[4].today, true); assert.equal(p.left, Math.max(0, p.need - p.fed.length)); assert.equal(p.mood === 'happy', p.fed.length >= p.need); }
     else assert.ok(p.days.every((d) => !d.today), 'в выходной сегодняшнего дня в ряду нет');
   });
