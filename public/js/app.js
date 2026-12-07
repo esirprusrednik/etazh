@@ -2579,7 +2579,6 @@ const shelfKey = (x) => x.k + '|' + x.t.toLocaleLowerCase('ru').replace(/ё/g, '
 function renderGangShelf() {
   const all = [];
   for (const m of (S.gang && S.gang.members) || []) for (const x of m.shelf || []) all.push({ ...x, who: m });
-  const head = `<div class="chats-head"><h3>${sect('books', 28)}Полка банды</h3>${myShelf().length ? '<button class="addpill plain" data-act="shelf-open">Моя полка ›</button>' : addPill('shelf-open', 'Моя полка')}</div>`;
   if (!all.length) return starter('books', 'Полка', 'Что читаем, смотрим и советуем — видят только свои', 'shelf-open', 'data-open');
   const works = new Map();
   for (const x of all) { const k = shelfKey(x); if (!works.has(k)) works.set(k, { key: k, k: x.k, t: x.t, list: [], at: 0 }); const w = works.get(k); w.list.push(x); if (x.w && !w.w) w.w = x.w; w.at = Math.max(w.at, x.at || 0); }
@@ -2601,7 +2600,14 @@ function renderGangShelf() {
   };
   const lim = S.shelfAll ? 100 : 6;
   const chip = (v, t) => `<button class="chip small ${f === v ? 'on' : ''}" data-act="shelf-f" data-v="${v}">${t}</button>`;
-  return `<section class="card shelf">${head}
+  // Свёрнута, как события и Санта: строка с числом и свежими названиями; раскрывается плюсом
+  if (!S.shelfCard) {
+    const fresh = [...works.values()].sort((a, b) => b.at - a.at);
+    return `<section class="card shelf fold"><button class="fold-head" data-act="shelf-card" aria-expanded="false">${sect('books', 46)}
+      <span class="grow"><b>Полка банды <span class="chats-n">${works.size}</span></b><span class="small">${fresh.slice(0, 3).map((w) => esc(w.t)).join(' · ')}</span></span><span class="pm" aria-hidden="true">+</span></button></section>`;
+  }
+  return `<section class="card shelf${unfold('shelfcard')}"><button class="fold-head open" data-act="shelf-card" aria-expanded="true">${sect('books', 28)}<span class="grow"><b>Полка банды</b></span><span class="pm" aria-hidden="true">−</span></button>
+    <div class="row" style="justify-content:flex-end">${myShelf().length ? '<button class="addpill plain" data-act="shelf-open">Моя полка ›</button>' : addPill('shelf-open', 'Моя полка')}</div>
     ${works.size > 3 ? `<div class="chips shw-filter">${chip('all', 'Все')}${chip('rec', 'Советуют')}${chip('book', 'Книги')}${chip('screen', 'Кино')}</div>` : ''}
     ${list.length ? list.slice(0, lim).map(row).join('') : '<p class="small" style="margin:8px 0 0">Здесь пока пусто.</p>'}
     ${list.length > lim ? `<button class="linkbtn" data-act="shelf-all">Ещё ${list.length - lim}</button>` : ''}</section>`;
@@ -3225,7 +3231,7 @@ const compOpen = () => !!S.compOpen;
 function collapseAll() {
   S.awayOpen = false; S.compOpen = false; S.nearMore = false; S.todoOpen = false; S.todoDoneOpen = false; S.todoAdd = false;
   S.callsOpen = false; S.questOpen = null; S.fridayOpen = false; S.hintOpen = {}; S.guideOpen = null; S.shopOwnOpen = false;
-  S.boardAll = false; S.feedAll = false; S.membersAll = false; S.thxAll = false; S.lunchAll = false; S.pgOpen = {}; S.canteenOpen = false; S.santaOpen = false; S.gevOpen = {};
+  S.boardAll = false; S.feedAll = false; S.membersAll = false; S.thxAll = false; S.lunchAll = false; S.pgOpen = {}; S.canteenOpen = false; S.santaOpen = false; S.shelfCard = false; S.gevOpen = {};
   S.sec.clear();
 }
 function renderComp() {
@@ -6333,7 +6339,7 @@ const tabSound = (tab) => sfx('tab', tab);
 // Какой звук у какого нажатия. Свои звуки у вкладок, выстрелов, сдачи и Лавки — их играют сами действия
 const FEEL_SELF = new Set(['todo-done', 'wave-launch', 'wave-join', 'tr-buy', 'tr-vote', 'tr-equip', 'duel-go', 'war-bet', 'war-cheer', 'war-volunteer', 'tourney-reg', 'duel-rps', 'duel-roll', 'duel-cell', 'duel-new', 'war-start', 'war-send', 'war-accept', 'tab', 'blitz-pick', 'bshoot', 'bresign', 'sound-toggle', 'vibro-toggle', 'sound-test', 'splash-skip']);
 const FEEL = {
-  open: 'open', 'open-sec': 'open', person: 'open', 'find-open': 'open', 'poll-new': 'open', 'bet-new': 'open', 'pet-toggle': 'open', 'gev-new': 'open', 'ava-open': 'open', 'ava-open-vac': 'open', 'vac-party': 'open', 'meme-open': 'open', 'pcall-open': 'open',
+  open: 'open', 'open-sec': 'open', person: 'open', 'find-open': 'open', 'poll-new': 'open', 'bet-new': 'open', 'pet-toggle': 'open', 'shelf-card': 'open', 'gev-new': 'open', 'ava-open': 'open', 'ava-open-vac': 'open', 'vac-party': 'open', 'meme-open': 'open', 'pcall-open': 'open',
   'call-open': 'open', 'dm-call-open': 'open', 'battle-new': 'open', 'crew-share': 'open',
   'gang-open': 'open', 'dm-open': 'open', 'battle-open': 'open', 'inbox-open': 'open', 'inbox-go': 'open', 'notif-go': 'open', 'gev-edit': 'open', 'quest-go': 'open',
   close: 'close', 'close-bg': 'close', 'chats-back': 'close', 'dm-back': 'close', 'battle-back': 'close', 'onb-back': 'close', 'nick-no': 'close', 'food-cancel': 'close', 'feed-close': 'close', 'coach-skip': 'close',
@@ -8297,6 +8303,7 @@ const actions = {
   }),
   // Шаг из карточки «заполни профиль»: раскрываем нужный раздел, прокручиваем к нему и ставим курсор в поле
   'food-pick'(el) { S.foodDraft = { up: el.dataset.v === '1', tags: [], comment: '' }; render(); },
+  'shelf-card'() { S.shelfCard = !S.shelfCard; S.just = 'shelfcard'; render(); },
   'santa-toggle'() { S.santaOpen = !S.santaOpen; S.santaEdit = false; render(); },
   'gev-toggle'(el) { const id = el.dataset.id; S.gevOpen = { ...(S.gevOpen || {}), [id]: !(S.gevOpen && S.gevOpen[id]) }; S.just = 'gev' + id; sfx(S.gevOpen[id] ? 'expand' : 'collapse'); render(); },
   'canteen-toggle'() { S.canteenOpen = !S.canteenOpen; render(); },

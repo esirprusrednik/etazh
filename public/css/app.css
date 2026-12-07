@@ -3376,3 +3376,11 @@ div.starter.cup.mine { background: linear-gradient(90deg, var(--tint-y), var(--c
 .ltile .sect-art, .ltile .art { flex: none; }
 @media (prefers-reduced-motion: reduce) { .ltile { transition: none; } }
 .gevents > .gev-sug:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
+
+/* Сворачиваемая карточка раздела: строка-заголовок с плюсом (полка банды) */
+.card.fold { padding: 10px 14px; }
+.fold-head { display: flex; align-items: center; gap: 12px; width: 100%; padding: 0; text-align: left; background: none; border: 0; color: inherit; font: inherit; cursor: pointer; }
+.fold-head .grow { display: grid; gap: 1px; min-width: 0; }
+.fold-head b { font-size: 16px; font-weight: 800; }
+.fold-head.open b { font-size: 18px; font-weight: 900; }
+.fold-head .small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
