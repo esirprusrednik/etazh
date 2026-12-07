@@ -3384,3 +3384,11 @@ div.starter.cup.mine { background: linear-gradient(90deg, var(--tint-y), var(--c
 .fold-head b { font-size: 16px; font-weight: 800; }
 .fold-head.open b { font-size: 18px; font-weight: 900; }
 .fold-head .small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* Пояснения под знаком вопроса: Горыныч и кубок недели */
+.pet-head .hint-q { align-self: flex-start; margin-top: 2px; background: var(--s2); color: var(--ic); }
+.pet-head .hint-q.on { background: var(--ic); color: #fff; }
+.card.cup { padding: 0; overflow: hidden; }
+.card.cup .pet-head b { font-size: 16px; font-weight: 800; }
+.card.cup.mine { background: linear-gradient(90deg, var(--tint-y), var(--card) 70%); }
+.pet-body b { color: var(--ink); }

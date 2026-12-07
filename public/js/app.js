@@ -3604,11 +3604,13 @@ function renderPet() {
     <button class="pet-head" data-act="pet-toggle" aria-expanded="${!!open}">${pic}
       <span class="grow"><b>${PET_STAGE[p.stage]}</b><span class="small">${line}</span>
         <span class="pet-days">${p.days.map((d) => `<i class="${d.ok ? 'ok' : ''} ${d.today ? 'today' : ''}" title="${d.n}">${WD2[new Date(d.day + 'T00:00:00Z').getUTCDay()]}</i>`).join('')}${p.streak > 1 ? `<span class="pet-streak">${p.streak} ${plural(p.streak, 'день', 'дня', 'дней')} подряд</span>` : ''}</span></span>
-      <span class="pm" aria-hidden="true">${open ? '−' : '+'}</span></button>
+      <span class="hint-q ${open ? 'on' : ''}" aria-hidden="true">${open ? '×' : '?'}</span></button>
     ${open ? `<div class="pet-body${unfold('pet')}">
-      <p class="small" style="margin:0">${p.workday ? (p.fed.length ? `Сегодня кормили: <b>${esc(p.fed.join(', '))}</b>.` : 'Сегодня его ещё никто не кормил.') : 'В выходные Горыныч сам по себе — кормить не нужно.'}
-        ${p.workday && !p.meFed ? ' Твоей порции нет: отметься в офисе, сыграй блиц или викторину — любое дело, за которое банде идут очки.' : ''}</p>
-      <p class="small" style="margin:0">Сыт, когда за рабочий день его покормили хотя бы ${p.need} из ${p.members}. ${p.nextAt ? `Растёт вместе с бандой: следующая голова — на ${p.nextAt}-м уровне, сейчас ${p.level}-й.` : 'Все три головы на месте — выше расти некуда.'}</p>
+      <p class="small" style="margin:0"><b>Кто это.</b> Талисман банды. По нему видно, жива ли банда сегодня.</p>
+      <p class="small" style="margin:0"><b>Чем кормить.</b> Отдельной кнопки нет. Порцию даёт любое твоё дело, за которое банде идут очки: отметка в офисе или «из дома», столовая, ответ на зов, респект, викторина, блиц, «Кто из наших?», победа в морском бою.
+        ${p.workday ? (p.fed.length ? ` Сегодня кормили: <b>${esc(p.fed.join(', '))}</b>.` : ' Сегодня его ещё никто не кормил.') : ' В выходные кормить не нужно.'}${p.workday && !p.meFed ? ' Твоей порции пока нет.' : ''}</p>
+      <p class="small" style="margin:0"><b>Когда сыт.</b> Если за рабочий день его покормили хотя бы ${p.need} из ${p.members}. Полоска под именем — последние пять рабочих дней: зелёный — был сыт, обведён сегодняшний.</p>
+      <p class="small" style="margin:0"><b>Как растёт.</b> Вместе с уровнем банды: на 2-м вылупляется, на 4-м вторая голова, на 7-м третья. Сейчас ${p.level}-й уровень${p.nextAt ? `, следующая перемена — на ${p.nextAt}-м` : ' — все три головы на месте'}.</p>
     </div>` : ''}
   </section>`;
 }
@@ -3619,8 +3621,15 @@ function renderCup() {
   const pts = (n) => `${n} ${plural(n, 'очко', 'очка', 'очков')}`;
   const title = c.holder ? (c.holder.me ? 'Кубок недели у тебя' : `Кубок недели у ${esc(c.holder.nick)}`) : 'Кубок недели пока ничей';
   const now = c.leader ? `сейчас впереди ${c.leader.me ? 'ты' : esc(c.leader.nick)} — ${pts(c.leader.points)}` : 'на этой неделе очков ещё нет';
-  return `<div class="starter cup ${c.holder && c.holder.me ? 'mine' : ''}">${art('trophy', 46)}<span class="grow"><b>${title}</b>
-    <span class="small">${c.holder ? `${pts(c.holder.points)} за прошлую неделю · ` : 'Заберёт тот, кто принесёт банде больше очков · '}${now}</span></span></div>`;
+  const open = S.cupOpen;
+  return `<section class="card cup ${c.holder && c.holder.me ? 'mine' : ''}"><button class="pet-head" data-act="cup-toggle" aria-expanded="${!!open}">${art('trophy', 46)}<span class="grow"><b>${title}</b>
+    <span class="small">${c.holder ? `${pts(c.holder.points)} за прошлую неделю · ` : 'Заберёт тот, кто принесёт банде больше очков · '}${now}</span></span>
+    <span class="hint-q ${open ? 'on' : ''}" aria-hidden="true">${open ? '×' : '?'}</span></button>
+    ${open ? `<div class="pet-body${unfold('cup')}">
+      <p class="small" style="margin:0"><b>Что это.</b> Переходящий кубок банды. Каждый понедельник он уходит тому, кто за прошлую неделю, с понедельника по воскресенье, принёс банде больше всех очков.</p>
+      <p class="small" style="margin:0"><b>За что очки.</b> За то же, чем кормят Горыныча: отметки, столовая, ответы на зовы, респекты, викторина, блиц, победы в морском бою и в битвах банд. В день с одного человека считается не больше 40.</p>
+      <p class="small" style="margin:0"><b>Если поровну.</b> Кубок у того, кто начал набирать раньше. Зёрен за него нет — только слава. Настоящий кубок на стол победителю — на совести банды.</p>
+    </div>` : ''}</section>`;
 }
 // ----- Споры банды: ставки зёрнами на то, чем кончится -----
 const beansN = (n) => `${n} ${plural(n, 'зерно', 'зерна', 'зёрен')}`;
@@ -6339,7 +6348,7 @@ const tabSound = (tab) => sfx('tab', tab);
 // Какой звук у какого нажатия. Свои звуки у вкладок, выстрелов, сдачи и Лавки — их играют сами действия
 const FEEL_SELF = new Set(['todo-done', 'wave-launch', 'wave-join', 'tr-buy', 'tr-vote', 'tr-equip', 'duel-go', 'war-bet', 'war-cheer', 'war-volunteer', 'tourney-reg', 'duel-rps', 'duel-roll', 'duel-cell', 'duel-new', 'war-start', 'war-send', 'war-accept', 'tab', 'blitz-pick', 'bshoot', 'bresign', 'sound-toggle', 'vibro-toggle', 'sound-test', 'splash-skip']);
 const FEEL = {
-  open: 'open', 'open-sec': 'open', person: 'open', 'find-open': 'open', 'poll-new': 'open', 'bet-new': 'open', 'pet-toggle': 'open', 'shelf-card': 'open', 'gev-new': 'open', 'ava-open': 'open', 'ava-open-vac': 'open', 'vac-party': 'open', 'meme-open': 'open', 'pcall-open': 'open',
+  open: 'open', 'open-sec': 'open', person: 'open', 'find-open': 'open', 'poll-new': 'open', 'bet-new': 'open', 'pet-toggle': 'open', 'cup-toggle': 'open', 'shelf-card': 'open', 'gev-new': 'open', 'ava-open': 'open', 'ava-open-vac': 'open', 'vac-party': 'open', 'meme-open': 'open', 'pcall-open': 'open',
   'call-open': 'open', 'dm-call-open': 'open', 'battle-new': 'open', 'crew-share': 'open',
   'gang-open': 'open', 'dm-open': 'open', 'battle-open': 'open', 'inbox-open': 'open', 'inbox-go': 'open', 'notif-go': 'open', 'gev-edit': 'open', 'quest-go': 'open',
   close: 'close', 'close-bg': 'close', 'chats-back': 'close', 'dm-back': 'close', 'battle-back': 'close', 'onb-back': 'close', 'nick-no': 'close', 'food-cancel': 'close', 'feed-close': 'close', 'coach-skip': 'close',
@@ -7789,6 +7798,7 @@ const actions = {
     await post(`/api/gevents/${el.dataset.id}/cancel`); toast('Событие отменено'); await Promise.all([loadGEvents(), loadGang()]);
   }),
   'pet-toggle'() { S.petOpen = !S.petOpen; S.just = 'pet'; render(); },
+  'cup-toggle'() { S.cupOpen = !S.cupOpen; S.just = 'cup'; render(); },
   'bet-new'() { S.betDraft = { q: '', options: ['Да', 'Нет'], stake: 3, hours: 24 }; S.sheet = 'bet-new'; S.error = ''; render(); },
   'bd-more'() { saveBetDraft(); S.betDraft.options.push(''); render(); const l = [...document.querySelectorAll('.bd-o')].pop(); if (l) l.focus(); },
   'bd-stake'(el) { saveBetDraft(); S.betDraft.stake = Number(el.dataset.v); render(); },
