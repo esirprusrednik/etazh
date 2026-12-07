@@ -3410,3 +3410,34 @@ button.poll.fold-row { flex-direction: row; align-items: center; gap: 10px; widt
 .shop-grp summary::-webkit-details-marker { display: none; }
 .shop-grp summary::after { content: '+'; flex: none; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; background: var(--s2); font: 900 18px/1 system-ui, sans-serif; }
 .shop-grp[open] summary::after { content: '−'; }
+
+/* ===== «Жизнь» банды одной меркой =====
+   Сверху — состояние банды (Горыныч и кубок в одной карточке), ниже — разделы одинаковыми строками:
+   слева картинка в гнезде 48 px, заголовок 16/800, подпись, справа плюс. Раскрыт тот раздел, где нужен ты. */
+.life-list { display: flex; flex-direction: column; gap: 10px; }
+.life-list > * { margin: 0; }
+.life-list .card.fold, .life-list .gev-card { padding: 0; }
+.life-list .fold-head:not(.open), .life-list .gev-strip, .life-list .sx-strip, .pet .pet-head { min-height: 68px; padding: 10px 14px 10px 12px; gap: 12px; }
+.life-list .fold-head:not(.open) > .sect-art, .life-list .fold-head:not(.open) > img.art, .life-list .gev-strip .gev-date { flex: none; width: 48px; }
+.life-list .fold-head:not(.open) b, .life-list .gev-title, .life-list .sx-strip b, .pet .pet-head b { font-size: 16px; font-weight: 800; }
+.life-list .fold-head.open { padding: 0; }
+/* Санта в ряду — такая же карточка, как соседи: праздничной остаётся картинка, а не заливка */
+.life-list .sx-strip { padding-left: 72px; border-radius: 28px; background: var(--card); color: var(--ink); box-shadow: inset 0 2px 0 var(--clay-hi), inset 0 -5px 0 var(--clay-lo), var(--clay-drop); }
+.life-list .sx-strip::before, .life-list .sx-strip::after { display: none; }
+.life-list .sx-strip b { color: var(--ink); }
+.life-list .sx-strip .small { color: var(--muted); }
+.life-list .sx-strip .small b { color: var(--ic); font-weight: 800; }
+.life-list .sx-strip .sx-gift { left: 13px; top: 9px; filter: drop-shadow(0 3px 4px rgba(11,47,107,.25)); }
+/* Горыныч и кубок — одна карточка */
+.pet .pet-pic { width: 52px; height: 52px; margin: 0 -2px; }
+.pet-cup { display: flex; align-items: center; gap: 12px; padding: 8px 14px 11px 12px; border-top: 1px solid var(--line); }
+.pet-cup > img.art { flex: none; margin: 0 11px; }
+.pet-cup .grow { display: grid; gap: 1px; min-width: 0; }
+.pet-cup b { font-size: 14px; font-weight: 800; }
+.pet-cup .small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pet-cup.mine b { color: var(--tint-y-fg); background: var(--tint-y); border-radius: 999px; padding: 1px 8px; justify-self: start; }
+.pet .pet-days { margin-top: 2px; }
+.life-list .sx-strip .small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.life-list .poll.todo { align-items: stretch; text-align: left; }
+.life-list .poll.todo .poll-todo { align-self: flex-start; }
+.sec-add { border-top: 1px solid var(--line); padding-top: 10px; margin-top: 4px; }

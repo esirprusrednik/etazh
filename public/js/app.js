@@ -3231,7 +3231,7 @@ const compOpen = () => !!S.compOpen;
 function collapseAll() {
   S.awayOpen = false; S.compOpen = false; S.nearMore = false; S.todoOpen = false; S.todoDoneOpen = false; S.todoAdd = false;
   S.callsOpen = false; S.questOpen = null; S.fridayOpen = false; S.hintOpen = {}; S.guideOpen = null; S.shopOwnOpen = false;
-  S.boardAll = false; S.feedAll = false; S.membersAll = false; S.thxAll = false; S.lunchAll = false; S.pgOpen = {}; S.canteenOpen = false; S.santaOpen = false; S.shelfCard = false; S.foldOpen = {}; S.gevOpen = {};
+  S.boardAll = false; S.feedAll = false; S.membersAll = false; S.thxAll = false; S.lunchAll = false; S.pgOpen = {}; S.canteenOpen = false; S.santaOpen = false; S.shelfCard = false; S.foldOpen = {}; S.secOpen = {}; S.gevOpen = {};
   S.sec.clear();
 }
 function renderComp() {
@@ -3614,32 +3614,27 @@ function renderPet() {
       <span class="grow"><b>${PET_STAGE[p.stage]}</b><span class="small">${line}</span>
         <span class="pet-days">${p.days.map((d) => `<i class="${d.ok ? 'ok' : ''} ${d.today ? 'today' : ''}" title="${d.n}">${WD2[new Date(d.day + 'T00:00:00Z').getUTCDay()]}</i>`).join('')}${p.streak > 1 ? `<span class="pet-streak">${p.streak} ${plural(p.streak, 'день', 'дня', 'дней')} подряд</span>` : ''}</span></span>
       <span class="hint-q ${open ? 'on' : ''}" aria-hidden="true">${open ? '×' : '?'}</span></button>
+    ${cupLine()}
     ${open ? `<div class="pet-body${unfold('pet')}">
       <p class="small" style="margin:0"><b>Кто это.</b> Талисман банды. По нему видно, жива ли банда сегодня.</p>
       <p class="small" style="margin:0"><b>Чем кормить.</b> Отдельной кнопки нет. Порцию даёт любое твоё дело, за которое банде идут очки: отметка в офисе или «из дома», столовая, ответ на зов, респект, викторина, блиц, «Кто из наших?», победа в морском бою.
         ${p.workday ? (p.fed.length ? ` Сегодня кормили: <b>${esc(p.fed.join(', '))}</b>.` : ' Сегодня его ещё никто не кормил.') : ' В выходные кормить не нужно.'}${p.workday && !p.meFed ? ' Твоей порции пока нет.' : ''}</p>
       <p class="small" style="margin:0"><b>Когда сыт.</b> Если за рабочий день его покормили хотя бы ${p.need} из ${p.members}. Полоска под именем — последние пять рабочих дней: зелёный — был сыт, обведён сегодняшний.</p>
       <p class="small" style="margin:0"><b>Как растёт.</b> Вместе с уровнем банды: на 2-м вылупляется, на 4-м вторая голова, на 7-м третья. Сейчас ${p.level}-й уровень${p.nextAt ? `, следующая перемена — на ${p.nextAt}-м` : ' — все три головы на месте'}.</p>
+      ${cupHelp()}
     </div>` : ''}
   </section>`;
 }
-// Кубок недели: переходящий, у того, кто принёс банде больше всех очков за прошлую неделю
-function renderCup() {
+// Кубок недели — вторая строка в карточке Горыныча: переходящий, у того, кто принёс банде больше всех очков за прошлую неделю
+function cupLine() {
   const c = S.pet && S.pet.cup;
   if (!c) return '';
   const pts = (n) => `${n} ${plural(n, 'очко', 'очка', 'очков')}`;
   const title = c.holder ? (c.holder.me ? 'Кубок недели у тебя' : `Кубок недели у ${esc(c.holder.nick)}`) : 'Кубок недели пока ничей';
-  const now = c.leader ? `сейчас впереди ${c.leader.me ? 'ты' : esc(c.leader.nick)} — ${pts(c.leader.points)}` : 'на этой неделе очков ещё нет';
-  const open = S.cupOpen;
-  return `<section class="card cup ${c.holder && c.holder.me ? 'mine' : ''}"><button class="pet-head" data-act="cup-toggle" aria-expanded="${!!open}">${art('trophy', 46)}<span class="grow"><b>${title}</b>
-    <span class="small">${c.holder ? `${pts(c.holder.points)} за прошлую неделю · ` : 'Заберёт тот, кто принесёт банде больше очков · '}${now}</span></span>
-    <span class="hint-q ${open ? 'on' : ''}" aria-hidden="true">${open ? '×' : '?'}</span></button>
-    ${open ? `<div class="pet-body${unfold('cup')}">
-      <p class="small" style="margin:0"><b>Что это.</b> Переходящий кубок банды. Каждый понедельник он уходит тому, кто за прошлую неделю, с понедельника по воскресенье, принёс банде больше всех очков.</p>
-      <p class="small" style="margin:0"><b>За что очки.</b> За то же, чем кормят Горыныча: отметки, столовая, ответы на зовы, респекты, викторина, блиц, победы в морском бою и в битвах банд. В день с одного человека считается не больше 40.</p>
-      <p class="small" style="margin:0"><b>Если поровну.</b> Кубок у того, кто начал набирать раньше. Зёрен за него нет — только слава. Настоящий кубок на стол победителю — на совести банды.</p>
-    </div>` : ''}</section>`;
+  const now = c.leader ? `впереди ${c.leader.me ? 'ты' : esc(c.leader.nick)} — ${pts(c.leader.points)}` : 'на этой неделе очков ещё нет';
+  return `<div class="pet-cup ${c.holder && c.holder.me ? 'mine' : ''}">${art('trophy', 26)}<span class="grow"><b>${title}</b><span class="small">${c.holder ? `${pts(c.holder.points)} за прошлую · ` : ''}${now}</span></span></div>`;
 }
+const cupHelp = () => (S.pet && S.pet.cup ? `<p class="small" style="margin:0"><b>Кубок недели.</b> Переходящий: каждый понедельник уходит тому, кто за прошлую неделю принёс банде больше всех очков. Очки — за то же, чем кормят Горыныча, плюс победы в битвах банд; в день с человека считается не больше 40. Если поровну — кубок у того, кто начал набирать раньше. Зёрен за него нет, только слава.</p>` : '');
 // ----- Споры банды: ставки зёрнами на то, чем кончится -----
 const beansN = (n) => `${n} ${plural(n, 'зерно', 'зерна', 'зёрен')}`;
 function renderBet(b) {
@@ -3670,14 +3665,19 @@ function renderBet(b) {
     ${todo || po ? '' : foldX(key)}
   </div>`;
 }
+// Раздел «Жизни» со списком внутри (споры, опросы): свёрнут в строку, как полка и события; сам раскрыт, когда там нужен ты
+function lifeSection(key, picBig, picSmall, title, n, sub, force, add, body) {
+  const st = (S.secOpen || {})[key], open = st != null ? st : force;
+  if (!open) return `<section class="card fold ${key}"><button class="fold-head" data-act="sec-life" data-v="${key}" data-open="0" aria-expanded="false">${picBig}<span class="grow"><b>${title}${n ? ` <span class="chats-n">${n}</span>` : ''}</b><span class="small">${sub}</span></span><span class="pm" aria-hidden="true">+</span></button></section>`;
+  return `<section class="card polls ${key}${unfold('sec' + key)}"><button class="fold-head open" data-act="sec-life" data-v="${key}" data-open="1" aria-expanded="true">${picSmall}<span class="grow"><b>${title}${n ? ` <span class="chats-n">${n}</span>` : ''}</b></span><span class="pm" aria-hidden="true">−</span></button>
+    ${body}<div class="row sec-add">${add}</div></section>`;
+}
 function renderBets() {
   const items = S.bets || [];
   if (!items.length) return starter(art('dice', 42), 'Споры', 'Кончится ли совещание до трёх — ставь зёрна', 'bet-new');
   const n = items.filter((b) => b.status === 'open').length;
-  return `<section class="card polls bets">
-    <div class="chats-head"><h3>${art('dice', 28)}Споры${n ? ` <span class="chats-n">${n}</span>` : ''}</h3>${addPill('bet-new', 'Спор')}</div>
-    ${items.map(renderBet).join('')}
-  </section>`;
+  const need = items.filter((b) => b.status === 'open' && (b.judge ? !b.taking : b.taking && b.my == null)).length;
+  return lifeSection('bets', art('dice', 46), art('dice', 28), 'Споры', n, need ? `${need === 1 ? 'ждёт' : 'ждут'} тебя: ${need}` : items.slice(0, 2).map((b) => esc(b.question)).join(' · '), need > 0 || (S.betPick != null), addPill('bet-new', 'Спор'), items.map(renderBet).join(''));
 }
 function renderBetNew() {
   const d = S.betDraft, m = S.betMeta || { stakes: [1, 3, 5, 10], hours: [1, 4, 24, 72] };
@@ -4288,10 +4288,9 @@ function renderGEventNew() {
 function renderPolls() {
   const items = S.polls || [];
   if (!items.length) return starter('vote', 'Опросы', 'Куда идём обедать, какую пиццу брать — спроси банду', 'poll-new');
-  return `<section class="card polls">
-    <div class="chats-head"><h3>${sect('vote', 28)}Опросы${items.filter((p) => !p.closed).length ? ` <span class="chats-n">${items.filter((p) => !p.closed).length}</span>` : ''}</h3>${addPill('poll-new', 'Опрос')}</div>
-    ${items.map(renderPoll).join('')}
-  </section>`;
+  const n = items.filter((p) => !p.closed).length;
+  const need = items.filter((p) => !p.closed && !p.voted && !p.mine).length;
+  return lifeSection('polls', sect('vote', 46), sect('vote', 28), 'Опросы', n, need ? `${need === 1 ? 'ждёт' : 'ждут'} твой голос: ${need}` : items.slice(0, 2).map((p) => esc(p.question)).join(' · '), need > 0, addPill('poll-new', 'Опрос'), items.map(renderPoll).join(''));
 }
 function renderPollNew() {
   const d = S.pollDraft;
@@ -4614,8 +4613,8 @@ function renderGang() {
   // ----- Жизнь: всё, что банда делает вместе
   // Заголовков групп нет: у каждого блока своё название, а пустые разделы — строки-стартеры, идут подряд без воздуха
   lifeTiles = [];
-  const lifeBody = `${w && w.active && w.active.mine ? renderWave() : ''}${renderPet()}${renderCup()}${renderGEvents()}${renderSanta()}${renderGangBirthdays()}${w && !w.active ? renderWave() : ''}${renderGangShelf()}${renderGangBoard(g)}${renderBets()}${renderPolls()}${renderCrestVote()}`;
-  const lifeTab = lifeBody + renderLifeTiles();
+  const lifeBody = `${w && w.active && w.active.mine ? renderWave() : ''}${renderPet()}<div class="life-list">${renderGEvents()}${renderSanta()}${renderGangBirthdays()}${w && !w.active ? renderWave() : ''}${renderGangShelf()}${renderGangBoard(g)}${renderBets()}${renderPolls()}${renderCrestVote()}`;
+  const lifeTab = lifeBody + '</div>' + renderLifeTiles();
   // ----- Банда: кто мы, люди, неделя, казна, лига, битвы
   // «Банда на неделе» — первой: кто когда в офисе важнее описания банды
   const crewTab = `${waveBanner()}${renderCrewWeek(v, g)}
@@ -6362,7 +6361,7 @@ const tabSound = (tab) => sfx('tab', tab);
 // Какой звук у какого нажатия. Свои звуки у вкладок, выстрелов, сдачи и Лавки — их играют сами действия
 const FEEL_SELF = new Set(['todo-done', 'wave-launch', 'wave-join', 'tr-buy', 'tr-vote', 'tr-equip', 'duel-go', 'war-bet', 'war-cheer', 'war-volunteer', 'tourney-reg', 'duel-rps', 'duel-roll', 'duel-cell', 'duel-new', 'war-start', 'war-send', 'war-accept', 'tab', 'blitz-pick', 'bshoot', 'bresign', 'sound-toggle', 'vibro-toggle', 'sound-test', 'splash-skip']);
 const FEEL = {
-  open: 'open', 'open-sec': 'open', person: 'open', 'find-open': 'open', 'poll-new': 'open', 'bet-new': 'open', 'pet-toggle': 'open', 'cup-toggle': 'open', fold: 'open', 'adv-grid': 'open', 'shelf-card': 'open', 'gev-new': 'open', 'ava-open': 'open', 'ava-open-vac': 'open', 'vac-party': 'open', 'meme-open': 'open', 'pcall-open': 'open',
+  open: 'open', 'open-sec': 'open', person: 'open', 'find-open': 'open', 'poll-new': 'open', 'bet-new': 'open', 'pet-toggle': 'open', fold: 'open', 'adv-grid': 'open', 'sec-life': 'open', 'shelf-card': 'open', 'gev-new': 'open', 'ava-open': 'open', 'ava-open-vac': 'open', 'vac-party': 'open', 'meme-open': 'open', 'pcall-open': 'open',
   'call-open': 'open', 'dm-call-open': 'open', 'battle-new': 'open', 'crew-share': 'open',
   'gang-open': 'open', 'dm-open': 'open', 'battle-open': 'open', 'inbox-open': 'open', 'inbox-go': 'open', 'notif-go': 'open', 'gev-edit': 'open', 'quest-go': 'open',
   close: 'close', 'close-bg': 'close', 'chats-back': 'close', 'dm-back': 'close', 'battle-back': 'close', 'onb-back': 'close', 'nick-no': 'close', 'food-cancel': 'close', 'feed-close': 'close', 'coach-skip': 'close',
@@ -7826,7 +7825,6 @@ const actions = {
     await post(`/api/gevents/${el.dataset.id}/cancel`); toast('Событие отменено'); await Promise.all([loadGEvents(), loadGang()]);
   }),
   'pet-toggle'() { S.petOpen = !S.petOpen; S.just = 'pet'; render(); },
-  'cup-toggle'() { S.cupOpen = !S.cupOpen; S.just = 'cup'; render(); },
   'bet-new'() { S.betDraft = { q: '', options: ['Да', 'Нет'], stake: 3, hours: 24 }; S.sheet = 'bet-new'; S.error = ''; render(); },
   'bd-more'() { saveBetDraft(); S.betDraft.options.push(''); render(); const l = [...document.querySelectorAll('.bd-o')].pop(); if (l) l.focus(); },
   'bd-stake'(el) { saveBetDraft(); S.betDraft.stake = Number(el.dataset.v); render(); },
@@ -7841,7 +7839,7 @@ const actions = {
   'bet-pick-x'() { S.betPick = null; render(); },
   'bet-go': (el) => run(async () => {
     const pk = S.betPick; if (!pk) return;
-    S.foldOpen = { ...(S.foldOpen || {}), ['bet' + pk.id]: true };
+    S.foldOpen = { ...(S.foldOpen || {}), ['bet' + pk.id]: true }; S.secOpen = { ...(S.secOpen || {}), bets: true };
     const b = (S.bets || []).find((x) => x.id === pk.id);
     const r = await post(`/api/bets/${pk.id}/${b && b.judge ? 'settle' : 'put'}`, { option: pk.opt });
     S.betPick = null; S.bets = (S.bets || []).map((x) => (x.id === r.bet.id ? r.bet : x));
@@ -7863,7 +7861,7 @@ const actions = {
     S.sheet = null; S.pollDraft = null; toast('Опрос запущен'); await loadGang();
   }),
   'poll-vote': (el) => run(async () => {
-    S.foldOpen = { ...(S.foldOpen || {}), ['poll' + el.dataset.id]: true }; // проголосовал — итог остаётся раскрытым, а не схлопывается в строку
+    S.foldOpen = { ...(S.foldOpen || {}), ['poll' + el.dataset.id]: true }; S.secOpen = { ...(S.secOpen || {}), polls: true }; // проголосовал — итог остаётся раскрытым, а не схлопывается в строку
     const r = await post(`/api/polls/${el.dataset.id}/vote`, { option: Number(el.dataset.v) });
     S.polls = (S.polls || []).map((p) => (p.id === r.poll.id ? r.poll : p));
     loadState().then(render).catch(() => {}); // бейдж «Чаты» пересчитает сервер
@@ -8346,6 +8344,7 @@ const actions = {
   'food-pick'(el) { S.foodDraft = { up: el.dataset.v === '1', tags: [], comment: '' }; render(); },
   'adv-grid'() { S.advGrid = !S.advGrid; S.just = 'advgrid'; render(); },
   fold(el) { const k = el.dataset.v; S.foldOpen = { ...(S.foldOpen || {}), [k]: !(S.foldOpen || {})[k] }; S.just = k; render(); },
+  'sec-life'(el) { const k = el.dataset.v; S.secOpen = { ...(S.secOpen || {}), [k]: el.dataset.open !== '1' }; S.just = 'sec' + k; render(); },
   'shelf-card'() { S.shelfCard = !S.shelfCard; S.just = 'shelfcard'; render(); },
   'santa-toggle'() { S.santaOpen = !S.santaOpen; S.santaEdit = false; render(); },
   'gev-toggle'(el) { const id = el.dataset.id; S.gevOpen = { ...(S.gevOpen || {}), [id]: !(S.gevOpen && S.gevOpen[id]) }; S.just = 'gev' + id; sfx(S.gevOpen[id] ? 'expand' : 'collapse'); render(); },
