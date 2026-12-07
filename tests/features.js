@@ -503,7 +503,9 @@ const mskToday = () => new Date(Date.now() + SHIFT_H * 3600e3).toISOString().sli
     const w2 = (await L[1].get('/api/league')).json;
     assert.equal(w2.last.winners[0].name, 'Лигачи');
     const after = (await L[1].get('/api/me')).json.user.beans;
-    assert.equal(after - before, 30, '+30 за первое место недели');
+    // Прошлая неделя могла начаться ещё в прошлом месяце — тогда та же победа закрывает и месяц, приз за него приходит тут же
+    const monthToo = prev.from.slice(0, 7) !== mskToday().slice(0, 7) ? 100 : 0;
+    assert.equal(after - before, 30 + monthToo, '+30 за первое место недели');
     assert.ok((await L[1].get('/api/me')).json.user.owned.includes('p_trophy'), 'кубок в руке');
     await L[1].get('/api/league');
     assert.equal((await L[1].get('/api/me')).json.user.beans, after, 'второй раз не платим');
