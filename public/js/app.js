@@ -2580,7 +2580,7 @@ function renderGangShelf() {
   const all = [];
   for (const m of (S.gang && S.gang.members) || []) for (const x of m.shelf || []) all.push({ ...x, who: m });
   const head = `<div class="chats-head"><h3>${sect('books', 28)}Полка банды</h3>${myShelf().length ? '<button class="addpill plain" data-act="shelf-open">Моя полка ›</button>' : addPill('shelf-open', 'Моя полка')}</div>`;
-  if (!all.length) return starter('books', 'Полка банды', 'Что читаем, смотрим и советуем — видят только свои', 'shelf-open', 'data-open');
+  if (!all.length) return starter('books', 'Полка', 'Что читаем, смотрим и советуем — видят только свои', 'shelf-open', 'data-open');
   const works = new Map();
   for (const x of all) { const k = shelfKey(x); if (!works.has(k)) works.set(k, { key: k, k: x.k, t: x.t, list: [], at: 0 }); const w = works.get(k); w.list.push(x); if (x.w && !w.w) w.w = x.w; w.at = Math.max(w.at, x.at || 0); }
   const n = (w, f) => w.list.filter(f).length;
@@ -3645,7 +3645,7 @@ function renderBet(b) {
 }
 function renderBets() {
   const items = S.bets || [];
-  if (!items.length) return `<button class="starter" data-act="bet-new">${art('dice', 46)}<span class="grow"><b>Споры</b><span class="small">Кончится ли совещание до трёх — ставь зёрна</span></span><span class="addpill" aria-hidden="true"><i>+</i>Создать</span></button>`;
+  if (!items.length) return starter(art('dice', 42), 'Споры', 'Кончится ли совещание до трёх — ставь зёрна', 'bet-new');
   const n = items.filter((b) => b.status === 'open').length;
   return `<section class="card polls bets">
     <div class="chats-head"><h3>${art('dice', 28)}Споры${n ? ` <span class="chats-n">${n}</span>` : ''}</h3>${addPill('bet-new', 'Спор')}</div>
@@ -3713,7 +3713,7 @@ function renderGEvents() {
   const sug = v.suggestions.length ? `<div class="gev-sug"><span class="small"><b>Повод есть:</b></span>${v.suggestions.map((x, i) => `<button class="chip" data-act="gev-new" data-sug="${i}">${esc(x.hint)} ＋</button>`).join('')}</div>` : '';
   // Сверху — всегда одна строка «События» с кнопкой создания; под ней каждое событие отдельной плашкой
   const n = v.upcoming.length;
-  const head = starter('cal', 'События', n ? `Впереди: ${n}. Нажми на событие — раскроется` : 'Встреча, день рождения, поход в бар — соберём, кто идёт', 'gev-new');
+  const head = starter('cal', n ? 'Событие' : 'События', 'Встреча, день рождения, поход в бар — соберём, кто идёт', 'gev-new');
   return `${head}${v.upcoming.map(renderGEvent).join('')}
     ${sug ? `<section class="card gevents" style="padding-top:12px;padding-bottom:12px">${sug}</section>` : ''}
     ${v.past.length ? `<details class="gev-past"><summary class="small">Недавно прошли (${v.past.length})</summary>${v.past.map(renderGEvent).join('')}</details>` : ''}`;
@@ -3726,7 +3726,12 @@ const sect = (name, size = 44) => { const n = SECT.indexOf(name); return `<i cla
 // «＋ Что-то» в заголовке раздела: одна и та же пилюля везде
 const addPill = (act, label, attrs = '') => `<button class="addpill" data-act="${act}" ${attrs}><i aria-hidden="true">+</i>${label}</button>`;
 // Пустой раздел не занимает треть экрана: одна строка — картинка, название, зачем это, плюс. Нажал — создаёшь первое
-const starter = (pic, title, hint, act, attrs = '') => `<button class="starter" data-act="${act}" ${attrs}>${sect(pic, 46)}<span class="grow"><b>${title}</b><span class="small">${hint}</span></span><span class="addpill" aria-hidden="true">${attrs.includes('data-open') ? 'Открыть' : '<i>+</i>Создать'}</span></button>`;
+// (раньше это была строка на всю ширину; три пустых раздела подряд занимали пол-экрана)
+// Пустые разделы «Жизни» собираются в один ряд плиток внизу вкладки, как иконки на телефоне: картинка и название, нажал — создаёшь.
+// starter ничего не рисует на месте: кладёт плитку в lifeTiles, а ряд выводит renderLifeTiles
+let lifeTiles = [];
+const starter = (pic, title, hint, act, attrs = '') => { lifeTiles.push(`<button class="ltile" data-act="${act}" ${attrs} title="${esc(hint)}">${pic.startsWith('<') ? pic : sect(pic, 42)}<span>${title}</span></button>`); return ''; };
+const renderLifeTiles = () => (lifeTiles.length ? `<section class="ltiles-wrap"><span class="small">Завести в банде</span><div class="ltiles n${Math.min(5, lifeTiles.length)}">${lifeTiles.join('')}</div></section>` : '');
 // Только что раскрытый блок появляется плавно. Признак живёт один кадр: фоновые перерисовки анимацию не повторяют
 const unfold = (id) => (S.justNow === id ? ' unfold' : '');
 // Галочка-подтверждение по центру экрана: «записано». Для действий, после которых на экране мало что меняется
@@ -4579,7 +4584,9 @@ function renderGang() {
   </section>`;
   // ----- Жизнь: всё, что банда делает вместе
   // Заголовков групп нет: у каждого блока своё название, а пустые разделы — строки-стартеры, идут подряд без воздуха
-  const lifeTab = `${w && w.active && w.active.mine ? renderWave() : ''}${renderPet()}${renderCup()}${renderGEvents()}${renderSanta()}${renderGangBirthdays()}${w && !w.active ? renderWave() : ''}${renderGangShelf()}${renderGangBoard(g)}${renderBets()}${renderPolls()}${renderCrestVote()}`;
+  lifeTiles = [];
+  const lifeBody = `${w && w.active && w.active.mine ? renderWave() : ''}${renderPet()}${renderCup()}${renderGEvents()}${renderSanta()}${renderGangBirthdays()}${w && !w.active ? renderWave() : ''}${renderGangShelf()}${renderGangBoard(g)}${renderBets()}${renderPolls()}${renderCrestVote()}`;
+  const lifeTab = lifeBody + renderLifeTiles();
   // ----- Банда: кто мы, люди, неделя, казна, лига, битвы
   // «Банда на неделе» — первой: кто когда в офисе важнее описания банды
   const crewTab = `${waveBanner()}${renderCrewWeek(v, g)}
