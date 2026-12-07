@@ -3137,9 +3137,9 @@ function renderAdvent(compact = false) {
     : t.ready ? '<button class="btn" data-act="advent-open">Открыть окошко · +2</button>'
     : '<button class="btn ghost" disabled>Сначала задание</button>';
   return `<section class="card adv">
-    <div class="row" style="justify-content:space-between"><span class="card-title">tree Адвент-календарь</span><span class="small">${a.count} из 31</span></div>
-    <div class="adv-week" aria-hidden="true">${['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'].map((x) => `<i>${x}</i>`).join('')}</div>
-    <div class="adv-grid">${cells}</div>
+    <button class="adv-head" data-act="adv-grid" aria-expanded="${!!S.advGrid}"><span class="card-title">tree Адвент-календарь</span><span class="small grow" style="text-align:right">${a.count} из 31</span><span class="pm" aria-hidden="true">${S.advGrid ? '−' : '+'}</span></button>
+    ${S.advGrid ? `<div class="adv-week${unfold('advgrid')}" aria-hidden="true">${['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'].map((x) => `<i>${x}</i>`).join('')}</div>
+    <div class="adv-grid">${cells}</div>` : ''}
     <div class="adv-today">
       <div class="adv-day">${dayHuman(t.day)} · <b>${esc(t.title)}</b></div>
       ${task}
@@ -3231,13 +3231,13 @@ const compOpen = () => !!S.compOpen;
 function collapseAll() {
   S.awayOpen = false; S.compOpen = false; S.nearMore = false; S.todoOpen = false; S.todoDoneOpen = false; S.todoAdd = false;
   S.callsOpen = false; S.questOpen = null; S.fridayOpen = false; S.hintOpen = {}; S.guideOpen = null; S.shopOwnOpen = false;
-  S.boardAll = false; S.feedAll = false; S.membersAll = false; S.thxAll = false; S.lunchAll = false; S.pgOpen = {}; S.canteenOpen = false; S.santaOpen = false; S.shelfCard = false; S.gevOpen = {};
+  S.boardAll = false; S.feedAll = false; S.membersAll = false; S.thxAll = false; S.lunchAll = false; S.pgOpen = {}; S.canteenOpen = false; S.santaOpen = false; S.shelfCard = false; S.foldOpen = {}; S.gevOpen = {};
   S.sec.clear();
 }
 function renderComp() {
   const t = S.tour;
   if (!compOpen()) return `<button class="st-strip comp-strip" data-act="comp-toggle" aria-expanded="false"><span class="st-ico">${art('trophy', 26)}</span><span class="grow"><b>Соревнования банд</b><span class="small">Лига${t ? ' · ' + esc(t.title) : ''}</span></span><span class="chev" aria-hidden="true">›</span></button>`;
-  return `<button class="g-group comp-head" data-act="comp-toggle" aria-expanded="true">Соревнования банд <span class="pm" aria-hidden="true">−</span></button>
+  return `<button class="g-group comp-head" data-act="comp-toggle" aria-expanded="true"><span class="grow">Соревнования банд</span><span class="pm" aria-hidden="true">−</span></button>
     ${renderLeagueCard()}
     ${renderTourCard()}`;
 }
@@ -3414,8 +3414,8 @@ function renderSignalsMini() {
   const ev = S.events;
   if (!ev || !ev.office) return '';
   const list = ev.signals.slice(0, 2);
-  // Тихо — одна строка, а не карточка с объяснением
-  if (!list.length) return `<button class="st-strip sig-strip" data-act="open" data-v="signal"><span class="st-ico">${ico('alert', 18)}</span><span class="grow"><b>В офисе всё спокойно</b><span class="small">Что-то сломалось или кончился кофе? Сообщи всем</span></span><span class="chev" aria-hidden="true">›</span></button>`;
+  // Тихо — ничего не показываем: сообщить о поломке можно из «Ещё» под быстрыми зовами
+  if (!list.length) return '';
   return `<section class="card">
     <div class="row" style="justify-content:space-between">
       <span class="card-title">Сигналы офиса</span>
@@ -3573,7 +3573,15 @@ const pollLeft = (ts) => {
   const h = Math.max(0, Math.round((ts - Date.now()) / 3600e3));
   return h < 1 ? 'меньше часа' : h < 24 ? `${h} ${plural(h, 'час', 'часа', 'часов')}` : `${Math.round(h / 24)} ${plural(Math.round(h / 24), 'день', 'дня', 'дней')}`;
 };
+// Опрос или спор, где от тебя ничего не ждут, — одна строка: вопрос и чем всё стоит. Раскрывается по нажатию
+const foldRow = (key, q, sub, tag = '') => `<button class="poll fold-row" data-act="fold" data-v="${key}" aria-expanded="false"><span class="grow"><span class="poll-q">${esc(q)}</span><span class="small">${sub}</span></span>${tag}<span class="pm" aria-hidden="true">+</span></button>`;
+const foldX = (key) => `<button class="linkbtn fold-x" data-act="fold" data-v="${key}">Свернуть</button>`;
 function renderPoll(p) {
+  const need = !p.closed && !p.voted && !p.mine, key = 'poll' + p.id;
+  if (!need && !(S.foldOpen || {})[key]) {
+    const lead = p.options.find((o) => o.lead);
+    return foldRow(key, p.question, `${p.closed ? 'опрос завершён' : `ещё ${pollLeft(p.closesAt)}`} · ${p.total} ${plural(p.total, 'голос', 'голоса', 'голосов')}${lead && p.total ? ` · впереди «${esc(lead.text)}»` : ''}`);
+  }
   const who = (v) => v.length ? `<span class="poll-who">${esc(v.slice(0, 3).join(', '))}${v.length > 3 ? ` +${v.length - 3}` : ''}</span>` : '';
   return `<div class="poll ${p.closed ? 'closed' : ''} ${!p.closed && !p.voted && !p.mine ? 'todo' : ''}">
     ${!p.closed && !p.voted && !p.mine ? '<span class="poll-todo">Ждём твой голос</span>' : ''}
@@ -3586,6 +3594,7 @@ function renderPoll(p) {
       ${p.voted || p.closed ? `<span class="poll-pct">${o.pct}%</span>` : ''}</button>`).join('')}</div>
     ${p.canAdd ? `<div class="row poll-add"><label class="field grow" style="gap:0"><span class="hidden">Свой вариант</span><input id="poll-add-${p.id}" maxlength="40" placeholder="Свой вариант"></label><button class="btn small ghost" data-act="poll-add" data-id="${p.id}">Добавить</button></div>` : ''}
     ${p.mine && !p.closed ? `<button class="linkbtn" data-act="poll-close" data-id="${p.id}">Завершить опрос</button>` : ''}
+    ${need ? '' : foldX(key)}
   </div>`;
 }
 // ----- Горыныч: талисман банды. Растёт с уровнем, сыт, когда банда живёт -----
@@ -3643,6 +3652,8 @@ function renderBet(b) {
   const who = (v) => v.length ? `<span class="poll-who">${esc(v.slice(0, 3).join(', '))}${v.length > 3 ? ` +${v.length - 3}` : ''}</span>` : '';
   const act = b.judge && open ? 'bet-pick' : canPut ? 'bet-pick' : '';
   const po = pick != null && b.options.find((o) => o.id === pick);
+  const key = 'bet' + b.id;
+  if (!todo && !po && !(S.foldOpen || {})[key]) return foldRow(key, b.question, [state, b.judge && open ? 'ты судья' : '', mine.toLowerCase()].filter(Boolean).join(' · '), b.won > b.stake ? `<span class="bet-mine win">+${b.won - b.stake}</span>` : '');
   return `<div class="poll bet ${open ? '' : 'closed'} ${todo ? 'todo' : ''}">
     ${todo ? `<span class="poll-todo">${todo}</span>` : ''}
     <div class="poll-q">${esc(b.question)}</div>
@@ -3656,6 +3667,7 @@ function renderBet(b) {
       <div class="row"><button class="btn small grow" data-act="bet-go" data-id="${b.id}">${b.judge ? 'Да, так и вышло' : 'Ставлю'}</button><button class="btn small ghost" data-act="bet-pick-x">Отмена</button></div></div>` : ''}
     ${mine ? `<div class="bet-mine ${b.won > b.stake ? 'win' : ''}">${mine}</div>` : ''}
     ${b.judge && open && !po ? `<span class="small">${b.people ? 'Нажми на исход, когда всё решится.' : 'Пока никто не поставил.'} <button class="linkbtn" data-act="bet-cancel" data-id="${b.id}">Отменить спор</button></span>` : ''}
+    ${todo || po ? '' : foldX(key)}
   </div>`;
 }
 function renderBets() {
@@ -3725,12 +3737,10 @@ function gevGuests(e) {
 function renderGEvents() {
   const v = S.gev;
   if (!v) return '';
-  const sug = v.suggestions.length ? `<div class="gev-sug"><span class="small"><b>Повод есть:</b></span>${v.suggestions.map((x, i) => `<button class="chip" data-act="gev-new" data-sug="${i}">${esc(x.hint)} ＋</button>`).join('')}</div>` : '';
   // Сверху — всегда одна строка «События» с кнопкой создания; под ней каждое событие отдельной плашкой
   const n = v.upcoming.length;
   const head = starter('cal', n ? 'Событие' : 'События', 'Встреча, день рождения, поход в бар — соберём, кто идёт', 'gev-new');
   return `${head}${v.upcoming.map(renderGEvent).join('')}
-    ${sug ? `<section class="card gevents" style="padding-top:12px;padding-bottom:12px">${sug}</section>` : ''}
     ${v.past.length ? `<details class="gev-past"><summary class="small">Недавно прошли (${v.past.length})</summary>${v.past.map(renderGEvent).join('')}</details>` : ''}`;
 }
 // Четыре жеста на всё приложение: строка с шевроном — откроется другой экран; круглый плюс — раскроется здесь же;
@@ -4262,7 +4272,9 @@ function renderGEventNew() {
   const d = S.gevDraft;
   const kinds = (S.gev && S.gev.kinds) || [];
   const min = new Date(Date.now() + 3 * 3600e3).toISOString().slice(0, 10);
-  return `<div class="field">Что за повод<div class="chips">${kinds.map((k) => `<button class="chip ${d.kind === k.id ? 'on' : ''}" data-act="gev-kind" data-v="${k.id}">${gevIco(k.id)} ${esc(k.name)}</button>`).join('')}</div></div>
+  // Готовые поводы (праздники рядом) — здесь, а не отдельной карточкой в «Жизни»: нажал — название и дата подставились
+  const sugs = !d.editId && S.gev && S.gev.suggestions.length ? `<div class="field">Повод есть<div class="chips">${S.gev.suggestions.map((x, i) => `<button class="chip ${d.title === x.title && d.day === x.day ? 'on' : ''}" data-act="gev-new" data-sug="${i}">${esc(x.hint)}</button>`).join('')}</div></div>` : '';
+  return `${sugs}<div class="field">Что за повод<div class="chips">${kinds.map((k) => `<button class="chip ${d.kind === k.id ? 'on' : ''}" data-act="gev-kind" data-v="${k.id}">${gevIco(k.id)} ${esc(k.name)}</button>`).join('')}</div></div>
     <label class="field">Название<input id="gev-title" maxlength="60" placeholder="Пятничный сабантуй перед праздниками" value="${esc(d.title)}"></label>
     <div class="row" style="gap:10px"><label class="field grow">Дата<input id="gev-day" type="date" min="${min}" value="${esc(d.day)}"></label>
       <label class="field" style="width:120px">Время<input id="gev-time" type="time" value="${esc(d.time)}"></label></div>
@@ -4390,6 +4402,10 @@ function renderGangFind() {
     ${S.me.gangs.length ? `<p class="small" style="margin:0">Ты в банде «${esc(S.me.gangs[0].name)}». Банда может быть одна — при вступлении в новую выйдешь из старой.</p>` : ''}
     ${f.items === null ? '<p class="small">Загружаем…</p>' : f.items.length ? f.items.map(gangCardHtml).join('') : '<p class="sub">Ничего не нашли. Закрытые банды в поиске не видны — в них зовут ссылкой. Или сколоти свою!</p>'}`;
 }
+// Смена банды — редкое и необратимое дело: живёт в карточке банды, а не на виду во вкладке
+const gangSwitchBlock = () => `<details class="g-switch"><summary>Перейти в другую банду</summary><div style="display:flex;flex-direction:column;gap:10px;margin-top:10px">
+      <p class="sub" style="margin:0">Банда может быть только одна. Вступишь в другую или сколотишь новую — выйдешь из этой. Очки Лиги, которые ты принёс, останутся здесь.</p>
+      <div class="row"><button class="btn small grow" data-act="gang-find">search Найти банду</button><button class="btn small ghost grow" data-act="open" data-v="gang-new">＋ Сколотить</button></div></div></details>`;
 function renderGangProfile() {
   const c = S.gprofile;
   if (!c) return '<p class="sub">Загружаем…</p>';
@@ -4426,7 +4442,7 @@ function renderGangProfile() {
     <div class="g-faces">${c.faces.map((m) => tap(m.id, avatar(m.look, 34))).join('')}${c.count > c.faces.length ? (own ? `<button class="linkbtn small" data-act="gang-crew-open">и ещё ${c.count - c.faces.length} — все свои</button>` : `<span class="small">и ещё ${c.count - c.faces.length}</span>`) : ''}</div>
     <dl class="gp-dl">${rows.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>
     ${own ? '' : gangCardHtml(c).replace(/^<div class="g-card"><button class="g-main"[\s\S]*?<\/button>/, '<div class="g-card solo">')}
-    ${mine}</div>`;
+    ${mine}${own ? gangSwitchBlock() : ''}</div>`;
 }
 function renderGangSwitch() {
   const a = S.switchAsk || {};
@@ -4543,9 +4559,7 @@ function renderGang() {
   const gangs = S.me.gangs;
   let chips = gangs.length ? `<div class="chips dark">${gangs.map((g) => `<button class="chip ${g.id === S.activeGang ? 'on' : ''}" data-act="gang-select" data-v="${g.id}">${esc(g.name)}</button>`).join('')}</div>` : '';
   const create = gangs.length
-    ? `<section class="card"><details class="g-switch"><summary>Перейти в другую банду</summary><div style="display:flex;flex-direction:column;gap:10px;margin-top:10px">
-      <p class="sub" style="margin:0">Банда может быть только одна. Вступишь в другую или сколотишь новую — выйдешь из этой. Очки Лиги, которые ты принёс, останутся здесь.</p>
-      <div class="row"><button class="btn small grow" data-act="gang-find">search Найти банду</button><button class="btn small ghost grow" data-act="open" data-v="gang-new">＋ Сколотить</button></div></div></details></section>`
+    ? ''
     : `<section class="card"><h3>Банды</h3><p class="sub">Банда — твои люди: команда, соседи по этажу, кофейный клуб. Общий чат, зовы, неделя офиса и Лига банд, где вы соревнуетесь с другими.</p>
       <div class="row"><button class="btn grow" data-act="gang-find">search Найти банду</button><button class="btn violet grow" data-act="open" data-v="gang-new">＋ Сколотить</button></div>
       <label class="field">Или вставь ссылку-приглашение<input id="gang-code" placeholder="https://…/i/…"></label>
@@ -6348,7 +6362,7 @@ const tabSound = (tab) => sfx('tab', tab);
 // Какой звук у какого нажатия. Свои звуки у вкладок, выстрелов, сдачи и Лавки — их играют сами действия
 const FEEL_SELF = new Set(['todo-done', 'wave-launch', 'wave-join', 'tr-buy', 'tr-vote', 'tr-equip', 'duel-go', 'war-bet', 'war-cheer', 'war-volunteer', 'tourney-reg', 'duel-rps', 'duel-roll', 'duel-cell', 'duel-new', 'war-start', 'war-send', 'war-accept', 'tab', 'blitz-pick', 'bshoot', 'bresign', 'sound-toggle', 'vibro-toggle', 'sound-test', 'splash-skip']);
 const FEEL = {
-  open: 'open', 'open-sec': 'open', person: 'open', 'find-open': 'open', 'poll-new': 'open', 'bet-new': 'open', 'pet-toggle': 'open', 'cup-toggle': 'open', 'shelf-card': 'open', 'gev-new': 'open', 'ava-open': 'open', 'ava-open-vac': 'open', 'vac-party': 'open', 'meme-open': 'open', 'pcall-open': 'open',
+  open: 'open', 'open-sec': 'open', person: 'open', 'find-open': 'open', 'poll-new': 'open', 'bet-new': 'open', 'pet-toggle': 'open', 'cup-toggle': 'open', fold: 'open', 'adv-grid': 'open', 'shelf-card': 'open', 'gev-new': 'open', 'ava-open': 'open', 'ava-open-vac': 'open', 'vac-party': 'open', 'meme-open': 'open', 'pcall-open': 'open',
   'call-open': 'open', 'dm-call-open': 'open', 'battle-new': 'open', 'crew-share': 'open',
   'gang-open': 'open', 'dm-open': 'open', 'battle-open': 'open', 'inbox-open': 'open', 'inbox-go': 'open', 'notif-go': 'open', 'gev-edit': 'open', 'quest-go': 'open',
   close: 'close', 'close-bg': 'close', 'chats-back': 'close', 'dm-back': 'close', 'battle-back': 'close', 'onb-back': 'close', 'nick-no': 'close', 'food-cancel': 'close', 'feed-close': 'close', 'coach-skip': 'close',
@@ -6787,16 +6801,18 @@ function renderProfile() {
     ${section('about', 'О себе', [p.about && esc(p.about), p.bday && 'ДР ' + esc(p.bday)].filter(Boolean).join(' · ') || 'интересы, пара слов, день рождения', aboutBody)}
     ${renderCompletion(true)}
     <div class="p-group">Для себя</div>
-    <button class="fb-entry" data-act="open" data-v="events"><span class="st-ico">spark</span><span class="grow"><b>Мои события</b><span class="small">Респекты, ответы на зовы, ачивки, подарки — только про тебя</span></span>${b0.feed ? `<span class="badge">${b0.feed > 9 ? '9+' : b0.feed}</span>` : ''}<span class="chev" aria-hidden="true">›</span></button>
+    ${b0.feed ? '' : `<button class="fb-entry" data-act="open" data-v="events"><span class="st-ico">spark</span><span class="grow"><b>Мои события</b><span class="small">Респекты, ответы на зовы, ачивки, подарки — только про тебя</span></span>${b0.feed ? `<span class="badge">${b0.feed > 9 ? '9+' : b0.feed}</span>` : ''}<span class="chev" aria-hidden="true">›</span></button>`}
     <button class="fb-entry battery-entry" data-act="open" data-v="battery"><span class="st-ico bt-ico">bolt</span><span class="grow"><b>Батарейка недели</b><span class="small">Пять вопросов по пятницам: сколько сил осталось. Видишь только ты</span></span><span class="chev" aria-hidden="true">›</span></button>
     <button class="fb-entry style-entry" data-act="open" data-v="style"><span class="st-ico">spark</span><span class="grow"><b>Мой стиль</b><span class="small">Какой ты в Этаже: ритм, привычки, бейджи, с кем на связи. Видишь только ты</span></span><span class="chev" aria-hidden="true">›</span></button>
     <div class="p-group">Настройки</div>
     ${section('priv', 'Приватность, звук и уведомления', `${me.shareOffice ? 'банда видит, где я' : 'где я — скрыто'}${me.quiet ? ' · тихие часы' : ''} · ${soundVol() ? 'звук ' + soundVol() + '%' : 'без звука'}`, privBody)}
     <div class="p-group">Про Этаж</div>
+    ${section('etazh', 'Как всё устроено и что нового', `Справка, обновления, идеи и ошибки${changesFresh() || (S.state && S.state.badges && S.state.badges.feedback) ? ' · <b class="psec-new">есть новое</b>' : ''}`, `
     <button class="fb-entry about-entry" data-act="open" data-v="about"><span class="grow"><b>Об Этаже</b><span class="small">Зачем он и что тут есть — коротко и без канцелярита</span></span><span class="chev" aria-hidden="true">›</span></button>
     <button class="fb-entry" data-act="open" data-v="guide"><span class="grow"><b>Как тут всё устроено</b><span class="small">Каждая вкладка и меню: что нажимать и зачем</span></span><span class="chev" aria-hidden="true">›</span></button>
     <button class="fb-entry" data-act="open" data-v="changes"><span class="grow"><b>Что нового</b><span class="small">${S.changes && S.changes[0] ? 'Последнее обновление — ' + esc(ddmm(S.changes[0].day)) : 'Что добавили и починили — по дням'}</span></span>${changesFresh() ? '<span class="fb-count">новое</span>' : '<span class="chev" aria-hidden="true">›</span>'}</button>
     <button class="fb-entry" data-act="open" data-v="feedback"><span class="grow"><b>Есть идея или нашёл ошибку?</b><span class="small">Напиши — ответим. За принятую идею +10 зёрен</span></span>${(S.state && S.state.badges && S.state.badges.feedback) ? `<span class="fb-count">${S.state.badges.feedback}</span>` : '<span class="chev" aria-hidden="true">›</span>'}</button>
+`)}
     ${me.isAdmin ? '<a class="btn violet" style="display:flex;align-items:center;justify-content:center;text-decoration:none" href="/admin.html">Модерация</a>' : ''}
     <div class="row" style="justify-content:space-between">
       <button class="linkbtn" data-act="logout">Выйти</button>
@@ -6957,7 +6973,19 @@ function renderShop() {
   let body = '';
   if (tab === 'me') {
     const rest = shopSort(inTab.filter((x) => !x.owned)), mine = inTab.filter((x) => x.owned);
-    body = `${shopTryCard(inTab)}<div class="shop-grid">${rest.map(shopTile).join('')}</div>${ownedFold(mine, (l) => `<div class="shop-grid">${l.map(shopTile).join('')}</div>`)}`;
+    // Вещи — по тому, куда надеваются; двенадцать табличек не идут четырьмя рядами подряд, а свёрнуты в одну строку
+    const grpOf = (x) => (x.slot === 'prop' && String(x.value || '').startsWith('sign') ? 'signs' : ({ hat: 'hat', outfit: 'outfit', neck: 'neck', mask: 'face', eyeShape: 'face', hairStyle: 'face', prop: 'prop', pet: 'pet' }[x.slot] || 'other'));
+    const GRP = [['hat', 'На голову'], ['outfit', 'Одежда'], ['neck', 'На шею'], ['face', 'Лицо и причёска'], ['prop', 'В руках и рядом'], ['pet', 'Питомцы'], ['signs', 'Таблички'], ['other', 'Ещё']];
+    // Раскрыта первая непустая группа и та, где лежит примеряемая вещь; остальные — строками
+    const first = (GRP.find(([k]) => rest.some((x) => grpOf(x) === k)) || [])[0];
+    const grouped = GRP.map(([k, t]) => {
+      const l = rest.filter((x) => grpOf(x) === k);
+      if (!l.length) return '';
+      const st = (S.shopGrp || {})[k], open = st != null ? st : (k === first || l.some((x) => x.id === S.shopTry));
+      const from = Math.min(...l.map((x) => x.price));
+      return `<details class="shop-own shop-grp" ${open ? 'open' : ''}><summary data-act="shop-grp" data-v="${k}" data-open="${open ? 1 : 0}"><span class="grow">${t} · ${l.length}</span><span class="small">от ${from} ${BEAN}</span></summary><div class="shop-grid">${l.map(shopTile).join('')}</div></details>`;
+    }).join('');
+    body = `${shopTryCard(inTab)}${grouped}${ownedFold(mine, (l) => `<div class="shop-grid">${l.map(shopTile).join('')}</div>`)}`;
   } else if (tab === 'style') {
     const groups = [['nickfx', 'Эффект ника · на неделю'], ['sound', 'Звук отметки в офисе'], ['status', 'Статусы'], ['frame', 'Рамки аватара'], ['sea', 'Поле в морском бою'], ['crown', 'Особое']];
     body = groups.map(([k, t]) => { const l = shopSort(inTab.filter((x) => x.kind === k)); return l.length ? `<h3>${t}</h3>${l.map(shopRow).join('')}` : ''; }).join('');
@@ -7813,6 +7841,7 @@ const actions = {
   'bet-pick-x'() { S.betPick = null; render(); },
   'bet-go': (el) => run(async () => {
     const pk = S.betPick; if (!pk) return;
+    S.foldOpen = { ...(S.foldOpen || {}), ['bet' + pk.id]: true };
     const b = (S.bets || []).find((x) => x.id === pk.id);
     const r = await post(`/api/bets/${pk.id}/${b && b.judge ? 'settle' : 'put'}`, { option: pk.opt });
     S.betPick = null; S.bets = (S.bets || []).map((x) => (x.id === r.bet.id ? r.bet : x));
@@ -7834,6 +7863,7 @@ const actions = {
     S.sheet = null; S.pollDraft = null; toast('Опрос запущен'); await loadGang();
   }),
   'poll-vote': (el) => run(async () => {
+    S.foldOpen = { ...(S.foldOpen || {}), ['poll' + el.dataset.id]: true }; // проголосовал — итог остаётся раскрытым, а не схлопывается в строку
     const r = await post(`/api/polls/${el.dataset.id}/vote`, { option: Number(el.dataset.v) });
     S.polls = (S.polls || []).map((p) => (p.id === r.poll.id ? r.poll : p));
     loadState().then(render).catch(() => {}); // бейдж «Чаты» пересчитает сервер
@@ -8100,6 +8130,7 @@ const actions = {
   'shop-tab'(el) { S.shopTab = el.dataset.v; S.shopTry = null; sfx('pick'); render(); const b = document.querySelector('.shop-tabs'); if (b) b.scrollIntoView({ block: 'start', behavior: 'smooth' }); },
   'shop-try'(el) { S.shopTry = S.shopTry === el.dataset.v ? null : el.dataset.v; sfx('pick'); render(); const t = document.querySelector('.shop-try'); if (t && S.shopTry) t.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); },
   'shop-own'(el, ev) { if (ev) ev.preventDefault(); S.shopOwnOpen = !S.shopOwnOpen; render(); },
+  'shop-grp'(el, ev) { if (ev) ev.preventDefault(); S.shopGrp = { ...(S.shopGrp || {}), [el.dataset.v]: el.dataset.open !== '1' }; render(); },
   // Переход к вещи из «По карману» и «Только сейчас»: открыть её вкладку и подсветить
   'shop-go'(el) {
     const it = S.shop.items.find((x) => x.id === el.dataset.v); if (!it) return;
@@ -8313,6 +8344,8 @@ const actions = {
   }),
   // Шаг из карточки «заполни профиль»: раскрываем нужный раздел, прокручиваем к нему и ставим курсор в поле
   'food-pick'(el) { S.foodDraft = { up: el.dataset.v === '1', tags: [], comment: '' }; render(); },
+  'adv-grid'() { S.advGrid = !S.advGrid; S.just = 'advgrid'; render(); },
+  fold(el) { const k = el.dataset.v; S.foldOpen = { ...(S.foldOpen || {}), [k]: !(S.foldOpen || {})[k] }; S.just = k; render(); },
   'shelf-card'() { S.shelfCard = !S.shelfCard; S.just = 'shelfcard'; render(); },
   'santa-toggle'() { S.santaOpen = !S.santaOpen; S.santaEdit = false; render(); },
   'gev-toggle'(el) { const id = el.dataset.id; S.gevOpen = { ...(S.gevOpen || {}), [id]: !(S.gevOpen && S.gevOpen[id]) }; S.just = 'gev' + id; sfx(S.gevOpen[id] ? 'expand' : 'collapse'); render(); },

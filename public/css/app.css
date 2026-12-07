@@ -3392,3 +3392,21 @@ div.starter.cup.mine { background: linear-gradient(90deg, var(--tint-y), var(--c
 .card.cup .pet-head b { font-size: 16px; font-weight: 800; }
 .card.cup.mine { background: linear-gradient(90deg, var(--tint-y), var(--card) 70%); }
 .pet-body b { color: var(--ink); }
+
+/* Заголовок раскрытых «Соревнований банд»: надпись и минус в одну строку */
+.comp-head { display: flex; align-items: center; gap: 10px; font-size: 12px; font-weight: 800; letter-spacing: .08em; }
+/* Свёрнутый опрос или спор — строка */
+button.poll.fold-row { flex-direction: row; align-items: center; gap: 10px; width: 100%; text-align: left; background: none; border-left: 0; border-right: 0; border-bottom: 0; color: inherit; font: inherit; cursor: pointer; padding-bottom: 0; }
+.fold-row .grow { display: grid; gap: 2px; min-width: 0; }
+.fold-row .poll-q { font-size: 15px; }
+.fold-row .small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fold-x { align-self: flex-end; font-size: 12px; }
+
+/* Адвент: сетка месяца свёрнута, на виду — сегодняшнее окошко и прогресс */
+.adv-head { display: flex; align-items: center; gap: 10px; width: 100%; padding: 0; background: none; border: 0; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+
+/* Лавка: группы вещей по месту на аватаре */
+.shop-grp summary { color: var(--ink); gap: 8px; list-style: none; border-top: 1px solid var(--line); padding-top: 6px; }
+.shop-grp summary::-webkit-details-marker { display: none; }
+.shop-grp summary::after { content: '+'; flex: none; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; background: var(--s2); font: 900 18px/1 system-ui, sans-serif; }
+.shop-grp[open] summary::after { content: '−'; }
