@@ -234,7 +234,7 @@ let winnerBeans = 0;
     // оформление поля
     const shop = (await a.get('/api/shop')).json;
     const th = shop.items.find((x) => x.id === 'sea_night');
-    assert.ok(th && th.price === 40 && !th.owned);
+    assert.ok(th && (th.was || th.price) === 40 && !th.owned); // в день скидки цена ниже, полная — в was
     if (shop.beans >= 40) {
       assert.equal((await a.post('/api/shop/buy', { item: 'sea_night' })).status, 200);
       assert.equal((await a.get('/api/me')).json.user.look.sea, 'night', 'купленное включается сразу');

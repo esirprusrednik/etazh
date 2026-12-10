@@ -623,7 +623,7 @@ function createApi(db) {
     const level = 1 + Math.floor(Math.sqrt(earned / 15));
     const completion = profileCompletion(u.look, u.profile, !!q('SELECT 1 FROM push_subs WHERE user_id = ?').get(u.id));
     // Что из Лавки уже по карману и ещё не куплено — для точки на плашке зёрен
-    const affordable = SHOP.filter((it) => it.kind !== 'gang' && !owned.includes(it.id) && it.price <= u.beans
+    const affordable = SHOP.filter((it) => !['gang', 'status'].includes(it.kind) && !owned.includes(it.id) && it.price <= u.beans
       && (!it.limit || q('SELECT COUNT(*) AS n FROM owned WHERE item_id = ?').get(it.id).n < it.limit)).map((it) => it.id);
     return {
       user: {
@@ -1671,7 +1671,7 @@ function createApi(db) {
   const DEAL_OFF = 0.3;
   function dealOf(company) {
     const day = U.msk().day;
-    const pool = SHOP.filter((it) => !it.award && !['gang', 'prank'].includes(it.kind) && it.price >= 40 && (!it.season || SEASON.seasonOn(it.season, day)));
+    const pool = SHOP.filter((it) => !it.award && !['gang', 'prank', 'status'].includes(it.kind) && it.price >= 40 && (!it.season || SEASON.seasonOn(it.season, day)));
     let h = 7; for (const ch of day + ':' + (company || 'mts')) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
     const it = pool[h % pool.length];
     return { id: it.id, price: Math.round(it.price * (1 - DEAL_OFF)), was: it.price, name: it.name };

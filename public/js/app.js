@@ -2277,9 +2277,6 @@ function renderApp() {
         <span class="me-ava ${S.coach === 1 ? 'coach-focus' : ''}">${b.feedback || b.feed || store.get('achNew', []).length ? '<span class="bdot" aria-hidden="true"></span>' : ''}${me.completion && me.completion.pct < 100 ? `<span class="pring sm" style="--p:${me.completion.pct}" title="Профиль заполнен на ${me.completion.pct}%">${avatar(me.look, 40)}</span>` : avatar(me.look, 40)}</span>
         <span style="min-width:0;display:flex;flex-direction:column;gap:3px">
           <span class="nick-row"><span class="nick">${nk(me)}</span><span class="chev" aria-hidden="true">›</span></span>
-          <span class="row" style="gap:6px">
-            ${me.status ? `<span class="status-chip">${esc(me.status)}</span>` : ''}
-          </span>
         </span>
       </button>
       ${renderMailBtn(b)}
@@ -2937,7 +2934,7 @@ function renderFind() {
     else if (!S.me.gangs.length) act = '<span class="small">сначала сколоти банду</span>';
     const inv = x.invitable.map((g) => g.pending ? `<span class="chip" style="cursor:default">«${esc(g.name)}» · ждём ответа</span>` : `<button class="chip" data-act="find-invite" data-gang="${g.id}" data-id="${x.id}">Позвать в «${esc(g.name)}»</button>`).join('');
     return `<div class="find-row"><div class="person2">${tap(x.id, avatar(x.look, 40))}<div class="grow" style="min-width:0"><div style="font-weight:900">${nk(x)}</div>
-      <div class="where ellipsis">${[x.company ? `из ${x.company}` : '', x.name, x.status, x.shared.length ? 'в банде ' + x.shared.join(', ') : ''].filter(Boolean).map(esc).join(' · ') || 'пока не в твоих бандах'}</div></div>${act}</div>
+      <div class="where ellipsis">${[x.company ? `из ${x.company}` : '', x.name, x.shared.length ? 'в банде ' + x.shared.join(', ') : ''].filter(Boolean).map(esc).join(' · ') || 'пока не в твоих бандах'}</div></div>${act}</div>
       ${inv ? `<div class="chips">${inv}</div>` : ''}</div>`;
   }).join('') : (f.topics && f.topics.length ? '' : `<p class="sub">${esc(f.hint || 'Никого не нашли')}</p>`)) : '<p class="small">Ник — по части, например «енот». Тема — «парковка», «Jira»: найдём, кто за это отвечает. Имя — только если человек открыл его всем. Почта — целиком. Коллег из другой компании ищем только по нику целиком или по почте.</p>';
   // «Кто знает?» — тот же поиск: по темам из профилей («Спроси меня про») и по роли
@@ -5849,7 +5846,7 @@ function shopDot() {
 const COACH = [
   null,
   { cls: 'left', title: 'Это твой профиль', text: 'Нажми на аватар или ник: внешность, имя, план недели, ачивки. Зелёное кольцо — насколько профиль заполнен.' },
-  { cls: 'right', title: 'Это твои зёрна', text: 'Их дают за отметки, ответы и квизы. Нажми — откроется Лавка со статусами и рамками.' },
+  { cls: 'right', title: 'Это твои зёрна', text: 'Их дают за отметки, ответы и квизы. Нажми — откроется Лавка с рамками и вещами для аватара.' },
   { tab: 'near', i: 0, title: 'Банда', text: 'Главный экран. Отметься, где работаешь сегодня, — и увидишь своих: кто в офисе, кто дома. Позвать на кофе или обед — одна кнопка. Ниже — события, опросы и споры банды.' },
   { tab: 'games', i: 1, title: 'Игры', text: 'Блиц недели и морской бой. За всё дают зёрна — их тратят в Лавке.' }
 ];
@@ -6770,7 +6767,6 @@ function renderProfile() {
     <div class="prof-hero">${progressRing(me.completion.pct, avatar(look, 72))}<div class="grow">
       <div class="nick" style="color:var(--ink)">${nk(me)}</div>
       ${name ? `<div class="small" style="font-weight:700">${esc(name)}</div>` : ''}
-      ${me.status ? `<div class="status" style="color:var(--tint-y-fg)">${esc(me.status)}</div>` : ''}
       <div class="small">${me.beans} ${plural(me.beans, 'зерно', 'зерна', 'зёрен')}</div></div></div>
     <div class="prof-stats">
       <div><b>${me.level || 1}</b><span>уровень</span><i>растёт вместе с заработанными зёрнами</i></div>
@@ -6825,7 +6821,6 @@ function renderPerson() {
     <div class="person-ava">${avatar(x.look, 180)}</div>
     <div class="nick" style="color:var(--ink);text-align:center">${nk(x)}${x.me ? ' (ты)' : ''}</div>
     ${x.name ? `<div class="sub" style="text-align:center;margin:0;font-weight:700">${esc(x.name)}</div>` : ''}
-    ${x.status ? `<div class="status" style="color:var(--tint-y-fg);text-align:center">${esc(x.status)}</div>` : ''}
     ${x.role ? `<div class="person-role">${ico('office', 16)} ${esc(x.role)}</div>` : ''}
     ${x.badges && x.badges.length ? `<div class="card-badges">${x.badges.map((b) => `<span class="cbadge" title="${esc(b.desc)}">${ico(b.icon, 16)} ${esc(b.title)}</span>`).join('')}</div>` : ''}
     ${x.askMe && x.askMe.length ? `<div class="ask-box"><span class="small">Спроси меня про</span><div class="chips" style="justify-content:center">${x.askMe.map((t) => `<span class="chip ask-chip">${esc(t)}</span>`).join('')}</div></div>` : ''}
@@ -6936,7 +6931,7 @@ function shopTryCard(items) {
 }
 function renderShop() {
   if (!S.shop) return '<p class="sub">Загружаем…</p>';
-  const items = S.shop.items, beans = S.shop.beans;
+  const items = S.shop.items.filter((it) => it.kind !== 'status'), beans = S.shop.beans; // статусы под ником убраны
   const tab = S.shopTab || 'me';
   const buyable = items.filter((it) => !it.award && !['gang', 'prank'].includes(it.kind) && !it.owned && it.left !== 0);
   // Товар дня
@@ -6972,7 +6967,7 @@ function renderShop() {
     }).join('');
     body = `${shopTryCard(inTab)}${grouped}${ownedFold(mine, (l) => `<div class="shop-grid">${l.map(shopTile).join('')}</div>`)}`;
   } else if (tab === 'style') {
-    const groups = [['nickfx', 'Эффект ника · на неделю'], ['sound', 'Звук отметки в офисе'], ['status', 'Статусы'], ['frame', 'Рамки аватара'], ['sea', 'Поле в морском бою'], ['crown', 'Особое']];
+    const groups = [['nickfx', 'Эффект ника · на неделю'], ['sound', 'Звук отметки в офисе'], ['frame', 'Рамки аватара'], ['sea', 'Поле в морском бою'], ['crown', 'Особое']];
     body = groups.map(([k, t]) => { const l = shopSort(inTab.filter((x) => x.kind === k)); return l.length ? `<h3>${t}</h3>${l.map(shopRow).join('')}` : ''; }).join('');
   } else if (tab === 'fun') {
     const pr = S.me.look.prank && S.me.look.prank.until > Date.now();
