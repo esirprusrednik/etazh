@@ -2576,10 +2576,17 @@ const shelfLinks = (x) => `<span class="sh-links"><a href="${x.w ? 'https://ru.w
 const shelfKey = (x) => x.k + '|' + x.t.toLocaleLowerCase('ru').replace(/ё/g, 'е').replace(/[«»"'.,:;!?()—–-]/g, ' ').replace(/\s+/g, ' ').trim();
 // Полка банды — по произведениям, а не по людям: одна строка на книгу или фильм, в ней видно, кто советует, кто читает
 // и кто хочет. Свежее наверху. Нажал — раскрылись подробности и ссылки. Полка одного человека — в его досье
+// Сколько разных книг и фильмов на полке банды — для плитки раздела
+function gangShelfCount() {
+  const keys = new Set();
+  for (const m of (S.gang && S.gang.members) || []) for (const x of m.shelf || []) keys.add(shelfKey(x));
+  return keys.size;
+}
 function renderGangShelf() {
   const all = [];
   for (const m of (S.gang && S.gang.members) || []) for (const x of m.shelf || []) all.push({ ...x, who: m });
-  if (!all.length) return starter('books', 'Полка', 'Что читаем, смотрим и советуем — видят только свои', 'shelf-open', 'data-open');
+  const mineBtn = `<button class="btn wide" data-act="shelf-open">${myShelf().length ? 'Моя полка' : 'Поставить на полку первое'}</button>`;
+  if (!all.length) return `<p class="sub" style="margin:0">Что читаем, смотрим и советуем — видят только свои. Пока на полке пусто.</p>${mineBtn}`;
   const works = new Map();
   for (const x of all) { const k = shelfKey(x); if (!works.has(k)) works.set(k, { key: k, k: x.k, t: x.t, list: [], at: 0 }); const w = works.get(k); w.list.push(x); if (x.w && !w.w) w.w = x.w; w.at = Math.max(w.at, x.at || 0); }
   const n = (w, f) => w.list.filter(f).length;
@@ -2600,17 +2607,10 @@ function renderGangShelf() {
   };
   const lim = S.shelfAll ? 100 : 6;
   const chip = (v, t) => `<button class="chip small ${f === v ? 'on' : ''}" data-act="shelf-f" data-v="${v}">${t}</button>`;
-  // Свёрнута, как события и Санта: строка с числом и свежими названиями; раскрывается плюсом
-  if (!S.shelfCard) {
-    const fresh = [...works.values()].sort((a, b) => b.at - a.at);
-    return `<section class="card shelf fold"><button class="fold-head" data-act="shelf-card" aria-expanded="false">${sect('books', 46)}
-      <span class="grow"><b>Полка банды <span class="chats-n">${works.size}</span></b><span class="small">${fresh.slice(0, 3).map((w) => esc(w.t)).join(' · ')}</span></span><span class="pm" aria-hidden="true">+</span></button></section>`;
-  }
-  return `<section class="card shelf${unfold('shelfcard')}"><button class="fold-head open" data-act="shelf-card" aria-expanded="true">${sect('books', 28)}<span class="grow"><b>Полка банды</b></span><span class="pm" aria-hidden="true">−</span></button>
-    <div class="row" style="justify-content:flex-end">${myShelf().length ? '<button class="addpill plain" data-act="shelf-open">Моя полка ›</button>' : addPill('shelf-open', 'Моя полка')}</div>
+  return `<div class="shelf life-sheet">
     ${works.size > 3 ? `<div class="chips shw-filter">${chip('all', 'Все')}${chip('rec', 'Советуют')}${chip('book', 'Книги')}${chip('screen', 'Кино')}</div>` : ''}
     ${list.length ? list.slice(0, lim).map(row).join('') : '<p class="small" style="margin:8px 0 0">Здесь пока пусто.</p>'}
-    ${list.length > lim ? `<button class="linkbtn" data-act="shelf-all">Ещё ${list.length - lim}</button>` : ''}</section>`;
+    ${list.length > lim ? `<button class="linkbtn" data-act="shelf-all">Ещё ${list.length - lim}</button>` : ''}</div>${mineBtn}`;
 }
 // Моя полка: список и одна форма. Вопросы в форме идут в том порядке, в каком человек думает: что → сейчас или уже → как оно
 function renderShelfSheet() {
@@ -2636,10 +2636,9 @@ function renderShelfSheet() {
 }
 function renderGangBoard(g) {
   const items = boardItems(g.id);
-  if (!items.length) return starter('pin', 'Объявления', '«Скинемся на торт», «Отдам монитор» — только для своих', 'board-new', 'data-v="other" data-scope="gang"');
-  return `<section class="card bboard"><div class="chats-head"><h3>${sect('pin', 28)}Только для своих</h3>${addPill('board-new', 'Объявление', 'data-v="other" data-scope="gang"')}</div>
-    ${items.map(boardRow).join('')}
-  </section>`;
+  const add = `<button class="btn wide" data-act="board-new" data-v="other" data-scope="gang">Новое объявление</button>`;
+  if (!items.length) return `<p class="sub" style="margin:0">«Скинемся на торт», «Отдам монитор» — объявления только для своих. Пока ни одного.</p>${add}`;
+  return `<div class="bboard life-sheet">${items.map(boardRow).join('')}</div>${add}`;
 }
 // Человек без банды: одно дело на экране — позвать своих или найти банду
 function renderNoGang() {
@@ -3665,19 +3664,11 @@ function renderBet(b) {
     ${todo || po ? '' : foldX(key)}
   </div>`;
 }
-// Раздел «Жизни» со списком внутри (споры, опросы): свёрнут в строку, как полка и события; сам раскрыт, когда там нужен ты
-function lifeSection(key, picBig, picSmall, title, n, sub, force, add, body) {
-  const st = (S.secOpen || {})[key], open = st != null ? st : force;
-  if (!open) return `<section class="card fold ${key}"><button class="fold-head" data-act="sec-life" data-v="${key}" data-open="0" aria-expanded="false">${picBig}<span class="grow"><b>${title}${n ? ` <span class="chats-n">${n}</span>` : ''}</b><span class="small">${sub}</span></span><span class="pm" aria-hidden="true">+</span></button></section>`;
-  return `<section class="card polls ${key}${unfold('sec' + key)}"><button class="fold-head open" data-act="sec-life" data-v="${key}" data-open="1" aria-expanded="true">${picSmall}<span class="grow"><b>${title}${n ? ` <span class="chats-n">${n}</span>` : ''}</b></span><span class="pm" aria-hidden="true">−</span></button>
-    ${body}<div class="row sec-add">${add}</div></section>`;
-}
 function renderBets() {
   const items = S.bets || [];
-  if (!items.length) return starter(art('dice', 42), 'Споры', 'Кончится ли совещание до трёх — ставь зёрна', 'bet-new');
-  const n = items.filter((b) => b.status === 'open').length;
-  const need = items.filter((b) => b.status === 'open' && (b.judge ? !b.taking : b.taking && b.my == null)).length;
-  return lifeSection('bets', art('dice', 46), art('dice', 28), 'Споры', n, need ? `${need === 1 ? 'ждёт' : 'ждут'} тебя: ${need}` : items.slice(0, 2).map((b) => esc(b.question)).join(' · '), need > 0 || (S.betPick != null), addPill('bet-new', 'Спор'), items.map(renderBet).join(''));
+  const add = '<button class="btn wide" data-act="bet-new">Новый спор</button>';
+  if (!items.length) return `<p class="sub" style="margin:0">«Совещание закончится до трёх?» Заводишь спор, свои ставят зёрна, банк забирают угадавшие. Пока споров нет.</p>${add}`;
+  return `<div class="polls bets life-sheet">${items.map(renderBet).join('')}</div>${add}`;
 }
 function renderBetNew() {
   const d = S.betDraft, m = S.betMeta || { stakes: [1, 3, 5, 10], hours: [1, 4, 24, 72] };
@@ -3737,10 +3728,7 @@ function gevGuests(e) {
 function renderGEvents() {
   const v = S.gev;
   if (!v) return '';
-  // Сверху — всегда одна строка «События» с кнопкой создания; под ней каждое событие отдельной плашкой
-  const n = v.upcoming.length;
-  const head = starter('cal', n ? 'Событие' : 'События', 'Встреча, день рождения, поход в бар — соберём, кто идёт', 'gev-new');
-  return `${head}${v.upcoming.map(renderGEvent).join('')}
+  return `${v.upcoming.map(renderGEvent).join('')}
     ${v.past.length ? `<details class="gev-past"><summary class="small">Недавно прошли (${v.past.length})</summary>${v.past.map(renderGEvent).join('')}</details>` : ''}`;
 }
 // Четыре жеста на всё приложение: строка с шевроном — откроется другой экран; круглый плюс — раскроется здесь же;
@@ -3751,12 +3739,26 @@ const sect = (name, size = 44) => { const n = SECT.indexOf(name); return `<i cla
 // «＋ Что-то» в заголовке раздела: одна и та же пилюля везде
 const addPill = (act, label, attrs = '') => `<button class="addpill" data-act="${act}" ${attrs}><i aria-hidden="true">+</i>${label}</button>`;
 // Пустой раздел не занимает треть экрана: одна строка — картинка, название, зачем это, плюс. Нажал — создаёшь первое
-// (раньше это была строка на всю ширину; три пустых раздела подряд занимали пол-экрана)
-// Пустые разделы «Жизни» собираются в один ряд плиток внизу вкладки, как иконки на телефоне: картинка и название, нажал — создаёшь.
-// starter ничего не рисует на месте: кладёт плитку в lifeTiles, а ряд выводит renderLifeTiles
-let lifeTiles = [];
-const starter = (pic, title, hint, act, attrs = '') => { lifeTiles.push(`<button class="ltile" data-act="${act}" ${attrs} title="${esc(hint)}">${pic.startsWith('<') ? pic : sect(pic, 42)}<span>${title}</span></button>`); return ''; };
-const renderLifeTiles = () => (lifeTiles.length ? `<section class="ltiles-wrap"><span class="small">Завести в банде</span><div class="ltiles n${Math.min(5, lifeTiles.length)}">${lifeTiles.join('')}</div></section>` : '');
+// «Жизнь» банды — три полки: «Сегодня» (что с бандой), «Впереди» (всё, у чего есть дата), «У банды» (разделы).
+// Разделы — плитки всегда, пустые и полные: на плитке сколько внутри и ждут ли тебя; сам раздел открывается окном снизу.
+const lifeGroup = (title, right = '') => `<div class="g-group life-grp"><span class="grow">${title}</span>${right}</div>`;
+function lifeTile(key, cls, pic, title, n, sub, hot) {
+  return `<button class="ltile ${cls} ${hot ? 'hot' : ''}" data-act="life-open" data-v="${key}">${n ? `<i class="lt-n ${hot ? 'hot' : ''}">${n}</i>` : ''}${pic}<span>${title}</span><small>${sub}</small></button>`;
+}
+function renderLifeTiles(g) {
+  const shelf = gangShelfCount(), board = boardItems(g.id).length;
+  const bets = S.bets || [], polls = S.polls || [];
+  const betsOpen = bets.filter((b) => b.status === 'open').length, betsNeed = bets.filter((b) => b.status === 'open' && (b.judge ? !b.taking : b.taking && b.my == null)).length;
+  const pollsOpen = polls.filter((p) => !p.closed).length, pollsNeed = polls.filter((p) => !p.closed && !p.voted && !p.mine).length;
+  const cnt = (n, a, b, c) => (n ? `${n} ${plural(n, a, b, c)}` : 'пусто');
+  return `<div class="ltiles">
+    ${lifeTile('shelf', 'shelf', sect('books', 42), 'Полка', shelf, cnt(shelf, 'запись', 'записи', 'записей'), false)}
+    ${lifeTile('board', 'bboard', sect('pin', 42), 'Объявления', board, cnt(board, 'висит', 'висят', 'висят'), false)}
+    ${lifeTile('bets', 'bets', art('dice', 42), 'Споры', betsNeed || betsOpen, betsNeed ? (bets.some((b) => b.status === 'open' && b.judge && !b.taking) ? 'ждёт судью' : 'ждёт ставку') : betsOpen ? cnt(betsOpen, 'идёт', 'идут', 'идут') : bets.length ? 'все решены' : 'пусто', betsNeed > 0)}
+    ${lifeTile('polls', 'polls', sect('vote', 42), 'Опросы', pollsNeed || pollsOpen, pollsNeed ? 'ждёт голос' : pollsOpen ? cnt(pollsOpen, 'идёт', 'идут', 'идут') : polls.length ? 'завершены' : 'пусто', pollsNeed > 0)}
+  </div>`;
+}
+const LIFE_SHEETS = { shelf: ['Полка банды', () => renderGangShelf()], board: ['Объявления для своих', () => renderGangBoard(S.gang.gang)], bets: ['Споры', () => renderBets()], polls: ['Опросы', () => renderPolls()] };
 // Только что раскрытый блок появляется плавно. Признак живёт один кадр: фоновые перерисовки анимацию не повторяют
 const unfold = (id) => (S.justNow === id ? ' unfold' : '');
 // Галочка-подтверждение по центру экрана: «записано». Для действий, после которых на экране мало что меняется
@@ -4287,10 +4289,9 @@ function renderGEventNew() {
 
 function renderPolls() {
   const items = S.polls || [];
-  if (!items.length) return starter('vote', 'Опросы', 'Куда идём обедать, какую пиццу брать — спроси банду', 'poll-new');
-  const n = items.filter((p) => !p.closed).length;
-  const need = items.filter((p) => !p.closed && !p.voted && !p.mine).length;
-  return lifeSection('polls', sect('vote', 46), sect('vote', 28), 'Опросы', n, need ? `${need === 1 ? 'ждёт' : 'ждут'} твой голос: ${need}` : items.slice(0, 2).map((p) => esc(p.question)).join(' · '), need > 0, addPill('poll-new', 'Опрос'), items.map(renderPoll).join(''));
+  const add = '<button class="btn wide" data-act="poll-new">Новый опрос</button>';
+  if (!items.length) return `<p class="sub" style="margin:0">Куда идём обедать, какую пиццу брать — спроси банду. Пока опросов нет.</p>${add}`;
+  return `<div class="polls life-sheet">${items.map(renderPoll).join('')}</div>${add}`;
 }
 function renderPollNew() {
   const d = S.pollDraft;
@@ -4612,9 +4613,11 @@ function renderGang() {
   </section>`;
   // ----- Жизнь: всё, что банда делает вместе
   // Заголовков групп нет: у каждого блока своё название, а пустые разделы — строки-стартеры, идут подряд без воздуха
-  lifeTiles = [];
-  const lifeBody = `${w && w.active && w.active.mine ? renderWave() : ''}${renderPet()}<div class="life-list">${renderGEvents()}${renderSanta()}${renderGangBirthdays()}${w && !w.active ? renderWave() : ''}${renderGangShelf()}${renderGangBoard(g)}${renderBets()}${renderPolls()}${renderCrestVote()}`;
-  const lifeTab = lifeBody + '</div>' + renderLifeTiles();
+  const ahead = `${renderGEvents()}${renderSanta()}${renderGangBirthdays()}`.trim();
+  const lifeTab = `${lifeGroup('Сегодня')}${w && w.active && w.active.mine ? renderWave() : ''}${renderPet()}${renderCrestVote()}${w && !w.active ? renderWave() : ''}
+    ${lifeGroup('Впереди', addPill('gev-new', 'Событие'))}
+    <section class="card ahead">${ahead || '<p class="small ahead-empty">Пока ничего не запланировано. Встреча, день рождения, поход в бар — заведи событие, соберём, кто идёт.</p>'}</section>
+    ${lifeGroup('У банды')}${renderLifeTiles(g)}`;
   // ----- Банда: кто мы, люди, неделя, казна, лига, битвы
   // «Банда на неделе» — первой: кто когда в офисе важнее описания банды
   const crewTab = `${waveBanner()}${renderCrewWeek(v, g)}
@@ -5541,6 +5544,7 @@ function renderSheet() {
     case 'office-req': return sheetWrap('Заявка на офис', renderOfficeReq());
     case 'blitz': return sheetWrap(S.blitz && S.blitz.set ? S.blitz.set.title : 'Блиц', renderBlitzPlay());
     case 'poll-new': return sheetWrap('Новый опрос', renderPollNew());
+    case 'life-shelf': case 'life-board': case 'life-bets': case 'life-polls': { const k = S.sheet.slice(5); return sheetWrap(LIFE_SHEETS[k][0], LIFE_SHEETS[k][1]()); }
     case 'bet-new': return sheetWrap('Новый спор', renderBetNew());
     case 'gev-new': return sheetWrap(S.gevDraft && S.gevDraft.editId ? 'Изменить событие' : 'Новое событие', renderGEventNew());
     case 'war-new': return sheetWrap('swords Вызов на битву', renderWarNew());
@@ -6361,7 +6365,7 @@ const tabSound = (tab) => sfx('tab', tab);
 // Какой звук у какого нажатия. Свои звуки у вкладок, выстрелов, сдачи и Лавки — их играют сами действия
 const FEEL_SELF = new Set(['todo-done', 'wave-launch', 'wave-join', 'tr-buy', 'tr-vote', 'tr-equip', 'duel-go', 'war-bet', 'war-cheer', 'war-volunteer', 'tourney-reg', 'duel-rps', 'duel-roll', 'duel-cell', 'duel-new', 'war-start', 'war-send', 'war-accept', 'tab', 'blitz-pick', 'bshoot', 'bresign', 'sound-toggle', 'vibro-toggle', 'sound-test', 'splash-skip']);
 const FEEL = {
-  open: 'open', 'open-sec': 'open', person: 'open', 'find-open': 'open', 'poll-new': 'open', 'bet-new': 'open', 'pet-toggle': 'open', fold: 'open', 'adv-grid': 'open', 'sec-life': 'open', 'shelf-card': 'open', 'gev-new': 'open', 'ava-open': 'open', 'ava-open-vac': 'open', 'vac-party': 'open', 'meme-open': 'open', 'pcall-open': 'open',
+  open: 'open', 'open-sec': 'open', person: 'open', 'find-open': 'open', 'poll-new': 'open', 'bet-new': 'open', 'pet-toggle': 'open', fold: 'open', 'adv-grid': 'open', 'life-open': 'open', 'shelf-card': 'open', 'gev-new': 'open', 'ava-open': 'open', 'ava-open-vac': 'open', 'vac-party': 'open', 'meme-open': 'open', 'pcall-open': 'open',
   'call-open': 'open', 'dm-call-open': 'open', 'battle-new': 'open', 'crew-share': 'open',
   'gang-open': 'open', 'dm-open': 'open', 'battle-open': 'open', 'inbox-open': 'open', 'inbox-go': 'open', 'notif-go': 'open', 'gev-edit': 'open', 'quest-go': 'open',
   close: 'close', 'close-bg': 'close', 'chats-back': 'close', 'dm-back': 'close', 'battle-back': 'close', 'onb-back': 'close', 'nick-no': 'close', 'food-cancel': 'close', 'feed-close': 'close', 'coach-skip': 'close',
@@ -7833,13 +7837,13 @@ const actions = {
     saveBetDraft();
     const d = S.betDraft;
     await post(`/api/gangs/${S.activeGang}/bets`, { question: d.q, options: d.options.filter((o) => o.trim()), stake: d.stake, hours: d.hours });
-    S.sheet = null; S.betDraft = null; toast('Спор начат — банда уже знает'); await loadBets();
+    S.sheet = 'life-bets'; S.betDraft = null; toast('Спор начат — банда уже знает'); await loadBets();
   }),
   'bet-pick'(el) { S.betPick = { id: Number(el.dataset.id), opt: Number(el.dataset.v) }; S.just = 'bet' + el.dataset.id; render(); },
   'bet-pick-x'() { S.betPick = null; render(); },
   'bet-go': (el) => run(async () => {
     const pk = S.betPick; if (!pk) return;
-    S.foldOpen = { ...(S.foldOpen || {}), ['bet' + pk.id]: true }; S.secOpen = { ...(S.secOpen || {}), bets: true };
+    S.foldOpen = { ...(S.foldOpen || {}), ['bet' + pk.id]: true };
     const b = (S.bets || []).find((x) => x.id === pk.id);
     const r = await post(`/api/bets/${pk.id}/${b && b.judge ? 'settle' : 'put'}`, { option: pk.opt });
     S.betPick = null; S.bets = (S.bets || []).map((x) => (x.id === r.bet.id ? r.bet : x));
@@ -7858,10 +7862,10 @@ const actions = {
     savePollDraft();
     const d = S.pollDraft;
     await post(`/api/gangs/${S.activeGang}/polls`, { question: d.q, options: d.options.filter((o) => o.trim()), open: d.open, multi: d.multi, days: d.days });
-    S.sheet = null; S.pollDraft = null; toast('Опрос запущен'); await loadGang();
+    S.sheet = 'life-polls'; S.pollDraft = null; toast('Опрос запущен'); await loadGang();
   }),
   'poll-vote': (el) => run(async () => {
-    S.foldOpen = { ...(S.foldOpen || {}), ['poll' + el.dataset.id]: true }; S.secOpen = { ...(S.secOpen || {}), polls: true }; // проголосовал — итог остаётся раскрытым, а не схлопывается в строку
+    S.foldOpen = { ...(S.foldOpen || {}), ['poll' + el.dataset.id]: true }; // проголосовал — итог остаётся раскрытым, а не схлопывается в строку
     const r = await post(`/api/polls/${el.dataset.id}/vote`, { option: Number(el.dataset.v) });
     S.polls = (S.polls || []).map((p) => (p.id === r.poll.id ? r.poll : p));
     loadState().then(render).catch(() => {}); // бейдж «Чаты» пересчитает сервер
@@ -8344,8 +8348,7 @@ const actions = {
   'food-pick'(el) { S.foodDraft = { up: el.dataset.v === '1', tags: [], comment: '' }; render(); },
   'adv-grid'() { S.advGrid = !S.advGrid; S.just = 'advgrid'; render(); },
   fold(el) { const k = el.dataset.v; S.foldOpen = { ...(S.foldOpen || {}), [k]: !(S.foldOpen || {})[k] }; S.just = k; render(); },
-  'sec-life'(el) { const k = el.dataset.v; S.secOpen = { ...(S.secOpen || {}), [k]: el.dataset.open !== '1' }; S.just = 'sec' + k; render(); },
-  'shelf-card'() { S.shelfCard = !S.shelfCard; S.just = 'shelfcard'; render(); },
+  'life-open'(el) { S.sheet = 'life-' + el.dataset.v; S.error = ''; render(); },
   'santa-toggle'() { S.santaOpen = !S.santaOpen; S.santaEdit = false; render(); },
   'gev-toggle'(el) { const id = el.dataset.id; S.gevOpen = { ...(S.gevOpen || {}), [id]: !(S.gevOpen && S.gevOpen[id]) }; S.just = 'gev' + id; sfx(S.gevOpen[id] ? 'expand' : 'collapse'); render(); },
   'canteen-toggle'() { S.canteenOpen = !S.canteenOpen; render(); },

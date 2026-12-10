@@ -3441,3 +3441,41 @@ button.poll.fold-row { flex-direction: row; align-items: center; gap: 10px; widt
 .life-list .poll.todo { align-items: stretch; text-align: left; }
 .life-list .poll.todo .poll-todo { align-self: flex-start; }
 .sec-add { border-top: 1px solid var(--line); padding-top: 10px; margin-top: 4px; }
+
+/* ===== «Жизнь» банды: три полки — «Сегодня», «Впереди», «У банды» =====
+   Подписи групп — те же, что «Один на один» в «Играх». «Впереди» — одна карточка со строками и разделителями:
+   события, Тайный Санта, дни рождения. «У банды» — плитки разделов; сам раздел открывается окном снизу. */
+.life-grp { display: flex; align-items: center; gap: 10px; min-height: 30px; margin: 4px 6px -4px; }
+.life-grp .addpill { text-transform: none; letter-spacing: 0; }
+.card.ahead { padding: 0; gap: 0; overflow: hidden; }
+.ahead > * { margin: 0; }
+.ahead > * + * { border-top: 1px solid var(--line); }
+.ahead .gev-card, .ahead > section.card:not(.sx) { background: none; box-shadow: none; border-radius: 0; border: 0; }
+.ahead .gev-card { padding: 0; margin: 0; }
+.ahead .gev-past .gev-card { border-top: 1px solid var(--line); }
+.ahead .gev-past summary { padding: 11px 16px; cursor: pointer; }
+.ahead .gev-strip, .ahead .sx-strip { min-height: 66px; padding: 10px 14px 10px 12px; gap: 12px; }
+.ahead .gev-strip .gev-date { flex: none; width: 48px; }
+.ahead .gev-title, .ahead .sx-strip b { font-size: 16px; font-weight: 800; }
+.ahead .sx-strip { padding-left: 72px; border-radius: 0; background: none; color: var(--ink); box-shadow: none; }
+.ahead .sx-strip::before, .ahead .sx-strip::after { display: none; }
+.ahead .sx-strip b { color: var(--ink); }
+.ahead .sx-strip .small { color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ahead .sx-strip .small b { color: var(--ic); font-weight: 800; font-size: inherit; }
+.ahead .sx-strip .sx-gift { left: 13px; top: 8px; filter: drop-shadow(0 3px 4px rgba(11,47,107,.25)); }
+.ahead > section.sx:not(.sx-strip) { margin: 8px; border-radius: 20px; border-top: 0; }
+.ahead-empty { margin: 0; padding: 16px; }
+/* Плитки разделов */
+.ltiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-bottom: 10px; }
+.ltile { position: relative; min-height: 104px; gap: 4px; padding: 10px 2px 10px; }
+.ltile small { font-size: 11px; font-weight: 700; color: var(--muted); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ltile .lt-n { position: absolute; top: 7px; right: 8px; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 10px; background: var(--ic); color: #fff; font: 900 11px/20px var(--font); font-style: normal; }
+.ltile .lt-n.hot { background: var(--red); }
+.ltile.hot small { color: var(--red); font-weight: 800; }
+/* Содержимое раздела в окне */
+.life-sheet { display: flex; flex-direction: column; gap: 10px; }
+.life-sheet + .btn { margin-top: 6px; }
+.ahead .sx-strip .pm { background: var(--s2); color: var(--ink); }
+.life-sheet .poll.todo { align-items: stretch; text-align: left; }
+.life-sheet .poll.todo .poll-todo { align-self: flex-start; }
+.life-sheet .poll:first-child { border-top: 0; padding-top: 0; }
