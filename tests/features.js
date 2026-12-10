@@ -174,6 +174,8 @@ const mskToday = () => new Date(Date.now() + SHIFT_H * 3600e3).toISOString().sli
   await step('метрики в модерации: активность и действия без личных данных', async () => {
     await b.post(`/api/gangs/${g.id}/messages`, { type: 'call', kind: 'coffee' });
     const m = (await c.get('/api/admin/metrics')).json;
+    assert.ok(Array.isArray(m.doing) && m.doing.length > 0 && m.doing.every((x) => typeof x.t === 'string' && x.n > 0), 'чем пользуются: счётчики по таблицам');
+    assert.ok(!m.doing.some((x) => /^(sessions|activity|ledger|notif_log)$/.test(x.t)), 'служебные таблицы не показываем');
     const todayRow = m.rows[m.rows.length - 1];
     assert.ok(todayRow.active >= 4);
     assert.ok(todayRow.checkins >= 3);

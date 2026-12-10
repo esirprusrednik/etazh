@@ -1115,6 +1115,26 @@ function register(ctx) {
     return { ok: true };
   });
 
+  // Чем пользуются на деле: сколько записей появилось в каждой таблице за 14 дней и у скольких разных людей.
+  // Считается по самим данным, поэтому видно и то, для чего счётчиков не заводили (блиц, споры, события). Только количества.
+  const DOING_SKIP = /^(sqlite_|sessions$|activity$|stats$|counters$|push|rate|auth|login|notif_log$|client_errors$|ledger$|league_points$|gang_xp$|seen|invites$|email)/;
+  function doing14() {
+    const since = U.now() - 14 * 864e5, sinceDay = addDays(today(), -13);
+    const out = [];
+    for (const { name } of q("SELECT name FROM sqlite_master WHERE type = 'table'").all()) {
+      if (DOING_SKIP.test(name) || !/^[a-z0-9_]+$/.test(name)) continue;
+      try {
+        const cols = q(`PRAGMA table_info(${name})`).all().map((c) => c.name);
+        const tc = ['at', 'created_at', 'updated_at', 'day'].find((c) => cols.includes(c));
+        if (!tc) continue;
+        const uc = ['user_id', 'uid', 'author_id', 'from_id', 'a'].find((c) => cols.includes(c));
+        const r = q(`SELECT COUNT(*) AS n${uc ? `, COUNT(DISTINCT ${uc}) AS people` : ''} FROM ${name} WHERE ${tc} >= ?`).get(tc === 'day' ? sinceDay : since);
+        if (r.n) out.push({ t: name, n: r.n, people: uc ? r.people : null });
+      } catch {}
+    }
+    return out.sort((a, b) => b.n - a.n).slice(0, 60);
+  }
+
   // Воронка, удержание по неделям регистрации и разделы — только количества
   function moreMetrics() {
     const t = today();
@@ -1155,7 +1175,7 @@ function register(ctx) {
     const activeDays = q('SELECT COUNT(*) AS n FROM activity WHERE day >= ?').get(w0).n;
     const sections = SEEN_KEYS.map((k) => ({ k, n: (q('SELECT COALESCE(SUM(n), 0) AS n FROM stats WHERE key = ? AND day >= ?').get('tab_' + k, w0) || {}).n || 0 }))
       .map((x) => ({ ...x, pct: activeDays ? Math.round((x.n / activeDays) * 100) : null }));
-    return { funnel: f, pending, cohorts, sections, activeDays };
+    return { funnel: f, pending, cohorts, sections, activeDays, doing: doing14() };
   }
 
   route('POST', '/api/admin/coffee-now', async (req) => {

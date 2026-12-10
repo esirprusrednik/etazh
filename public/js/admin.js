@@ -41,7 +41,11 @@ function extraMetrics(m) {
     <tbody>${m.cohorts.slice().reverse().map((c) => `<tr><td>${esc(c.week)}</td><td>${c.n}</td>${c.weeks.map((w) => `<td>${c.n ? cell(w) : '—'}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
     <h3>Разделы за 7 дней</h3>
     <p class="small">Сколько раз раздел открывали — каждый человек считается раз в день. Процент — от всех «человеко-дней» активности (${m.activeDays}). Считается с 10.11.2026.</p>
-    <div class="adm-funnel">${m.sections.slice().sort((a, b) => b.n - a.n).map((x) => `<div><span>${esc(SECTION_NAMES[x.k] || x.k)}</span><span class="adm-bar"><i style="width:${x.pct || 0}%"></i></span><b>${x.n}${x.pct == null ? '' : ` · ${x.pct}%`}</b></div>`).join('')}</div>`;
+    <div class="adm-funnel">${m.sections.slice().sort((a, b) => b.n - a.n).map((x) => `<div><span>${esc(SECTION_NAMES[x.k] || x.k)}</span><span class="adm-bar"><i style="width:${x.pct || 0}%"></i></span><b>${x.n}${x.pct == null ? '' : ` · ${x.pct}%`}</b></div>`).join('')}</div>
+    <h3>Чем пользуются · 14 дней</h3>
+    <p class="small">Сколько записей появилось в каждой таблице за две недели и у скольких разных людей. Считается по самим данным, только количества. Названия — как в базе.</p>
+    <div class="adm-scroll"><table class="adm-table"><thead><tr><th>Таблица</th><th>Записей</th><th>Людей</th></tr></thead>
+    <tbody>${(m.doing || []).map((x) => `<tr><td>${esc(x.t)}</td><td>${x.n}</td><td>${x.people == null ? '—' : x.people}</td></tr>`).join('') || '<tr><td colspan="3">Пусто</td></tr>'}</tbody></table></div>`;
 }
 
 function foodCard(offices) {
