@@ -34,6 +34,10 @@ function register(ctx) {
   );
   `);
 
+  // Кому опрос: список id, выбранный автором. Пусто (старые опросы) — видит банда
+  try { db.exec('ALTER TABLE polls ADD COLUMN aud TEXT'); } catch {}
+  const audOf = (p) => { if (!p.aud) return null; try { const a = JSON.parse(p.aud); return Array.isArray(a) ? a : null; } catch { return null; } };
+  const sees = (p, uid) => { const a = audOf(p); return a ? p.user_id === uid || a.includes(uid) : isMember(p.gang_id, uid); };
   const cleanOption = (s) => {
     const t = U.cleanText(s || '', 40);
     const prob = t && U.moderationProblem(t);
@@ -49,7 +53,7 @@ function register(ctx) {
     const author = p.user_id ? (q('SELECT nick FROM users WHERE id = ?').get(p.user_id) || {}).nick : null;
     const closed = p.closes_at <= U.now();
     return {
-      id: p.id, question: p.question, author: author || 'удалённый аккаунт', mine: p.user_id === uid,
+      id: p.id, question: p.question, aud: audOf(p) ? audOf(p).length : null, author: author || 'удалённый аккаунт', mine: p.user_id === uid,
       multi: !!p.multi, open: !!p.open, closesAt: p.closes_at, closed, total: voters.size,
       voted: voters.has(uid),
       canAdd: !!p.open && !closed && opts.length < MAX_OPTIONS && opts.filter((o) => o.user_id === uid && p.user_id !== uid).length < MAX_ADD_PER_USER,
@@ -66,7 +70,7 @@ function register(ctx) {
 
   const pollOr404 = (id, uid) => {
     const p = q('SELECT * FROM polls WHERE id = ?').get(Number(id));
-    if (!p || !isMember(p.gang_id, uid)) throw new HttpError(404, 'Опрос не найден.');
+    if (!p || !sees(p, uid)) throw new HttpError(404, 'Опрос не найден.');
     return p;
   };
 
@@ -80,10 +84,26 @@ function register(ctx) {
     return { items: rows.map((p) => view(p, u.id)), durations: DURATIONS };
   });
 
+  route('GET', '/api/my/polls', async (req) => {
+    const u = requireUser(req);
+    const rows = q('SELECT * FROM polls WHERE closes_at > ? ORDER BY (closes_at <= ?) ASC, at DESC').all(U.now() - 24 * 3600e3, U.now()).filter((p) => sees(p, u.id)).slice(0, 20);
+    return { items: rows.map((p) => view(p, u.id)), durations: DURATIONS };
+  });
+  // Опрос для выбранных своих. to — id; не передали — все свои
+  route('POST', '/api/my/polls', async (req, body) => {
+    const u = requireUser(req);
+    const mine = new Set(ctx.circle(u.id));
+    const aud = Array.isArray(body.to) ? [...new Set(body.to.map(Number))].filter((id) => mine.has(id)) : [...mine];
+    if (!aud.length) throw bad('Выбери, кого спросить.');
+    return createPoll(u, ctx.boxGang(u.id), body, aud);
+  });
   route('POST', '/api/gangs/:id/polls', async (req, body, query, params) => {
     const u = requireUser(req);
     const gangId = Number(params.id);
     if (!isMember(gangId, u.id)) throw new HttpError(404, 'Банда не найдена.');
+    return createPoll(u, gangId, body, null);
+  });
+  function createPoll(u, gangId, body, aud) {
     rateLimit('poll:' + u.id, 10, 24 * 3600e3);
     const question = U.cleanText(body.question || '', 120);
     if (question.length < 3) throw bad('Напиши вопрос.');
@@ -95,7 +115,7 @@ function register(ctx) {
       if (t && !options.some((x) => x.toLocaleLowerCase('ru') === t.toLocaleLowerCase('ru'))) options.push(t);
     }
     const open = body.open !== false;
-    if (options.length < (open ? 1 : 2)) throw bad(open ? 'Добавь хотя бы один вариант — остальные допишет банда.' : 'Нужно хотя бы два варианта.');
+    if (options.length < (open ? 1 : 2)) throw bad(open ? 'Добавь хотя бы один вариант — остальные допишут остальные.' : 'Нужно хотя бы два варианта.');
     const days = DURATIONS.includes(Number(body.days)) ? Number(body.days) : 1;
     const t = U.now();
     const r = q('INSERT INTO polls (gang_id, user_id, question, multi, open, at, closes_at) VALUES (?, ?, ?, ?, ?, ?, ?)')
@@ -103,6 +123,12 @@ function register(ctx) {
     const pid = Number(r.lastInsertRowid);
     const ins = q('INSERT INTO poll_options (poll_id, text, user_id, at) VALUES (?, ?, ?, ?)');
     for (const o of options) ins.run(pid, o, u.id, t);
+    if (aud) {
+      q('UPDATE polls SET aud = ? WHERE id = ?').run(JSON.stringify(aud), pid);
+      fireAndForget(notify(aud, { title: 'Опрос', body: `${u.nick}: ${question}`, url: '/#near', tag: `poll-${pid}` }));
+      if (onEvent) onEvent('poll', u.id);
+      return { id: pid, poll: view(q('SELECT * FROM polls WHERE id = ?').get(pid), u.id) };
+    }
     // В чат — короткая отметка, чтобы опрос заметили
     q('INSERT INTO messages (gang_id, user_id, type, text, at) VALUES (?, ?, ?, ?, ?)').run(gangId, u.id, 'text', `Опрос: «${question}» — голосуй выше`, t);
     const g = q('SELECT name FROM gangs WHERE id = ?').get(gangId);
@@ -110,7 +136,7 @@ function register(ctx) {
     fireAndForget(notify(others, { title: g ? g.name : 'Опрос', body: `${u.nick}: ${question}`, url: `/#gang/${gangId}`, tag: `poll-${pid}` }));
     if (onEvent) onEvent('poll', u.id);
     return { id: pid, poll: view(q('SELECT * FROM polls WHERE id = ?').get(pid), u.id) };
-  });
+  }
 
   route('POST', '/api/polls/:id/vote', async (req, body, query, params) => {
     const u = requireUser(req);

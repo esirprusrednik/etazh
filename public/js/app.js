@@ -1288,7 +1288,7 @@ async function loadState() {
   if (S.me) S.me.beans = S.state.beans;
 }
 async function loadGang() {
-  if (!S.activeGang) { S.gang = null; return; }
+  if (!S.activeGang) { S.gang = null; await Promise.all([loadPolls(), loadGEvents()]); return; }
   try { S.gang = await get(`/api/gangs/${S.activeGang}`); } catch { S.gang = null; S.activeGang = null; }
   await Promise.all([loadPolls(), loadBets(), loadGEvents(), loadCV(), loadWars(), loadSanta(), loadFriday(), loadWave()]);
   // Личную ссылку-приглашение готовим заранее: «Поделиться» на iPhone срабатывает только сразу по нажатию
@@ -1302,7 +1302,8 @@ function boardSync() {
 function gevSync() {
   const d = S.gevDraft; if (!d) return;
   const v = (id) => { const e = $(id); return e ? e.value : undefined; };
-  for (const [k, id] of [['title', '#gev-title'], ['day', '#gev-day'], ['time', '#gev-time'], ['place', '#gev-place'], ['note', '#gev-note'], ['guest', '#gev-guest']]) { const x = v(id); if (x !== undefined) d[k] = x; }
+  for (const [k, id] of [['title', '#gev-title'], ['day', '#gev-day'], ['time', '#gev-time'], ['place', '#gev-place'], ['note', '#gev-note']]) { const x = v(id); if (x !== undefined) d[k] = x; }
+  const gg = $('#gev-guests'); if (gg) d.guests = gg.checked;
 }
 async function loadCV() {
   if (!S.activeGang) { S.cv = null; return; }
@@ -1493,9 +1494,9 @@ function renderStyle() {
     </section>
     ${s.replyMin != null ? `<section class="st-block st-row">${ico('bolt', 22)}<div><b>Отвечаешь в личке примерно за ${s.replyMin < 60 ? s.replyMin + ' мин' : Math.round(s.replyMin / 60) + ' ч'}</b><span class="small">${s.replyMin <= 10 ? 'Молния. С тобой легко договориться.' : s.replyMin <= 60 ? 'Нормальный темп: не висишь в телефоне, но и не теряешься.' : 'Не спешишь — и это нормально. Важное лучше звать зовом.'}</span></div></section>` : ''}
     <section class="st-block"><div class="st-h"><b>Цифры за всё время</b></div>
-      <div class="st-nums">${num(st.msgs, 'в чатах банд')}${num(st.dms, 'в личке')}${num(st.calls, 'зовов')}${num(st.replies, 'ответов на зовы')}${num(st.thanksGiven, meG('спасибо сказал', 'спасибо сказала'))}${num(st.thanksGot, meG('спасибо получил', 'спасибо получила'))}${num(st.games, 'игр')}${num(st.checkins, 'отметок')}</div></section>
+      <div class="st-nums">${num(st.msgs, 'в общих чатах')}${num(st.dms, 'в личке')}${num(st.calls, 'зовов')}${num(st.replies, 'ответов на зовы')}${num(st.thanksGiven, meG('спасибо сказал', 'спасибо сказала'))}${num(st.thanksGot, meG('спасибо получил', 'спасибо получила'))}${num(st.games, 'игр')}${num(st.checkins, 'отметок')}</div></section>
     ${s.ties.length ? `<section class="st-block"><div class="st-h"><b>Чаще всего на связи</b></div>${ppl(s.ties)}</section>` : ''}
-    ${s.fresh.length ? `<section class="st-block"><div class="st-h"><b>Ещё не общались один на один</b><span class="small">из твоей банды</span></div>${ppl(s.fresh, true)}</section>` : ''}
+    ${s.fresh.length ? `<section class="st-block"><div class="st-h"><b>Ещё не общались один на один</b><span class="small">из твоих</span></div>${ppl(s.fresh, true)}</section>` : ''}
     <p class="small st-note">lock Это видишь только ты. Тексты сообщений не читаются — считаем только действия: когда, сколько и с кем.</p>
   </div>`;
 }
@@ -1665,8 +1666,7 @@ function renderFriday() {
   </section>`;
 }
 async function loadGEvents() {
-  if (!S.activeGang) { S.gev = null; return; }
-  try { S.gev = await get(`/api/gangs/${S.activeGang}/gevents`); } catch { S.gev = null; }
+  try { S.gev = await get('/api/my/gevents'); } catch { S.gev = null; }
 }
 async function loadPet() {
   if (!S.activeGang) { S.pet = null; return; }
@@ -1677,8 +1677,7 @@ async function loadBets() {
   try { const r = await get(`/api/gangs/${S.activeGang}/bets`); S.bets = r.items; S.betMeta = { stakes: r.stakes, hours: r.hours }; } catch { S.bets = []; }
 }
 async function loadPolls() {
-  if (!S.activeGang) { S.polls = null; return; }
-  try { S.polls = (await get(`/api/gangs/${S.activeGang}/polls`)).items; } catch { S.polls = []; }
+  try { S.polls = (await get('/api/my/polls')).items; } catch { S.polls = []; }
 }
 async function loadEvents() { S.events = await get('/api/events'); }
 async function loadFeatures() {
@@ -1853,7 +1852,7 @@ async function loadGangExtra() {
 async function loadBlitz() { try { S.blitz = await get(S.blitzPrac ? '/api/blitz?practice=1' + (S.blitzPracSet ? '&set=' + encodeURIComponent(S.blitzPracSet) : '') : '/api/blitz'); } catch { S.blitz = null; } }
 function endPractice() { if (!S.blitzPrac) return; S.blitzPrac = false; S.blitzPracSet = null; clearInterval(blitzTimer); if (S.blitzKeep) S.blitz = S.blitzKeep; S.blitzKeep = null; loadBlitz().then(render).catch(() => {}); }
 async function afterInvite(r) {
-  toast('Ты в банде!'); await loadMe();
+  toast('Ты среди своих!'); await loadMe();
   S.activeGang = r.gang; store.set('activeGang', r.gang); S.chatGang = true; S.dmList = false; S.dm = null;
   await Promise.all([loadChats(), loadGang(), loadGangExtra(), loadState()]);
 }
@@ -1865,7 +1864,7 @@ async function afterCreate(r) {
 }
 async function applyGang(id, sw) {
   const r = await post(`/api/gangs/${id}/apply`, { switch: sw });
-  if (r.member) { toast('Ты в банде!'); await loadMe(); S.sheet = null; S.activeGang = r.id; store.set('activeGang', r.id); S.tab = 'chats'; S.chatGang = true; S.dmList = false; S.dm = null; await loadGang(); return; }
+  if (r.member) { toast('Ты среди своих!'); await loadMe(); S.sheet = null; S.activeGang = r.id; store.set('activeGang', r.id); S.tab = 'chats'; S.chatGang = true; S.dmList = false; S.dm = null; await loadGang(); return; }
   toast(sw ? 'Заявка отправлена. Когда примут — перейдёшь в новую банду' : 'Заявка отправлена — владелец получит пуш');
   if (S.gfind && S.gfind.items) S.gfind.items = S.gfind.items.map((c) => (c.id === id ? { ...c, requested: true } : c));
   if (S.gprofile && S.gprofile.id === id) S.gprofile = { ...S.gprofile, requested: true };
@@ -1994,7 +1993,7 @@ const ABOUT_TILES = [
 ];
 function aboutHtml({ cta = true } = {}) {
   return `<div class="about">
-    <p class="about-lead"><b>Этаж</b> — неофициальное приложение для своих, чтобы <b>видеть, кто рядом, и собираться без лишней переписки</b>. Рабочие задачи — в рабочих системах. Тут — кофе, обед, игры и банда.</p>
+    <p class="about-lead"><b>Этаж</b> — неофициальное приложение для своих, чтобы <b>видеть, кто рядом, и собираться без лишней переписки</b>. Рабочие задачи — в рабочих системах. Тут — кофе, обед, игры и свои.</p>
     ${renderTopStrip()}
     <div class="about-grid">${ABOUT_TILES.map(([e, t, d]) => `<div class="about-tile"><span class="about-emo" aria-hidden="true">${e}</span><b>${t}</b><span>${d}</span></div>`).join('')}</div>
     <div class="about-not"><b>Чего Этаж не делает</b>
@@ -2094,7 +2093,7 @@ function renderInvite() {
     ${d.santa ? `<div class="inv-santa">${art('gift', 34)}<span><b>Идёт запись в Тайного Санту</b> — до ${ddmm(d.santa.drawDay)}, подарок до ${d.santa.budget} ₽${d.santa.count ? `, записалось уже ${d.santa.count}` : ''}. Войдёшь — запишешься.</span></div>` : ''}
     <p class="inv-q">В какие дни ты в офисе?</p>
     <div class="inv-days">${days.map((x) => `<button class="inv-day ${pick[x.wd] ? 'on' : ''}" data-act="inv-day" data-v="${esc(x.wd)}" aria-pressed="${!!pick[x.wd]}"><span>${esc(x.label)}</span>${picked ? `<b>${x.office + (pick[x.wd] ? 1 : 0)}</b>` : '<b>?</b>'}</button>`).join('')}</div>
-    <p class="small" style="margin:0">${picked ? (best ? `Число — сколько своих будет в офисе в этот день; в твоих днях считаем и тебя. Больше всего — ${esc(best.label)}.` : 'Число — сколько своих будет в офисе в этот день; в твоих днях считаем и тебя. Пока никто не отметил дни: будешь первым.') : 'Отметь хотя бы один день — покажем, сколько человек из банды будет в офисе в каждый.'}</p>
+    <p class="small" style="margin:0">${picked ? (best ? `Число — сколько своих будет в офисе в этот день; в твоих днях считаем и тебя. Больше всего — ${esc(best.label)}.` : 'Число — сколько своих будет в офисе в этот день; в твоих днях считаем и тебя. Пока никто не отметил дни: будешь первым.') : 'Отметь хотя бы один день — покажем, сколько своих будет в офисе в каждый.'}</p>
   </div>`;
 }
 function renderLogin() {
@@ -2166,7 +2165,7 @@ function renderLogin() {
         <div class="logo">Этаж<span>.</span><em class="logo-beta">β-тест</em></div>
         <h1 class="land-h">Видно, кто из твоих сегодня в офисе</h1>
         <p class="land-p">Отметься утром — и увидишь, кто рядом. Позвать на кофе или обед — одна кнопка. Между делом — блиц и морской бой с коллегами. Неофициальное приложение для своих.</p>
-        <div class="land-shots">${[['near', 'Кто из твоих сегодня где'], ['gang', 'Чат банды и зовы'], ['games', 'Блиц и игры с коллегами']].map(([f, t]) => `<figure><img src="/art/land/${f}.webp" width="300" height="649" alt="${t}" loading="lazy"><figcaption>${t}</figcaption></figure>`).join('')}</div>
+        <div class="land-shots">${[['near', 'Кто из твоих сегодня где'], ['gang', 'Зовы, события и опросы'], ['games', 'Блиц и игры с коллегами']].map(([f, t]) => `<figure><img src="/art/land/${f}.webp" width="300" height="649" alt="${t}" loading="lazy"><figcaption>${t}</figcaption></figure>`).join('')}</div>
         ${about}
       </div>
       <div class="land-r">
@@ -2220,7 +2219,7 @@ function renderNick() {
       <div class="chips">${o.nicks.map((n) => `<button class="chip" data-act="nick-pick" data-v="${esc(n)}">${esc(n)}</button>`).join('')}
         <button class="chip" data-act="nick-more">Ещё варианты</button></div>
       <label class="field">Никнейм<input id="nick" maxlength="14" autocomplete="off" placeholder="бодрый_енот" value="${esc(o.nick || '')}"></label>
-      <div class="field">Кто ты? <span class="small" style="font-weight:600">— от этого зависят аватар и как к тебе обращаться: «бандит» или «бандитка»</span>
+      <div class="field">Кто ты? <span class="small" style="font-weight:600">— от этого зависят аватар и как к тебе обращаться</span>
         <div class="row">${['m', 'f'].map((p) => `<button class="chip ${o.preset === p ? 'on' : ''}" data-act="onb-preset" data-v="${p}">${avatar({ preset: p, hairStyle: p === 'f' ? 'long' : 'short' }, 28)} ${p === 'm' ? 'Он' : 'Она'}</button>`).join('')}</div>
       </div>
       ${o.error ? `<div class="err">${esc(o.error)}</div>` : ''}
@@ -2242,7 +2241,7 @@ function renderTopStrip() {
   if (!S.me || !st) return '';
   return `<button class="top-strip about-strip" data-act="open" data-v="stats" aria-label="Статистика Этажа">
     <span class="ts-beta">β-тест</span>
-    <span class="ts-nums grow">${st.allGangs || st.gangs} ${plural(st.allGangs || st.gangs, 'банда', 'банды', 'банд')} · ${st.allUsers || st.users} ${plural(st.allUsers || st.users, 'бандит', 'бандита', 'бандитов')}</span><span class="chev" aria-hidden="true">›</span></button>`;
+    <span class="ts-nums grow">${st.allUsers || st.users} ${plural(st.allUsers || st.users, 'человек', 'человека', 'человек')}</span><span class="chev" aria-hidden="true">›</span></button>`;
 }
 function renderStats() {
   const st = S.state && S.state.stats;
@@ -2251,10 +2250,9 @@ function renderStats() {
   // Всего в Этаже — по всем компаниям; остальные цифры — по своей. Если компания одна, оговорка не нужна
   const all = st.allUsers || st.users, mixed = all > st.users;
   return `<div class="note warn" style="margin:0"><b>Идёт бета-тест.</b> Что-то может сломаться, а что-то — поменяться. Нашёл баг или есть идея — напиши, за принятую идею +10 зёрен.</div>
-    <p class="small" style="margin:0">Сегодня ${todayLabel()}. ${mixed ? `Всего в Этаже ${all} ${plural(all, 'бандит', 'бандита', 'бандитов')} из разных компаний; цифры ниже — по твоей компании` : 'Цифры общие на весь Этаж'}, без ников и названий — кто именно, не видно.</p>
+    <p class="small" style="margin:0">Сегодня ${todayLabel()}. ${mixed ? `Всего в Этаже ${all} ${plural(all, 'человек', 'человека', 'человек')} из разных компаний; цифры ниже — по твоей компании` : 'Цифры общие на весь Этаж'}, без ников и названий — кто именно, не видно.</p>
     <div class="g-stats" style="grid-template-columns:repeat(2,minmax(0,1fr))">
       ${tile(st.users, mixed ? 'из твоей компании' : plural(st.users, 'бандит в Этаже', 'бандита в Этаже', 'бандитов в Этаже'))}
-      ${tile(st.gangs, plural(st.gangs, 'банда', 'банды', 'банд'))}
       ${tile(st.inGangs, 'уже в банде')}
       ${tile(st.users - st.inGangs, 'пока одиночки')}
       ${tile(st.today, 'заходили сегодня')}
@@ -2286,7 +2284,7 @@ function renderApp() {
     ${S.newBuild ? '<button class="upd-bar" data-act="reload">spark Вышло обновление — нажми, чтобы обновить</button>' : ''}
     <main>
       ${showBanner ? `<div class="banner">
-        <div class="grow"><div style="font-weight:900;font-size:15px">Установи на телефон</div><div style="font-size:12px;font-weight:600">${wrapBrowser() ? 'Лучше через Chrome — так телефон не ругается' : isIOS() ? 'На iPhone без этого не придёт ни одно уведомление: ни зов, ни «Неделя банды»' : 'Иконка на экране — и придут зовы своих'}</div></div>
+        <div class="grow"><div style="font-weight:900;font-size:15px">Установи на телефон</div><div style="font-size:12px;font-weight:600">${wrapBrowser() ? 'Лучше через Chrome — так телефон не ругается' : isIOS() ? 'На iPhone без этого не придёт ни одно уведомление: ни зов, ни «Завтра в офисе»' : 'Иконка на экране — и придут зовы своих'}</div></div>
         <button class="btn small blue" data-act="open" data-v="install">Как?</button>
         <button class="x" style="background:none" data-act="install-hide" aria-label="Скрыть на сутки">×</button>
       </div>` : ''}
@@ -2434,7 +2432,7 @@ function renderStatusBlock() {
   if (!st.checkin) {
     return `${renderToday()}<div class="card">
       <h2>${['home', 'vacation', 'sick', 'slack'].includes(st.presence.where) ? 'Всё-таки в офисе?' : 'Где ты сегодня?'}</h2>
-      ${st.presence.where === 'idle' ? `<p class="sub st-joke">Пока банда видит про тебя: <b>«${esc((S.cat.idleJokes || [])[st.presence.joke] || 'в астрале')}»</b></p>` : ''}
+      ${st.presence.where === 'idle' ? `<p class="sub st-joke">Пока свои видят про тебя: <b>«${esc((S.cat.idleJokes || [])[st.presence.joke] || 'в астрале')}»</b></p>` : ''}
       ${officePicker()}
       ${['home', 'vacation', 'sick', 'slack'].includes(st.presence.where) ? '' : `<button class="office-more away-btn" data-act="away-toggle" aria-expanded="${!!S.awayOpen}"><span class="grow">Не в офисе</span><span class="small">дом, отпуск, болею</span><span class="pm" aria-hidden="true">${S.awayOpen ? '−' : '+'}</span></button>
       ${S.awayOpen ? `<div class="today-grid">
@@ -2546,7 +2544,13 @@ function renderNear() {
   const aboutCard = S.me.newbie3 && !store.get('aboutSeen') ? `<button class="linkbtn about-link" data-act="open" data-v="about">Что такое Этаж? За 30 секунд →</button>` : '';
   const pr = S.me.look.prank && S.me.look.prank.until > Date.now() ? S.me.look.prank : null;
   const prankStrip = pr ? `<div class="prank-strip">${avatar(S.me.look, 34)}<span class="grow"><b>${esc(pr.from)} тебя ${pr.f ? 'разыграла' : 'разыграл'}</b><span class="small">${{ coffee: 'Кофе на одежде', sticker: 'Стикер на спине', mustache: 'Усы маркером' }[pr.k] || 'Розыгрыш'} — до конца дня</span></span></div>` : '';
-  if (!S.me.gangs.length) return `${prankStrip}${renderStatusBlock()}${aboutCard}${renderPushNudge()}${lifeGroup('Свои')}${renderPeople()}${renderAdvent(true)}`;
+  if (!S.me.gangs.length) {
+    const ev = renderGEvents().trim();
+    return `${prankStrip}${renderStatusBlock()}${aboutCard}${renderPushNudge()}${lifeGroup('Свои')}${renderPeople()}
+      ${(S.people || []).length ? `${lifeGroup('Позвать своих')}<section class="qcalls"><button class="qcall" style="--c:#B45309" data-act="respect-pick">\uE000hand\uE001Респект</button></section>` : ''}
+      ${lifeGroup('Впереди', '<button class="linkbtn life-add" data-act="gev-new">+ Событие</button>')}<section class="card ahead gevents">${ev || '<p class="small ahead-empty">Пока ничего не запланировано. Встреча, день рождения, поход в бар — заведи событие, соберём, кто идёт.</p>'}</section>
+      ${lifeGroup('Общее')}${renderLifeTiles(null, null)}${renderAdvent(true)}`;
+  }
   const G = renderGang();
   if (!G || G.loading) return `${prankStrip}${renderStatusBlock()}${G ? G.loading : ''}`;
   return `${prankStrip}
@@ -2741,8 +2745,8 @@ function renderRespectPick() {
   const btn = (m) => `<button class="chat-row" data-act="thx-open" data-id="${m.id}" data-nick="${esc(m.nick)}">${avatar(m.look, 36)}<span class="grow ellipsis"><b>${nk(m)}</b></span><span class="chev" aria-hidden="true">›</span></button>`;
   if (!mates.length && !favs.length) return '<p class="sub" style="margin:0">Пока некому: своих пока нет. Респект можно выразить и из карточки любого коллеги во вкладке «Рядом».</p>';
   return `<p class="small" style="margin:0">Получит пуш и +2 зерна. Кто и за что — увидит только получатель.</p>
-    ${mates.length ? `<div class="eyebrow">Банда</div>${mates.map(btn).join('')}` : ''}
-    ${favs.length ? `<div class="eyebrow">Свои</div>${favs.map(btn).join('')}` : ''}`;
+    ${mates.length ? `<div class="eyebrow">Свои</div>${mates.map(btn).join('')}` : ''}
+    ${favs.map(btn).join('')}`;
 }
 function renderThx() {
   const t = S.thx;
@@ -3202,7 +3206,7 @@ function renderSanta() {
       ${santaShare(s)}
       <button class="linkbtn sx-quiet" data-act="santa-leave">Не участвую</button>`;
   } else {
-    body = `<p class="sx-lead">Каждый тайно дарит подарок одному из банды, до ${money} ₽. Кому — решит жеребьёвка ${dd}. Записалось: ${s.count}.</p>
+    body = `<p class="sx-lead">Каждый тайно дарит подарок одному из своих, до ${money} ₽. Кому — решит жеребьёвка ${dd}. Записалось: ${s.count}.</p>
       ${s.keptWish ? `${locked(s.keptWish)}<button class="btn" data-act="santa-join">Вернуться в игру</button>` : wishForm('Записаться с этим пожеланием', 'santa-join')}${santaShare(s)}`;
   }
   return `<section class="card sx"><div class="sx-sky" aria-hidden="true"></div>${gift(96)}
@@ -3328,7 +3332,7 @@ function renderQuickCalls() {
   if (!S.me.gangs.length) return '';
   const gang = S.activeGang || S.me.gangs[0].id;
   const items = [['coffee', 'На кофе', '#8B5A2B', '#5E3B1A'], ['lunch', 'На обед', '#1F7A3A', '#155C2B'], ['where', 'Ты где?', '#0E7490', '#0A5468']];
-  return `<section class="qcalls" aria-label="Быстрые зовы банде">
+  return `<section class="qcalls" aria-label="Быстрые зовы своим">
     ${items.map(([k, label, bg, shade]) => `<button class="qcall" style="--c:${bg}" data-act="call-open" data-kind="${k}" data-gang="${gang}">${art({ coffee: 'coffee', lunch: 'lunch', where: 'pin' }[k], 34)}${label}</button>`).join('')}
     <button class="qcall" style="--c:#B45309" data-act="respect-pick">handРеспект</button>
   </section>`;
@@ -3362,13 +3366,13 @@ function renderQuickExtra(gang) {
   </div>`;
 }
 
-// Неделя банды: в первый рабочий день недели — отпуска, больничные и дни рождения
+// Неделя своих: в первый рабочий день недели — отпуска, больничные и дни рождения
 function renderWeekNote() {
   const w = S.state && S.state.weekNote;
   if (!w || store.get('weekNoteHidden', '') === w.week) return '';
   const row = (icon, title, list) => list.length ? `<div class="wn-row">${icon === 'cake' ? art('popper', 22) : ico(icon, 16)}<span><b>${title}</b> ${list.map((x) => `${esc(x.nick)}${x.text ? ` <span class="small">${esc(x.text)}</span>` : ''}`).join(', ')}</span></div>` : '';
   return `<section class="card wn">
-    <div class="row" style="justify-content:space-between"><span class="card-title">${ico('cal', 18)}Неделя банды</span><button class="icon-btn" data-act="weeknote-hide" data-v="${esc(w.week)}" aria-label="Скрыть">${ico('x', 15)}</button></div>
+    <div class="row" style="justify-content:space-between"><span class="card-title">${ico('cal', 18)}Неделя своих</span><button class="icon-btn" data-act="weeknote-hide" data-v="${esc(w.week)}" aria-label="Скрыть">${ico('x', 15)}</button></div>
     ${row('sun', 'В отпуске:', w.vac)}${row('thermo', 'Болеет:', w.sick)}${row('cake', 'День рождения:', w.bday)}
   </section>`;
 }
@@ -3474,7 +3478,7 @@ function renderToday() {
         <div class="vac-num"><b class="w">отпуск</b><span>${p.until === st.today ? 'сегодня' : `до ${ddmm(p.until)}`}</span></div>
         <div class="vac-info">
           ${st.vacNow ? `<div class="vac-range">${st.vacNow.restDays > 1 ? `${st.vacNow.restDays} ${plural(st.vacNow.restDays, 'день', 'дня', 'дней')}` : 'последний день'}</div><div class="vac-sub">выходить ${st.vacNow.backDow.toLowerCase()} ${ddmm(st.vacNow.back)}</div>` : ''}
-          <div class="vac-sub">Банда видит «в отпуске», зовы без пушей</div>
+          <div class="vac-sub">Свои видят «в отпуске», зовы без пушей</div>
         </div>
       </div>
       <div class="vac-acts"><button class="vac-btn" data-act="vac-end">Вышел|Вышла из отпуска</button><button class="vac-btn" data-act="open" data-v="profile">График</button></div>
@@ -3483,25 +3487,25 @@ function renderToday() {
   if (p.where === 'sick') {
     return `<section class="card" style="background:var(--tint-r)">
       <h2>thermo Болеешь${p.until !== st.today ? ` до ${ddmm(p.until)}` : ' сегодня'}</h2>
-      <p class="sub">Выздоравливай! Банда видит «болеет», зовы не присылают пуши. Причину и подробности никто не видит.</p>
+      <p class="sub">Выздоравливай! Свои видят «болеет», зовы не присылают пуши. Причину и подробности никто не видит.</p>
       <button class="btn ghost" data-act="today" data-v="">Выздоровел|Выздоровела</button>
     </section>`;
   }
   if (p.where === 'slack') {
     return `<section class="card" style="background:var(--tint-v)">
       <h2>Сегодня отлыниваешь</h2>
-      <p class="sub">Честность — лучшая политика. Банда видит «отлынивает (${meG('сам признался', 'сама призналась')})».</p>
+      <p class="sub">Честность — лучшая политика. Свои видят «отлынивает (${meG('сам признался', 'сама призналась')})».</p>
       <button class="btn ghost" data-act="today" data-v="">Ладно, работаю</button>
     </section>${next}`;
   }
   if (p.where === 'idle') return next; // шутка про «не отметился» — подзаголовком в карточке «Где ты сегодня?»
   if (p.where === 'home' && !p.planned) {
-    return `<section class="st-strip"><span class="st-ico">${ico('home', 20)}</span><span class="grow"><b>Сегодня из дома</b><span class="small">Банда видит «работает из дома». Приедешь — отметься в офисе</span></span><button class="btn small ghost" data-act="today" data-v="">Отменить</button></section>${next}`;
+    return `<section class="st-strip"><span class="st-ico">${ico('home', 20)}</span><span class="grow"><b>Сегодня из дома</b><span class="small">Свои видят «работает из дома». Приедешь — отметься в офисе</span></span><button class="btn small ghost" data-act="today" data-v="">Отменить</button></section>${next}`;
   }
   if (p.where === 'home') {
     return `<section class="card">
       <h2>home Сегодня из дома${p.planned ? '?' : ''}</h2>
-      <p class="sub">${p.planned ? 'Так в твоём плане на этот день недели. Подтверди — банда увидит, что ты на связи из дома. +5 зёрен, как за офис, и задание «Отметься» засчитается.' : 'Отметка стоит: банда видит «работает из дома». Приедешь — просто отметься в офисе.'}</p>
+      <p class="sub">${p.planned ? 'Так в твоём плане на этот день недели. Подтверди — свои увидят, что ты на связи из дома. +5 зёрен, как за офис, и задание «Отметься» засчитается.' : 'Отметка стоит: свои видят «работает из дома». Приедешь — просто отметься в офисе.'}</p>
       ${p.planned ? '<button class="btn" data-act="today" data-v="home">Да, сегодня из дома</button>' : '<div class="row" style="gap:8px;align-items:center"><span class="note good grow" style="margin:0">✓ Отмечено</span><button class="btn small ghost" data-act="today" data-v="">Отменить</button></div>'}
     </section>${next}`;
   }
@@ -3534,7 +3538,7 @@ function renderVacSoon() {
     </div>
     ${segs}
     <div class="vac-acts">
-      ${hasGang ? (ann ? '<span class="vac-done">\uE000check\uE001 Банда в курсе</span>' : '<button class="vac-btn" data-act="vac-tell">\uE000megaphone\uE001 Сказать банде</button>') : ''}
+      ${hasGang ? (ann ? '<span class="vac-done">\uE000check\uE001 Свои в курсе</span>' : '<button class="vac-btn" data-act="vac-tell">\uE000megaphone\uE001 Сказать своим</button>') : ''}
       ${hasGang ? '<button class="vac-btn" data-act="vac-party">\uE000party\uE001 Проводы</button>' : ''}
       ${!S.me.profile.vacationLook ? '<button class="vac-btn" data-act="ava-open-vac">\uE000glasses\uE001 Образ для отпуска</button>' : ''}
     </div>
@@ -3763,10 +3767,9 @@ function renderLifeTiles(g, v) {
   const betsOpen = bets.filter((b) => b.status === 'open').length, betsNeed = bets.filter((b) => b.status === 'open' && (b.judge ? !b.taking : b.taking && b.my == null)).length;
   const pollsOpen = polls.filter((p) => !p.closed).length, pollsNeed = polls.filter((p) => !p.closed && !p.voted && !p.mine).length;
   const cnt = (n, a, b, c) => (n ? `${n} ${plural(n, a, b, c)}` : 'пусто');
-  const reqN = g.isOwner ? ((v && v.requests) || []).length : 0, members = ((v && v.members) || []).length;
   return `<div class="ltiles n2">
     ${lifeTile('polls', 'polls', sect('vote', 42), 'Опросы', pollsNeed || pollsOpen, pollsNeed ? 'ждёт голос' : pollsOpen ? cnt(pollsOpen, 'идёт', 'идут', 'идут') : polls.length ? 'завершены' : 'пусто', pollsNeed > 0)}
-    ${lifeTile('bets', 'bets', art('dice', 42), 'Споры', betsNeed || betsOpen, betsNeed ? (bets.some((b) => b.status === 'open' && b.judge && !b.taking) ? 'ждёт судью' : 'ждёт ставку') : betsOpen ? cnt(betsOpen, 'идёт', 'идут', 'идут') : bets.length ? 'все решены' : 'пусто', betsNeed > 0)}
+    ${g ? `${lifeTile('bets', 'bets', art('dice', 42), 'Споры', betsNeed || betsOpen, betsNeed ? (bets.some((b) => b.status === 'open' && b.judge && !b.taking) ? 'ждёт судью' : 'ждёт ставку') : betsOpen ? cnt(betsOpen, 'идёт', 'идут', 'идут') : bets.length ? 'все решены' : 'пусто', betsNeed > 0)}` : ''}
   </div>`;
 }
 const LIFE_SHEETS = { bets: ['Споры', () => renderBets()], polls: ['Опросы', () => renderPolls()], crew: ['Свои и неделя', () => renderCrewWeek(S.gang, S.gang.gang)] };
@@ -4281,6 +4284,15 @@ function renderCrestVote() {
   </section>`;
 }
 
+// Кому событие или опрос: все свои или выбранные. S.aud: null — все, иначе массив id
+function audField() {
+  const ps = S.people || [];
+  if (!ps.length) return '<p class="small" style="margin:0">Своих пока нет — позови их по ссылке на главном экране.</p>';
+  const pick = Array.isArray(S.aud);
+  return `<div class="field">Кому<div class="chips"><button class="chip ${pick ? '' : 'on'}" data-act="aud-all">Все свои · ${ps.length}</button><button class="chip ${pick ? 'on' : ''}" data-act="aud-pick">Выбрать${pick ? ` · ${S.aud.length}` : ''}</button></div>
+    ${pick ? `<div class="chips aud-list">${ps.map((p) => `<button class="chip ${S.aud.includes(p.id) ? 'on' : ''}" data-act="aud-tog" data-id="${p.id}">${nk(p)}</button>`).join('')}</div>` : ''}</div>`;
+}
+const audIds = () => (Array.isArray(S.aud) ? S.aud : undefined);
 function renderGEventNew() {
   const d = S.gevDraft;
   const kinds = (S.gev && S.gev.kinds) || [];
@@ -4292,16 +4304,16 @@ function renderGEventNew() {
     <div class="row" style="gap:10px"><label class="field grow">Дата<input id="gev-day" type="date" min="${min}" value="${esc(d.day)}"></label>
       <label class="field" style="width:120px">Время<input id="gev-time" type="time" value="${esc(d.time)}"></label></div>
     <label class="field">Где (необязательно)<input id="gev-place" maxlength="60" placeholder="Кафе на первом этаже, переговорка 5.12" value="${esc(d.place)}"></label>
-    ${d.editId ? '' : `<label class="field">Позвать ещё банду (необязательно)<select id="gev-guest"><option value="">— только своя банда —</option>${(S.gevGuests || []).map((g) => `<option value="${g.id}" ${String(d.guest || '') === String(g.id) ? 'selected' : ''}>${esc(g.name)} · ${g.members}</option>`).join('')}</select></label>`}
+    ${d.editId ? '' : `${audField()}<label class="check"><input type="checkbox" id="gev-guests" ${d.guests ? 'checked' : ''}> <span>Остальных позову ссылкой — без регистрации</span></label>`}
     <label class="field">Подробности (необязательно)<textarea id="gev-note" maxlength="300" rows="3" placeholder="Скидываемся по 500, Лена несёт торт">${esc(d.note)}</textarea></label>
-    <p class="small" style="margin:0">${d.editId ? 'Если поменяешь дату, время или место — кто идёт или думает, получит пуш, а в чат банды уйдёт сообщение «Изменилось».' : 'Банда получит пуш и сообщение в чате. Утром в день события напомним тем, кто идёт.'}</p>
+    <p class="small" style="margin:0">${d.editId ? 'Если поменяешь дату, время или место — кто идёт или думает, получит пуш.' : 'Кого выберешь, получат пуш. Утром в день события напомним тем, кто идёт. Ссылку для остальных возьмёшь в карточке события.'}</p>
     <button class="btn" data-act="gev-save">${d.editId ? 'Сохранить' : 'Создать событие'}</button>`;
 }
 
 function renderPolls() {
   const items = S.polls || [];
   const add = '<button class="btn wide" data-act="poll-new">Новый опрос</button>';
-  if (!items.length) return `<p class="sub" style="margin:0">Куда идём обедать, какую пиццу брать — спроси банду. Пока опросов нет.</p>${add}`;
+  if (!items.length) return `<p class="sub" style="margin:0">Куда идём обедать, какую пиццу брать — спроси своих. Пока опросов нет.</p>${add}`;
   return `<div class="polls life-sheet">${items.map(renderPoll).join('')}</div>${add}`;
 }
 function renderPollNew() {
@@ -4315,8 +4327,9 @@ function renderPollNew() {
     <label class="check"><input type="checkbox" id="pd-multi" ${d.multi ? 'checked' : ''}> <span>Можно выбрать несколько</span></label>
     <div class="field">Сколько идёт опрос
       <div class="chips">${[[1, 'сутки'], [3, '3 дня'], [7, 'неделю']].map(([v, t]) => `<button class="chip ${d.days === v ? 'on' : ''}" data-act="pd-days" data-v="${v}">${t}</button>`).join('')}</div></div>
+    ${audField()}
     <button class="btn" data-act="poll-create">Запустить опрос</button>
-    <p class="small" style="margin:0">Банда получит пуш. Голоса видны по никам — это банда, а не выборы.</p>`;
+    <p class="small" style="margin:0">Кого выберешь, получат пуш. Голоса видны по никам.</p>`;
 }
 
 // ----- Банды: создание, поиск, профиль, настройки -----
@@ -4753,7 +4766,7 @@ function renderDm() {
   const v = S.dmView;
   if (!v) return '<div class="card"><p class="sub">Открываем переписку…</p></div>';
   const f = v.friend;
-  const [w, color] = f.where ? whereText(f) : ['не в твоей банде', '#C9D1EA'];
+  const [w, color] = f.where ? whereText(f) : ['не из твоих', '#C9D1EA'];
   const shut = v.cantWrite;
   const msgs = v.messages.map((m) => renderDmMsg(m, f)).join('') || (v.closedByOther ? '' : `<p class="sub">Тут пусто. Напиши первым или позови на кофе. Сообщения живут ${v.ttlDays} ${plural(v.ttlDays, 'день', 'дня', 'дней')}.</p>`);
   const star = v.crewState === 'ok' ? `<button class="star-btn on" data-act="crew-remove" data-id="${f.id}" title="Свой. Нажми дважды, чтобы убрать">★ Свой</button>`
@@ -5288,7 +5301,7 @@ function renderBirthdays() {
   if (!f || !f.birthdaysToday.length) return '';
   return f.birthdaysToday.map((b) => `<section class="bday">
     ${tap(b.id, `<span class="ava-wrap">${avatar(b.look, 34)}</span>`)}
-    <div class="grow"><div style="font-weight:900">Сегодня день рождения у ${nk(b)}</div><div class="small" >Поздравь в банде или подари зёрна</div></div>
+    <div class="grow"><div style="font-weight:900">Сегодня день рождения у ${nk(b)}</div><div class="small" >Поздравь лично или подари зёрна</div></div>
     ${b.gifted ? '<span class="small" style="font-weight:700">Поздравил|Поздравила ✓</span>' : `<button class="btn small" data-act="gift" data-id="${b.id}">+${f.giftBeans} ${BEAN}</button>`}
   </section>`).join('');
 }
@@ -5619,16 +5632,16 @@ function renderCompose() {
   const gang = S.me.gangs.find((g) => g.id === c.gang);
   const members = (S.gang && S.gang.gang.id === c.gang ? S.gang.members : []).filter((m) => !m.me);
   return `
-    <p class="sub">Банда: <b>${esc(gang ? gang.name : '')}</b>. Придёт пуш — тихие часы 19:00–09:00 уважаем.</p>
+    <p class="sub">Зов придёт своим в личку. Придёт пуш — тихие часы 19:00–09:00 уважаем.</p>
     <div class="field">Кому<div class="chips">
-      <button class="chip ${!c.to ? 'on' : ''}" data-act="c-to" data-v="">Всей банде</button>
+      <button class="chip ${!c.to ? 'on' : ''}" data-act="c-to" data-v="">Всем своим</button>
       ${members.map((m) => `<button class="chip ${c.to === m.id ? 'on' : ''}" data-act="c-to" data-v="${m.id}">${nk(m)}</button>`).join('')}
     </div></div>
     ${def.opts.length ? `<div class="field">Когда / где<div class="chips">${def.opts.map((o) => `<button class="chip ${c.opt === o ? 'on' : ''}" data-act="c-opt" data-v="${esc(o)}">${esc(o)}</button>`).join('')}</div></div>` : ''}
     ${def.textLabel ? `<label class="field">${esc(def.textLabel)}<input id="c-text" maxlength="40" placeholder="${esc(def.textHint)}" value="${esc(c.text || '')}"></label>` : ''}
     <button class="btn wide" data-act="call-send">Позвать</button>
     ${c.kind === 'lunch' && S.board && (S.board.lunchTimes || []).length ? '<button class="linkbtn" style="display:block;margin:10px auto 0" data-act="board-new" data-v="lunch">Или собрать компанию ко времени — с местом и откликами</button>' : ''}
-    ${!c.to && ['coffee', 'lunch', 'home', 'wait'].includes(c.kind) ? `<p class="small" style="margin:0">«Всей банде» — это свои, кто сейчас отмечен в твоём офисе. Человека из другого офиса позови лично: выбери его выше.</p>` : ''}
+    ${!c.to && ['coffee', 'lunch', 'home', 'wait'].includes(c.kind) ? `<p class="small" style="margin:0">«Всем своим» — это свои, кто сейчас отмечен в твоём офисе. Человека из другого офиса позови лично: выбери его выше.</p>` : ''}
     <div class="row" style="justify-content:space-between;gap:8px"><p class="small" style="margin:0">Не больше ${callsPerHour()} зовов в час.</p><button class="linkbtn small" data-act="tpl-save">${ico('star', 14)}Сохранить шаблоном</button></div>`;
 }
 
@@ -5646,7 +5659,7 @@ function renderInstall() {
   const ios = isIOS(), wrap = wrapBrowser();
   const blocked = `<details class="install-blocked"><summary>Телефон пишет «Подозрительное приложение заблокировано»?</summary>
       <p class="small">Так Play Защита реагирует на Этаж, установленный из Samsung Internet, Яндекс Браузера или браузера Xiaomi: они упаковывают сайт в свою «обёртку» под старую версию Android. С самим Этажем всё в порядке.</p>
-      <ol class="ol"><li>Удали заблокированную иконку Этажа.</li><li>Открой ${esc(location.host)} в Chrome.</li><li>Меню ⋮ → «Установить приложение».</li><li>Войди по почте — банда, зёрна и переписка на месте.</li></ol></details>`;
+      <ol class="ol"><li>Удали заблокированную иконку Этажа.</li><li>Открой ${esc(location.host)} в Chrome.</li><li>Меню ⋮ → «Установить приложение».</li><li>Войди по почте — свои, зёрна и переписка на месте.</li></ol></details>`;
   if (wrap && !isStandalone()) return `
     <div class="note warn">Ты в браузере «${esc(wrap)}». Если установить Этаж отсюда, Play Защита может заблокировать его как «подозрительное приложение». Установи из Chrome — там всё проходит без предупреждений.</div>
     <a class="btn wide" style="display:flex;align-items:center;justify-content:center;text-decoration:none" href="${chromeIntent()}">Открыть в Chrome</a>
@@ -5663,17 +5676,17 @@ function renderInstall() {
     <p class="sub">${ios ? 'Chrome → меню ⋮ → «Установить приложение».' : 'Safari → «Поделиться» → «На экран “Домой”».'}</p>`;
 }
 
-// «Угадай коллегу»: вопросы из профилей банды
+// «Угадай коллегу»: вопросы из профилей своих
 // «Кто из наших?» выключен: пока народу мало, вопросы повторяются. Включается флагом; сервер и данные не тронуты
 const GUESS_ON = false;
 function renderGuess() {
   const r = S.guess;
   if (!GUESS_ON || !r) return '';
   const head = `<div class="row" style="justify-content:space-between"><span class="card-title has-art">${art('friends', 30)}Кто из наших?</span>` + (r.question ? `<span class="small">осталось ${r.question.left} из 3 сегодня</span>` : '') + '</div>';
-  if (r.small) return `<section class="card guess">${head}<p class="small" style="margin:0">Игра откроется, когда в банде будет хотя бы 4 человека. Позови ещё ${r.need} ${plural(r.need, 'человека', 'человек', 'человек')} по ссылке ниже.</p></section>`;
-  if (!r.question) return `<section class="card guess">${head}<p class="small" style="margin:0">На сегодня всё, завтра будут новые вопросы. Они собираются из профилей банды: чем больше свои расскажут о себе, тем интереснее угадывать.</p></section>`;
+  if (r.small) return `<section class="card guess">${head}<p class="small" style="margin:0">Игра откроется, когда своих будет хотя бы четверо. Позови ещё ${r.need} ${plural(r.need, 'человека', 'человек', 'человек')} по ссылке ниже.</p></section>`;
+  if (!r.question) return `<section class="card guess">${head}<p class="small" style="margin:0">На сегодня всё, завтра будут новые вопросы. Они собираются из профилей своих: чем больше свои расскажут о себе, тем интереснее угадывать.</p></section>`;
   const x = r.question;
-  const prompt = x.kind === 'avatar' ? `<div class="guess-ava">${avatar(x.look, 110)}</div><div class="guess-q">Кто из банды так выглядит?</div>`
+  const prompt = x.kind === 'avatar' ? `<div class="guess-ava">${avatar(x.look, 110)}</div><div class="guess-q">Кто из своих так выглядит?</div>`
     : x.kind === 'about' ? `<div class="guess-quote">«${esc(x.about)}»</div><div class="guess-q">Кто написал это о себе?</div>`
     : `<div class="chips" style="justify-content:center">${x.tags.map((t) => `<span class="chip on" style="cursor:default">${esc(t)}</span>`).join('')}</div><div class="guess-q">Чьи это интересы?</div>`;
   const opts = x.options.map((o) => {
@@ -5710,7 +5723,7 @@ function renderBlitzCard() {
   if (!b) return '';
   if (!b.set) return b.past ? `<section class="card blitz"><span class="card-title has-art">${art('stopwatch', 30)}Блиц</span><p class="sub" style="margin:6px 0 4px">Сейчас блица нет — следующий скоро.</p>${blitzPastLink(b)}</section>` : '';
   const st = b.set;
-  const head = `<div class="bl-head">${art('stopwatch', 34)}<div class="grow"><span class="card-title">Блиц: ${esc(st.title)}</span><span class="small">идёт до ${ddmm(st.to)}</span></div></div><p class="bl-all">spark Один на весь Этаж: все офисы и банды в одной таблице${b.board && b.board.players ? ` · уже ${b.board.players} ${plural(b.board.players, 'участник', 'участника', 'участников')}` : ''}</p>`;
+  const head = `<div class="bl-head">${art('stopwatch', 34)}<div class="grow"><span class="card-title">Блиц: ${esc(st.title)}</span><span class="small">идёт до ${ddmm(st.to)}</span></div></div><p class="bl-all">spark Один на весь Этаж: все офисы в одной таблице${b.board && b.board.players ? ` · уже ${b.board.players} ${plural(b.board.players, 'участник', 'участника', 'участников')}` : ''}</p>`;
   if (b.state === 'new') {
     return `<section class="card blitz">${head}
       <div class="bl-facts" style="margin-top:10px"><span>wait ${Math.round(st.secs / 60)} мин</span><span>help ${st.count} вопросов</span><span>${BEAN} до +${st.maxBeans}</span></div>
@@ -5860,7 +5873,7 @@ const COACH = [
   null,
   { cls: 'left', title: 'Это твой профиль', text: 'Нажми на аватар или ник: внешность, имя, план недели, ачивки. Зелёное кольцо — насколько профиль заполнен.' },
   { cls: 'right', title: 'Это твои зёрна', text: 'Их дают за отметки, ответы и квизы. Нажми — откроется Лавка с рамками и вещами для аватара.' },
-  { tab: 'near', i: 0, title: 'Банда', text: 'Главный экран. Отметься, где работаешь сегодня, — и увидишь своих: кто в офисе, кто дома. Позвать на кофе или обед — одна кнопка. Ниже — события, опросы и споры банды.' },
+  { tab: 'near', i: 0, title: 'Рядом', text: 'Главный экран. Отметься, где работаешь сегодня, — и увидишь своих: кто в офисе, кто дома. Позвать на кофе или обед — одна кнопка. Ниже — события, опросы и споры.' },
   { tab: 'games', i: 1, title: 'Игры', text: 'Блиц недели и морской бой. За всё дают зёрна — их тратят в Лавке.' }
 ];
 function renderCoach() {
@@ -6538,7 +6551,7 @@ function renderMemeMaker() {
     <div class="meme-prev">${memeSvg(S.me.look, m.scene, m.emo, 230)}</div>
     <div class="field">${m.gang ? 'Праздник' : 'Ситуация'}<div class="scenes">${scenes.map((x) => `<button class="scene ${m.scene === x.id ? 'on' : ''}" style="background:linear-gradient(160deg, ${x.bg[0]}, ${x.bg[1]})" data-act="meme-scene" data-v="${x.id}">${esc(x.caption)}</button>`).join('')}</div></div>
     <div class="field">Эмоция<div class="chips">${Object.entries(S.cat.memeEmos).map(([k, v]) => `<button class="chip ${m.emo === k ? 'on' : ''}" data-act="meme-emo" data-v="${k}">${esc(v.label)}</button>`).join('')}</div></div>
-    ${m.gang ? `<button class="btn" data-act="meme-send-gang">В чат «${esc(gname)}»</button>` : crew.length ? `<div class="field">Кому отправить<div class="chips">${crew.map((f) => `<button class="chip ${m.to === f.id ? 'on' : ''}" data-act="meme-to" data-v="${f.id}">${nk(f)}</button>`).join('')}</div></div>` : '<p class="small" style="margin:0">Отправлять мемы можно членам твоих банд. А картинкой — куда угодно.</p>'}
+    ${m.gang ? `<button class="btn" data-act="meme-send-gang">В чат «${esc(gname)}»</button>` : crew.length ? `<div class="field">Кому отправить<div class="chips">${crew.map((f) => `<button class="chip ${m.to === f.id ? 'on' : ''}" data-act="meme-to" data-v="${f.id}">${nk(f)}</button>`).join('')}</div></div>` : '<p class="small" style="margin:0">Отправлять мемы можно своим. А картинкой — куда угодно.</p>'}
     <div class="row">${m.to && !m.gang ? `<button class="btn grow" data-act="meme-send">Отправить ${esc((crew.find((f) => f.id === m.to) || {}).nick || '')}</button>` : ''}<button class="btn ${m.to || m.gang ? 'ghost' : ''} grow" data-act="meme-share">${navigator.share ? 'Поделиться картинкой' : 'Скачать картинку'}</button></div>
     <p class="small" style="margin:0">На открытке твой текущий аватар. Подписи — из готового списка, чтобы мемы оставались добрыми.</p>
   </div>`;
@@ -6673,7 +6686,7 @@ function renderFeedback() {
       <button class="chip ${bug ? '' : 'on'}" data-act="fb-kind" data-v="idea" aria-pressed="${!bug}">Идея</button>
       <button class="chip ${bug ? 'on' : ''}" data-act="fb-kind" data-v="bug" aria-pressed="${bug}">Ошибка</button>
     </div>
-    <label class="field"><span class="hidden">Текст</span><textarea id="fb-text" rows="5" maxlength="1000" placeholder="${bug ? meG('Что делал → что ожидал → что получилось.', 'Что делала → что ожидала → что получилось.') + ' Например: в чате банды нажимаю «На кофе» — пуш никому не приходит' : 'Чего не хватает или что сделать удобнее. Например: хочу видеть, кто сегодня обедает в столовой'}">${esc(f.text)}</textarea></label>
+    <label class="field"><span class="hidden">Текст</span><textarea id="fb-text" rows="5" maxlength="1000" placeholder="${bug ? meG('Что делал → что ожидал → что получилось.', 'Что делала → что ожидала → что получилось.') + ' Например: нажимаю «На кофе» — пуш никому не приходит' : 'Чего не хватает или что сделать удобнее. Например: хочу видеть, кто сегодня обедает в столовой'}">${esc(f.text)}</textarea></label>
     <button class="btn" data-act="fb-send">Отправить</button>
     <p class="small" style="margin:0">${bug ? 'К сообщению приложим версию приложения и тип телефона и браузера — чтобы повторить ошибку. ' : ''}Видит только модератор.</p>
     <h3 style="margin:18px 0 6px">Мои сообщения</h3>
@@ -6703,7 +6716,7 @@ function renderProfile() {
   const lookBody = `
     <div class="look-hero">${avatar(look, 120)}${vac ? `<button class="look-vac" data-act="ava-open-vac" aria-label="Изменить образ для отпуска">${avatar(vac, 56)}<span class="small">в отпуске ✎</span></button>` : ''}</div>
     <div class="row"><button class="btn grow" data-act="ava-open">palette Конструктор</button><button class="btn ghost grow" data-act="meme-open">image Сделать мем</button></div>
-    <p class="small" style="margin:0">${vac ? 'Пока ты в отпуске, банда видит второй образ. ' + '<button class="linkbtn" data-act="vac-look-clear">Убрать образ для отпуска</button>' : 'В конструкторе можно собрать и второй образ — для отпуска. Банда увидит его, пока ты отдыхаешь.'}</p>`;
+    <p class="small" style="margin:0">${vac ? 'Пока ты в отпуске, свои видят второй образ. ' + '<button class="linkbtn" data-act="vac-look-clear">Убрать образ для отпуска</button>' : 'В конструкторе можно собрать и второй образ — для отпуска. Свои увидят его, пока ты отдыхаешь.'}</p>`;
 
   const nameBody = `
     <div class="field">Никнейм
@@ -6729,7 +6742,7 @@ function renderProfile() {
       <option value="">Не выбран</option>${officeOpts(p.home)}</select></label>`;
 
   const vacBody = `
-    ${p.vacations.length ? p.vacations.map((v, i) => `<div class="item"><span class="grow" style="color:var(--ink);font-weight:800">sun ${ddmm(v.from)} — ${ddmm(v.to)}</span><button class="btn small danger" data-act="vac-del" data-v="${i}">Удалить</button></div>`).join('') : '<span class="small" style="font-weight:600">Пока пусто. В эти дни банда увидит «в отпуске до …», а зовы не будут присылать пуши.</span>'}
+    ${p.vacations.length ? p.vacations.map((v, i) => `<div class="item"><span class="grow" style="color:var(--ink);font-weight:800">sun ${ddmm(v.from)} — ${ddmm(v.to)}</span><button class="btn small danger" data-act="vac-del" data-v="${i}">Удалить</button></div>`).join('') : '<span class="small" style="font-weight:600">Пока пусто. В эти дни свои увидят «в отпуске до …», а зовы не будут присылать пуши.</span>'}
     <div class="row" style="gap:6px;align-items:flex-end">
       <label class="field grow">С<input id="vac-from" type="date"></label>
       <label class="field grow">По<input id="vac-to" type="date"></label>
@@ -6744,15 +6757,15 @@ function renderProfile() {
     <button class="btn ghost" data-act="prof-save">Сохранить</button>`;
 
   const privBody = `
-    <label class="check"><input type="checkbox" data-act="toggle" data-k="shareOffice" ${me.shareOffice ? 'checked' : ''}> <span>Показывать банде, где я: офис, дома или в отпуске</span></label>
+    <label class="check"><input type="checkbox" data-act="toggle" data-k="shareOffice" ${me.shareOffice ? 'checked' : ''}> <span>Показывать своим, где я: офис, дома или в отпуске</span></label>
     <label class="check"><input type="checkbox" data-act="toggle" data-k="quiet" ${me.quiet ? 'checked' : ''}> <span>Тихие часы 19:00–09:00 — не присылать зовы</span></label>
     ${MATCH_ON ? `<label class="check"><input type="checkbox" data-act="match-toggle" ${p.matchShow ? 'checked' : ''}> <span>«Совпадаем»: показывать коллегам, в какие дни я в офисе и дома (ник, имя, офис, общие интересы)</span></label>` : ''}
     <label class="check"><input type="checkbox" data-act="autosign-toggle" ${p.autoSign !== false ? 'checked' : ''}> <span>Таблички сами: пока включён «В фокус», аватар держит «Тихо, работаю», а после ответа «Скоро буду» или «Бегу» — «Скоро буду» на 20 минут. Свой предмет в руке потом вернётся</span></label>
-    <label class="check"><input type="checkbox" data-act="monday-toggle" ${p.monday !== false ? 'checked' : ''}> <span>Неделя банды: в первый рабочий день недели около 9:30 — пуш, кто из банды в отпуске, болеет и у кого день рождения</span></label>
-    <label class="check"><input type="checkbox" data-act="eve-toggle" ${p.eve !== false ? 'checked' : ''}> <span>Завтра в офисе: вечером накануне рабочего дня, около 19:00 — пуш, кто из банды будет в офисе</span></label>
+    <label class="check"><input type="checkbox" data-act="monday-toggle" ${p.monday !== false ? 'checked' : ''}> <span>Неделя своих: в первый рабочий день недели около 9:30 — пуш, кто из своих в отпуске, болеет и у кого день рождения</span></label>
+    <label class="check"><input type="checkbox" data-act="eve-toggle" ${p.eve !== false ? 'checked' : ''}> <span>Завтра в офисе: вечером накануне рабочего дня, около 19:00 — пуш, кто из своих будет в офисе</span></label>
     <label class="check"><input type="checkbox" data-act="weather-toggle" ${p.weather !== false ? 'checked' : ''}> <span>Погода на завтра: вечером накануне офисного дня — пуш, если ждёт дождь, снег, мороз или жара</span></label>
     <label class="check"><input type="checkbox" data-act="digest-toggle" ${p.digest !== false ? 'checked' : ''}> <span>Утренняя сводка: один пуш в рабочий день около 11:30, если есть дела и ты ещё не заходил${meG('', 'а')}</span></label>
-    <label class="check"><input type="checkbox" data-act="findable-toggle" ${p.findable !== false ? 'checked' : ''}> <span>Меня можно найти по нику и рабочей почте — и позвать в банду</span></label>
+    <label class="check"><input type="checkbox" data-act="findable-toggle" ${p.findable !== false ? 'checked' : ''}> <span>Меня можно найти по нику и рабочей почте — и позвать в свои</span></label>
     <label class="check"><input type="checkbox" data-act="name-abroad-toggle" ${p.nameAbroad === true ? 'checked' : ''}> <span>Людям из других компаний можно находить меня по имени и видеть его. Без этого они находят только по нику и видят ник с аватаром</span></label>
     <div class="field">Кто может писать мне в личку<div class="chips">${[['all', 'Все'], ['gang', 'Свои'], ['none', 'Никто']].map(([k, t]) => `<button class="chip ${(p.dmFrom || 'all') === k ? 'on' : ''}" data-act="dm-from" data-v="${k}">${t}</button>`).join('')}</div>
       <span class="small" style="font-weight:600">Свои (избранные) могут писать всегда. Уже начатые переписки ограничение не обрывает — их закрывают крестиком.</span></div>
@@ -6796,7 +6809,7 @@ function renderProfile() {
     <button class="fb-entry battery-entry" data-act="open" data-v="battery"><span class="st-ico bt-ico">bolt</span><span class="grow"><b>Батарейка недели</b><span class="small">Пять вопросов по пятницам: сколько сил осталось. Видишь только ты</span></span><span class="chev" aria-hidden="true">›</span></button>
     <button class="fb-entry style-entry" data-act="open" data-v="style"><span class="st-ico">spark</span><span class="grow"><b>Мой стиль</b><span class="small">Какой ты в Этаже: ритм, привычки, бейджи, с кем на связи. Видишь только ты</span></span><span class="chev" aria-hidden="true">›</span></button>
     <div class="p-group">Настройки</div>
-    ${section('priv', 'Приватность, звук и уведомления', `${me.shareOffice ? 'банда видит, где я' : 'где я — скрыто'}${me.quiet ? ' · тихие часы' : ''} · ${soundVol() ? 'звук ' + soundVol() + '%' : 'без звука'}`, privBody)}
+    ${section('priv', 'Приватность, звук и уведомления', `${me.shareOffice ? 'свои видят, где я' : 'где я — скрыто'}${me.quiet ? ' · тихие часы' : ''} · ${soundVol() ? 'звук ' + soundVol() + '%' : 'без звука'}`, privBody)}
     <div class="p-group">Про Этаж</div>
     ${section('etazh', 'Как всё устроено и что нового', `Справка, обновления, идеи и ошибки${changesFresh() || (S.state && S.state.badges && S.state.badges.feedback) ? ' · <b class="psec-new">есть новое</b>' : ''}`, `
     <button class="fb-entry about-entry" data-act="open" data-v="about"><span class="grow"><b>Об Этаже</b><span class="small">Зачем он и что тут есть — коротко и без канцелярита</span></span><span class="chev" aria-hidden="true">›</span></button>
@@ -6837,7 +6850,7 @@ function renderPerson() {
     ${x.tags && x.tags.length ? `<div class="chips" style="justify-content:center">${x.tags.map((t) => `<span class="chip on" style="cursor:default">${esc(t)}</span>`).join('')}</div>` : ''}
     ${rows.length ? `<div class="person-rows">${rows.map(([k, v]) => `<div><span class="small">${k}</span><b>${v}</b></div>`).join('')}</div>` : ''}
     ${x.respects ? `<p class="respects" title="Сколько раз коллеги выразили респект. Кто и за что — видит только сам человек">${ico('hand', 16)} Респектов: <b>${x.respects}</b></p>` : ''}
-    ${!x.full ? '<p class="small" style="text-align:center">Подробности видят члены общих банд.</p>' : ''}
+    ${!x.full ? '<p class="small" style="text-align:center">Подробности видят только свои.</p>' : ''}
     ${x.me ? '<button class="btn ghost" data-act="open" data-v="profile">Редактировать мой профиль</button>'
       : `<button class="btn thx-btn" data-act="thx-open" data-id="${x.id}" data-nick="${esc(x.nick)}">hand Респект</button>
         <button class="btn ghost small todo-for" data-act="todo-for" data-id="${x.id}" data-nick="${esc(x.nick)}">${ico('check', 15)} В мои дела</button>
@@ -6848,7 +6861,7 @@ function renderPerson() {
 // ===== Лавка =====
 // Вкладки вместо одного длинного списка; сверху — товар дня, «по карману сейчас» и сезонное.
 // Внутри вкладки: сначала то, на что хватает зёрен, потом дороже, купленное — в конце, свёрнуто
-const SHOP_TABS = [['me', 'Для меня'], ['style', 'Стиль'], ['fun', 'Приколы'], ['gang', 'Для банды'], ['awards', 'Трофеи'], ['earn', 'Как заработать']];
+const SHOP_TABS = [['me', 'Для меня'], ['style', 'Стиль'], ['fun', 'Приколы'], ['awards', 'Трофеи'], ['earn', 'Как заработать']];
 const shopTabOf = (it) => (it.award ? 'awards' : it.kind === 'part' ? 'me' : it.kind === 'prank' ? 'fun' : it.kind === 'gang' ? 'gang' : 'style');
 const GIFTABLE = (it) => !it.award && !['gang', 'prank'].includes(it.kind) && !it.limit;
 const dateOf = (ts) => { const d = new Date(ts); return `${String(d.getDate()).padStart(2, '0')}.${String(d.getMonth() + 1).padStart(2, '0')}`; };
@@ -7011,7 +7024,7 @@ function renderGiftPick() {
 const SHOP_EARN = `<div class="earn">
       <div class="earn-g"><b>where Каждый день</b><span>Отметка в офисе или «из дома» — +5</span><span>Столовая — +2 (до 2 раз)</span><span>Ответ на зов — +1 (до 10)</span><span>Подтверждённый сигнал офиса — +2 (до 3)</span><span>Задания дня — +3 за каждое, +5 за все</span><span>Респект от коллеги — +2 (до 3 в день)</span></div>
       <div class="earn-g"><b>game Игры</b><span>game <b>Дуэли</b> (камень-ножницы-бумага, кости, крестики-нолики) — +2 за победу, до 3 раз в день</span><span>coin Дуэль на ставку — победитель забирает обе ставки (5 или 10 зёрен)</span><span>anchor Морской бой — +5 за первую победу в день</span><span>Квиз недели — +3 за верный ответ, блиц — до +10</span><span>«Кто из наших?» — +1 за верный ответ</span></div>
-      <div class="earn-g"><b>swords Банда</b><span>Битва банд: герою-победителю +20, всей банде по +5</span><span>Ставки в битвах — делите банк соперника</span><span>Кубок месяца: чемпионам по +15, финалистам по +5</span><span>Призовые места в Лиге: до +30 за неделю и до +100 за месяц</span><span>Банда набрала 3 человек — залог 50 вернётся</span></div>
+      
       <div class="earn-g"><b>medal Прочее</b><span>Ачивки: обычные, редкие и легендарные — в том числе за дуэли</span><span>Приведи новичка по своей ссылке — +15</span><span>Принятая идея или найденный баг — +10</span></div>
     </div>`;
 
@@ -7761,8 +7774,7 @@ const actions = {
   'gev-new'(el) {
     const x = el && el.dataset.sug !== undefined && S.gev ? S.gev.suggestions[Number(el.dataset.sug)] : null;
     S.gevDraft = { kind: x ? x.kind : 'meet', title: x ? x.title : '', day: x ? x.day : '', time: '', place: '', note: '', guest: '' };
-    S.sheet = 'gev-new'; S.error = ''; render();
-    if (!S.gevGuests && S.activeGang) get(`/api/gangs/${S.activeGang}/gevent-guests`).then((r) => { S.gevGuests = r.items; if (S.sheet === 'gev-new') { gevSync(); render(); } }).catch(() => {});
+    S.aud = null; S.sheet = 'gev-new'; S.error = ''; render();
   },
   'gev-edit'(el) {
     const e = S.gev && S.gev.upcoming.find((x) => x.id === Number(el.dataset.id));
@@ -7780,8 +7792,8 @@ const actions = {
       await Promise.all([loadGEvents(), loadGang()]);
       return;
     }
-    await post(`/api/gangs/${S.activeGang}/gevents`, d);
-    S.sheet = null; S.gevDraft = null; toast('Событие создано — банда получит пуш'); sfx('confirm');
+    await post('/api/my/gevents', { ...d, to: audIds() });
+    S.sheet = null; S.gevDraft = null; toast(d.guests ? 'Событие создано. Ссылка для остальных — в его карточке' : 'Событие создано — свои получат пуш'); sfx('confirm');
     await Promise.all([loadGEvents(), loadGang()]);
   }),
   'gev-rsvp': (el) => run(async () => {
@@ -7836,13 +7848,16 @@ const actions = {
     S.bets = (S.bets || []).map((x) => (x.id === r.bet.id ? r.bet : x)); toast('Спор отменён, ставки вернулись');
     loadState().then(render).catch(() => {});
   }),
-  'poll-new'() { S.pollDraft = { q: '', options: ['', ''], open: true, multi: false, days: 1 }; S.sheet = 'poll-new'; S.error = ''; render(); },
+  'poll-new'() { S.aud = null; S.pollDraft = { q: '', options: ['', ''], open: true, multi: false, days: 1 }; S.sheet = 'poll-new'; S.error = ''; render(); },
+  'aud-all'() { if (S.sheet === 'gev-new') gevSync(); else savePollDraft(); S.aud = null; render(); },
+  'aud-pick'() { if (S.sheet === 'gev-new') gevSync(); else savePollDraft(); if (!Array.isArray(S.aud)) S.aud = []; render(); },
+  'aud-tog'(el) { if (S.sheet === 'gev-new') gevSync(); else savePollDraft(); const id = Number(el.dataset.id); S.aud = (S.aud || []).includes(id) ? S.aud.filter((x) => x !== id) : [...(S.aud || []), id]; render(); },
   'pd-more'() { savePollDraft(); S.pollDraft.options.push(''); render(); const l = [...document.querySelectorAll('.pd-o')].pop(); if (l) l.focus(); },
   'pd-days'(el) { savePollDraft(); S.pollDraft.days = Number(el.dataset.v); render(); },
   'poll-create': () => run(async () => {
     savePollDraft();
     const d = S.pollDraft;
-    await post(`/api/gangs/${S.activeGang}/polls`, { question: d.q, options: d.options.filter((o) => o.trim()), open: d.open, multi: d.multi, days: d.days });
+    await post('/api/my/polls', { to: audIds(), question: d.q, options: d.options.filter((o) => o.trim()), open: d.open, multi: d.multi, days: d.days });
     S.sheet = 'life-polls'; S.pollDraft = null; toast('Опрос запущен'); await loadGang();
   }),
   'poll-vote': (el) => run(async () => {
@@ -8610,7 +8625,7 @@ function pushAsk() {
 function renderJoined() {
   const g = S.gang && S.gang.gang, h = S.fx && S.fx.weekHint, st = pushAsk();
   const best = h ? `<p class="joined-best">${h.today ? 'Сегодня' : esc(h.label)} в офисе будут <b>${h.office} из ${h.total}</b> — больше всего на этой неделе.</p>` : '';
-  const why = 'Вечером накануне пришлём, кто из банды завтра в офисе. Зов на кофе или обед тоже придёт уведомлением — иначе узнаешь о нём, когда все уже поели.';
+  const why = 'Вечером накануне пришлём, кто из своих завтра в офисе. Зов на кофе или обед тоже придёт уведомлением — иначе узнаешь о нём, когда все уже поели.';
   const act = st === 'ask' ? `<button class="btn wide" data-act="joined-push" ${S.busy ? 'disabled' : ''}>Включить уведомления</button>
       ${isStandalone() ? '' : '<p class="small" style="margin:0">Иконку на экран можно добавить потом — с ней Этаж открывается одним касанием.</p>'}`
     : st === 'install' ? `<p class="sub" style="margin:0"><b>На iPhone уведомления приходят только с иконки на экране.</b> Это полминуты, из магазина приложений ничего не скачивается. После этого открой Этаж с иконки и войди ещё раз по той же почте.</p>${renderInstall()}`
@@ -8633,7 +8648,7 @@ async function inviteLink(gid) {
 async function afterJoin(r) {
   S.activeGang = r.id; store.set('activeGang', r.id); S.tab = 'chats'; S.chatGang = true; S.dmList = false; S.dm = null; S.sheet = null;
   await loadMe(); await loadGang();
-  toast(r.already ? 'Ты уже в этой банде' : 'Ты в банде!');
+  toast(r.already ? 'Ты уже в этой банде' : 'Ты среди своих!');
   // Только что вступил: это момент, когда уведомления нужны самому человеку. Просим их здесь, а не на входе
   // Дни, отмеченные на приглашении до входа, становятся планом недели — если своего плана ещё нет
   const plan = store.get('pendingPlan', null);

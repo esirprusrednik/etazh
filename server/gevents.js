@@ -57,6 +57,9 @@ function register(ctx) {
   // видит, что за событие и сколько человек идёт (без имён), и попадает в список. В базе: имя и хеш случайного ключа
   // из его браузера (чтобы он мог отказаться). Всё стирается через день после события
   try { db.exec('ALTER TABLE gang_events ADD COLUMN open_guests INTEGER NOT NULL DEFAULT 0'); } catch {}
+  // Кому событие: список id, выбранный автором. Пусто (старые события) — видит банда-хозяйка
+  try { db.exec('ALTER TABLE gang_events ADD COLUMN aud TEXT'); } catch {}
+  const audOf = (e) => { if (!e.aud) return null; try { const a = JSON.parse(e.aud); return Array.isArray(a) ? a : null; } catch { return null; } };
   db.exec(`
   CREATE TABLE IF NOT EXISTS gevent_links (token_hash TEXT PRIMARY KEY, event_id INTEGER NOT NULL REFERENCES gang_events(id) ON DELETE CASCADE, user_id INTEGER NOT NULL, expires_at INTEGER NOT NULL);
   CREATE TABLE IF NOT EXISTS gevent_visitors (
@@ -69,10 +72,10 @@ function register(ctx) {
   const visitorsOf = (eid) => q('SELECT v.id, v.name, v.user_id, u.nick FROM gevent_visitors v LEFT JOIN users u ON u.id = v.user_id WHERE v.event_id = ? ORDER BY v.at').all(eid);
   const NOTE_TTL = 864e5;
   // Кто видит событие: члены банды-хозяйки и банды-гостьи. Для пушей и ссылок — «своя» банда человека
-  const sees = (e, uid) => isMember(e.gang_id, uid) || (!!e.guest_gang_id && isMember(e.guest_gang_id, uid));
+  const sees = (e, uid) => { const a = audOf(e); return a ? e.user_id === uid || a.includes(uid) : isMember(e.gang_id, uid) || (!!e.guest_gang_id && isMember(e.guest_gang_id, uid)); };
   const gangOf = (e, uid) => (isMember(e.gang_id, uid) ? e.gang_id : e.guest_gang_id);
   const gname = (id) => (q('SELECT name FROM gangs WHERE id = ?').get(id) || {}).name || '';
-  const chatBoth = (e, uid, text) => { const t = U.now(); for (const gid of [e.gang_id, e.guest_gang_id].filter(Boolean)) q('INSERT INTO messages (gang_id, user_id, type, text, at) VALUES (?, ?, ?, ?, ?)').run(gid, uid, 'text', text, t); };
+  const chatBoth = (e, uid, text) => { if (audOf(e)) return; const t = U.now(); for (const gid of [e.gang_id, e.guest_gang_id].filter(Boolean)) q('INSERT INTO messages (gang_id, user_id, type, text, at) VALUES (?, ?, ?, ?, ?)').run(gid, uid, 'text', text, t); };
   const note = (ids, e, kind, text) => {
     const st = q('INSERT OR REPLACE INTO gang_event_notes (user_id, event_id, gang_id, kind, title, text, at) VALUES (?, ?, ?, ?, ?, ?, ?)');
     for (const id of ids) st.run(id, e.id, gangOf(e, id) || e.gang_id, kind, e.title, text, U.now());
@@ -99,7 +102,8 @@ function register(ctx) {
     return {
       id: e.id, kind: e.kind, emoji: k.emoji, kindName: k.name, title: e.title, day: e.day, time: e.time, place: e.place || '', note: e.note || '',
       inDays: daysTo(e.day), past: e.day < today(),
-      host: { id: e.gang_id, name: gname(e.gang_id) }, guest: e.guest_gang_id ? { id: e.guest_gang_id, name: gname(e.guest_gang_id) } : null,
+      aud: audOf(e) ? audOf(e).length : null,
+      host: { id: e.gang_id, name: audOf(e) ? '' : gname(e.gang_id) }, guest: e.guest_gang_id ? { id: e.guest_gang_id, name: gname(e.guest_gang_id) } : null,
       author: author ? author.nick : 'удалённый аккаунт', mine: e.user_id === uid, canCancel: e.user_id === uid || ownerId === uid, canEdit: (e.user_id === uid || ownerId === uid) && e.day >= today(),
       my: mine ? mine.answer : null,
       yes: rs.filter((r) => r.answer === 'yes').map((r) => ({ id: r.user_id, nick: r.nick, look: lookOf(r) })),
@@ -162,9 +166,30 @@ function register(ctx) {
     };
   });
 
+  route('GET', '/api/my/gevents', async (req) => {
+    const u = requireUser(req);
+    const rows = q('SELECT * FROM gang_events WHERE day >= ? ORDER BY day ASC, COALESCE(time, \'99:99\') ASC').all(addDays(today(), -KEEP_DAYS)).filter((e) => sees(e, u.id));
+    const owner = (e) => (audOf(e) ? null : (q('SELECT owner_id FROM gangs WHERE id = ?').get(e.gang_id) || {}).owner_id);
+    const items = rows.map((e) => view(e, u.id, owner(e)));
+    const g = ctx.myGangs ? ctx.myGangs(u.id)[0] : null;
+    return {
+      upcoming: items.filter((e) => !e.past), past: items.filter((e) => e.past).reverse().slice(0, 3),
+      kinds: Object.entries(KINDS).map(([id, k]) => ({ id, ...k })), suggestions: g ? suggestions(g) : []
+    };
+  });
+  // Событие для выбранных своих. to — id; не передали — все свои. Остальных автор зовёт ссылкой (guests)
+  route('POST', '/api/my/gevents', async (req, body) => {
+    const u = requireUser(req);
+    const mine = new Set(ctx.circle(u.id));
+    const aud = Array.isArray(body.to) ? [...new Set(body.to.map(Number))].filter((id) => mine.has(id)) : [...mine];
+    const g = q('SELECT * FROM gangs WHERE id = ?').get(ctx.boxGang(u.id));
+    return createEvent(u, g, { ...body, guest: null }, aud);
+  });
   route('POST', '/api/gangs/:id/gevents', async (req, body, query, params) => {
     const u = requireUser(req);
-    const g = gangOr404(params.id, u.id);
+    return createEvent(u, gangOr404(params.id, u.id), body, null);
+  });
+  function createEvent(u, g, body, aud) {
     rateLimit('gevent:' + u.id, PER_DAY, 24 * 3600e3);
     const kind = KINDS[body.kind] ? body.kind : 'other';
     const title = clean(body.title, 60);
@@ -178,12 +203,19 @@ function register(ctx) {
     const note = clean(body.note, 300) || null;
     const guest = Number(body.guest) && Number(body.guest) !== g.id ? q('SELECT * FROM gangs WHERE id = ? AND hidden = 0').get(Number(body.guest)) : null;
     if (body.guest && Number(body.guest) !== g.id && (!guest || (guest.company || 'mts') !== (g.company || 'mts'))) throw bad('Такой банды нет.');
-    if (q('SELECT COUNT(*) AS n FROM gang_events WHERE gang_id = ? AND day >= ?').get(g.id, today()).n >= MAX_UPCOMING) throw bad(`В банде уже ${MAX_UPCOMING} будущих событий — хватит планов, пора отдыхать.`);
+    if (aud && q('SELECT COUNT(*) AS n FROM gang_events WHERE user_id = ? AND day >= ?').get(u.id, today()).n >= MAX_UPCOMING) throw bad(`У тебя уже ${MAX_UPCOMING} будущих событий — хватит планов.`);
+    if (!aud && q('SELECT COUNT(*) AS n FROM gang_events WHERE gang_id = ? AND day >= ?').get(g.id, today()).n >= MAX_UPCOMING) throw bad(`В банде уже ${MAX_UPCOMING} будущих событий — хватит планов, пора отдыхать.`);
     const t = U.now();
     const id = Number(q('INSERT INTO gang_events (gang_id, user_id, kind, title, day, time, place, note, at, guest_gang_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
       .run(g.id, u.id, kind, title, day, time, place, note, t, guest ? guest.id : null).lastInsertRowid);
     q('INSERT INTO gang_event_rsvp (event_id, user_id, answer, at) VALUES (?, ?, ?, ?)').run(id, u.id, 'yes', t);
     const k = KINDS[kind];
+    if (aud) {
+      q('UPDATE gang_events SET aud = ?, open_guests = ? WHERE id = ?').run(JSON.stringify(aud), body.guests ? 1 : 0, id);
+      fireAndForget(notify(aud, { title: `${k.emoji} ${title}`, body: `${day.slice(8)}.${day.slice(5, 7)}${time ? ' в ' + time : ''}${place ? ' · ' + place : ''} — ${u.nick} зовёт`, url: '/#near', tag: `gevent-${id}` }));
+      if (onEvent) onEvent('gang_event', u.id);
+      return { id, event: view(q('SELECT * FROM gang_events WHERE id = ?').get(id), u.id, null) };
+    }
     const when = `${day.slice(8)}.${day.slice(5, 7)}${time ? ' в ' + time : ''}`;
     q('INSERT INTO messages (gang_id, user_id, type, text, at) VALUES (?, ?, ?, ?, ?)').run(g.id, u.id, 'text', `${k.emoji} Событие: «${title}» — ${when}${guest ? ` вместе с бандой «${guest.name}»` : ''}. Отметься в «Событиях» выше`, t);
     const others = gangMembers(g.id).filter((m) => m.id !== u.id).map((m) => m.id);
@@ -195,7 +227,7 @@ function register(ctx) {
     }
     if (onEvent) onEvent('gang_event', u.id);
     return { id, event: view(q('SELECT * FROM gang_events WHERE id = ?').get(id), u.id, g.owner_id) };
-  });
+  }
 
   const eventOr404 = (id, uid) => {
     const e = q('SELECT * FROM gang_events WHERE id = ?').get(Number(id));
@@ -282,10 +314,10 @@ function register(ctx) {
   // Для сводки «Этажа»: на что ты не ответил, что у тебя сегодня-завтра, что поменялось или отменилось
   function pending(uid) {
     const t = today(), soon = addDays(t, 14), tomorrow = addDays(t, 1);
-    const rows = q(`SELECT e.*, g.name AS gname, r.answer FROM gang_events e JOIN gangs g ON g.id = e.gang_id AND g.hidden = 0
-                    JOIN gang_members m ON (m.gang_id = e.gang_id OR m.gang_id = e.guest_gang_id) AND m.user_id = ?
+    const rows = q(`SELECT e.*, g.name AS gname, g.hidden AS ghidden, r.answer FROM gang_events e JOIN gangs g ON g.id = e.gang_id
                     LEFT JOIN gang_event_rsvp r ON r.event_id = e.id AND r.user_id = ?
-                    WHERE e.day >= ? AND e.day <= ? ORDER BY e.day, COALESCE(e.time, '99:99')`).all(uid, uid, t, soon);
+                    WHERE e.day >= ? AND e.day <= ? ORDER BY e.day, COALESCE(e.time, '99:99')`).all(uid, t, soon)
+      .filter((e) => (audOf(e) || !e.ghidden) && sees(e, uid));
     const now = U.msk().hhmm;
     const out = [], seen = new Set();
     for (const e of rows) {
@@ -296,7 +328,7 @@ function register(ctx) {
       if (seen.has(e.id)) continue;
       seen.add(e.id);
       const my = gangOf(e, uid);
-      const label = my === e.gang_id ? e.gname : `${gname(my)} + ${e.gname}`;
+      const label = audOf(e) ? 'Свои' : my === e.gang_id ? e.gname : `${gname(my)} + ${e.gname}`;
       if (!e.answer && e.user_id !== uid) out.push({ type: 'ask', event: e, gname: label, gang: my, kindName: k.name, tail });
       else if ((e.answer === 'yes' || e.answer === 'maybe') && e.day <= tomorrow) out.push({ type: 'soon', event: e, gname: label, gang: my, tail, maybe: e.answer === 'maybe' });
     }

@@ -499,7 +499,8 @@ function register(ctx) {
     }
     return got;
   }
-  return { unread, cleanup, codeOf, areCrew, canTalk, systemDm, fanCall, canDm: (u, t) => !blocked(u.id, t.id) && !writeBlock(u, t) };
+  const peopleIds = (uid) => [...myPeople(uid).keys()];
+  return { unread, cleanup, codeOf, areCrew, canTalk, systemDm, fanCall, peopleIds, canDm: (u, t) => !blocked(u.id, t.id) && !writeBlock(u, t) };
 }
 
 module.exports = { register, DM_TTL_DAYS };

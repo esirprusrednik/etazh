@@ -555,6 +555,33 @@ function startServer(day, extra = {}) {
       assert.equal(t.mine, 'office');
       assert.equal(t.unknown, 0, 'скрывшие офис не считаются');
     });
+    await step('без банд: событие и опрос видят только выбранные свои', async () => {
+      const e = await new se.Client().login('ev1@mts.ru', 'тихий_лис');
+      const f = await new se.Client().login('ev2@mts.ru', 'рыжий_кот');
+      const g = await new se.Client().login('ev3@mts.ru', 'серый_волк');
+      const x = await new se.Client().login('ev4@mts.ru', 'дальний_гость');
+      for (const y of [f, g]) { await e.post('/api/crew/add', { id: y.id }); await y.post(`/api/crew/${e.id}/accept`); }
+      const day = new Date(Date.now() + 5 * 864e5).toISOString().slice(0, 10);
+      // посторонний в список не попадает, даже если его id передали
+      const r = await e.post('/api/my/gevents', { kind: 'meet', title: 'Кофе втроём', day, to: [f.id, x.id], guests: true });
+      assert.equal(r.status, 200, JSON.stringify(r.json));
+      assert.equal(r.json.event.aud, 1); assert.ok(r.json.event.openGuests);
+      const seen = async (c) => (await c.get('/api/my/gevents')).json.upcoming.some((ev) => ev.id === r.json.id);
+      assert.ok(await seen(e)); assert.ok(await seen(f)); assert.ok(!(await seen(g)), 'свой, которого не выбрали, не видит'); assert.ok(!(await seen(x)));
+      assert.equal((await f.post(`/api/gevents/${r.json.id}/rsvp`, { answer: 'yes' })).status, 200);
+      assert.equal((await g.post(`/api/gevents/${r.json.id}/rsvp`, { answer: 'yes' })).status, 404);
+      assert.ok(/\/e\//.test((await e.post(`/api/gevents/${r.json.id}/link`)).json.link), 'остальных зовём ссылкой');
+      // без списка — всем своим
+      const all = await e.post('/api/my/gevents', { kind: 'meet', title: 'Общий сбор', day });
+      assert.equal(all.json.event.aud, 2);
+      const p = await e.post('/api/my/polls', { question: 'Куда идём?', options: ['Туда', 'Сюда'], to: [g.id] });
+      assert.equal(p.status, 200, JSON.stringify(p.json));
+      const pseen = async (c) => (await c.get('/api/my/polls')).json.items.some((q) => q.id === p.json.id);
+      assert.ok(await pseen(e)); assert.ok(await pseen(g)); assert.ok(!(await pseen(f))); assert.ok(!(await pseen(x)));
+      assert.equal((await g.post(`/api/polls/${p.json.id}/vote`, { option: p.json.poll.options[0].id })).status, 200);
+      assert.equal((await f.post(`/api/polls/${p.json.id}/vote`, { option: p.json.poll.options[0].id })).status, 404);
+      assert.equal((await x.post('/api/my/polls', { question: 'Один в поле?', options: ['Да', 'Нет'] })).status, 400, 'без своих опрос не запустить');
+    });
     await step('после 19:00 в чатах у банды никто не «в офисе», даже если отметка не снята', async () => {
       const B = await new se.Client().login('tm5@mts.ru', 'засидевшийся');
       await B.post('/api/me/profile', { shareOffice: true });

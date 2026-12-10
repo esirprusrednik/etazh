@@ -1954,9 +1954,18 @@ function createApi(db) {
   quiz = require('./quiz').register({ db, q, route, requireUser, requireAdmin, bad, U, addBeans, isMember, gangMembers, readProfile, HttpError, DEFAULT_LOOK, publicLook, onEvent: (t, uid, d) => features && features.onEvent(t, uid, d) });
   battle = require('./battle').register({ db, q, route, requireUser, bad, U, notify, fireAndForget, HttpError, publicLook, addBeans, spendBeans, canDm: (u, t) => (crew ? crew.canDm(u, t) : false), onEvent: (t, uid, d) => features && features.onEvent(t, uid, d) });
   blitz = require('./blitz').register({ db, q, route, requireUser, bad, U, addBeans, notify, fireAndForget, onEvent: (t, uid, d) => features && features.onEvent(t, uid, d) });
-  polls = require('./polls').register({ db, q, route, requireUser, bad, U, isMember, gangMembers, notify, fireAndForget, HttpError, rateLimit, onEvent: (t, uid, d) => features && features.onEvent(t, uid, d) });
+  // Без банд: событие и опрос видят те, кого выбрал автор. Круг — «свои» (бывшая банда и те, с кем на связи).
+  // Таблицы пока требуют банду-хозяйку: у кого её нет, записи лежат в одной скрытой служебной
+  const circle = (uid) => (crew && crew.peopleIds ? crew.peopleIds(uid) : []);
+  const boxGang = (uid) => {
+    const g = myGangs(uid)[0];
+    if (g) return g.id;
+    const s = q("SELECT id FROM gangs WHERE code = 'SVOIBOX0'").get();
+    return s ? s.id : Number(q("INSERT INTO gangs (name, color, code, hidden, created_at) VALUES ('·свои·', '#2563C9', 'SVOIBOX0', 1, ?)").run(U.now()).lastInsertRowid);
+  };
+  polls = require('./polls').register({ circle, boxGang, myGangs, db, q, route, requireUser, bad, U, isMember, gangMembers, notify, fireAndForget, HttpError, rateLimit, onEvent: (t, uid, d) => features && features.onEvent(t, uid, d) });
   bets = require('./bets').register({ db, q, route, requireUser, bad, U, isMember, gangMembers, notify, fireAndForget, HttpError, rateLimit, addBeans, spendBeans });
-  gevents = require('./gevents').register({ db, q, route, requireUser, bad, U, isMember, gangMembers, notify, fireAndForget, HttpError, rateLimit, config, readProfile, onEvent: (t, uid, d) => features && features.onEvent(t, uid, d) });
+  gevents = require('./gevents').register({ circle, boxGang, myGangs, db, q, route, requireUser, bad, U, isMember, gangMembers, notify, fireAndForget, HttpError, rateLimit, config, readProfile, onEvent: (t, uid, d) => features && features.onEvent(t, uid, d) });
   treasury = require('./treasury').register({ db, q, route, requireUser, bad, U, isMember, gangMembers, notify, fireAndForget, HttpError });
   crestvote = require('./crestvote').register({ db, q, route, requireUser, bad, U, isMember, gangMembers, notify, fireAndForget, HttpError, crestClean });
   require('./botgames').register({ db, q, route, requireUser, bad, U, HttpError, rateLimit, onEvent: (t, uid, d) => features && features.onEvent(t, uid, d) });
