@@ -485,7 +485,21 @@ function register(ctx) {
     q('DELETE FROM dm_closed WHERE by_id = ? AND other_id = ?').run(from.id, to.id);
     q('INSERT INTO dms (lo, hi, from_id, to_id, type, kind, opt, text, at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)').run(lo, hi, from.id, to.id, 'text', null, null, U.seal(text), U.now());
   }
-  return { unread, cleanup, codeOf, areCrew, canTalk, systemDm, canDm: (u, t) => !blocked(u.id, t.id) && !writeBlock(u, t) };
+  // Зов банде приходит каждому в личку: общего чата больше нет. Возвращает тех, кому дошло
+  function fanCall(from, ids, kind, opt, sealed) {
+    if (!DM_CALLS.includes(kind)) return [];
+    const at = U.now(), got = [];
+    const ins = q('INSERT INTO dms (lo, hi, from_id, to_id, type, kind, opt, text, at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)');
+    for (const id of ids) {
+      if (id === from.id || blocked(id, from.id) || blocked(from.id, id) || closedBy(id, from.id)) continue;
+      const [lo, hi] = pair(from.id, id);
+      q('DELETE FROM dm_closed WHERE by_id = ? AND other_id = ?').run(from.id, id);
+      ins.run(lo, hi, from.id, id, 'call', kind, opt, sealed, at);
+      got.push(id);
+    }
+    return got;
+  }
+  return { unread, cleanup, codeOf, areCrew, canTalk, systemDm, fanCall, canDm: (u, t) => !blocked(u.id, t.id) && !writeBlock(u, t) };
 }
 
 module.exports = { register, DM_TTL_DAYS };

@@ -2539,7 +2539,7 @@ function renderNear() {
     ${renderStatusBlock()}${aboutCard}${renderPushNudge()}
     ${G.now}
     ${lifeGroup('Свои сегодня')}${renderPeople()}
-    ${lifeGroup('Позвать банду')}${renderQuickCalls()}${G.feed}
+    ${lifeGroup('Позвать банду')}${renderQuickCalls()}
     ${lifeGroup('Впереди', '<button class="linkbtn life-add" data-act="gev-new">+ Событие</button>')}${G.ahead}
     ${lifeGroup('У банды')}${G.tiles}
     ${renderAdvent(true)}`;
@@ -7446,7 +7446,7 @@ const actions = {
     }
     const r = await post(`/api/gangs/${c.gang}/messages`, { type: 'call', kind: c.kind, to: c.to, opt: c.opt, text: c.text });
     S.sheet = null;
-    toast(r.near === 0 ? 'Зов в чате, но из своих в этом офисе сейчас никого. Позови кого-то лично' : r.near ? `Зов ушёл своим в этом офисе: ${r.near}` : r.away ? `Зов отправлен. ${r.away === 1 && c.to ? 'Человек в отпуске' : 'Кто-то в отпуске'} — пуш не придёт, увидит в чате` : r.focus ? `Зов отправлен. ${r.focus === 1 && c.to ? 'Человек' : 'Кто-то'} в фокусе — увидит позже` : r.quiet ? 'Отправлено. Сейчас тихие часы — у кого они включены, пуш не придёт' : 'Зов отправлен');
+    toast(r.near === 0 ? 'Из своих в этом офисе сейчас никого. Позови кого-то лично' : r.near ? `Зов ушёл в личку своим в этом офисе: ${r.near}` : r.quiet ? 'Зов ушёл в личку. Сейчас тихие часы — пуш может не прийти' : 'Зов ушёл каждому в личку — ответят там же');
     await loadGang(); if (inGangChat()) markSeen('chat');
   }),
   reply: (el) => run(async () => { const r = await post(`/api/messages/${el.dataset.id}/reply`, { label: el.dataset.v }); if (r.beans) toast(`+${r.beans} зерно`); await loadGang(); }),

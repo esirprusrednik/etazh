@@ -1551,7 +1551,10 @@ function createApi(db) {
     if (features) features.onEvent('call', u.id);
     // Текст пуша нейтральный: без названий офисов и подробностей
     const recipients = toId ? [toId] : gangMembers(g.id).map((m) => m.id).filter((id) => id !== u.id && (!officeId || (activeCheckin(id) || {}).office_id === officeId));
-    fireAndForget(notify(recipients, { title: g.name, body: `${u.nick} ${def.verb}${opt ? ' · ' + opt.toLowerCase() : ''}`, url: `/#gang/${g.id}`, tag: `gang-${g.id}` }));
+    const inDm = crew && crew.fanCall ? crew.fanCall(u, recipients, body.kind, opt, U.seal(text)) : [];
+    const pushTo = new Set(inDm);
+    fireAndForget(notify(recipients.filter((id) => pushTo.has(id)), { title: u.nick, body: `${def.verb}${opt ? ' · ' + opt.toLowerCase() : ''}`, url: `/#crew/${u.id}`, tag: `dm-${u.id}` }));
+    fireAndForget(notify(recipients.filter((id) => !pushTo.has(id)), { title: g.name, body: `${u.nick} ${def.verb}${opt ? ' · ' + opt.toLowerCase() : ''}`, url: `/#gang/${g.id}`, tag: `gang-${g.id}` }));
     const away = recipients.filter((id) => {
       const r = q('SELECT profile FROM users WHERE id = ?').get(id);
       return r && ['vacation', 'sick'].includes(presenceOf(readProfile(r.profile), activeCheckin(id)).where);

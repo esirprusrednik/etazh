@@ -169,6 +169,9 @@ async function waitUp() {
     assert.equal(rep.json.beans, 1);
     assert.equal((await b.post(`/api/messages/${call.id}/reply`, { label: 'Иду' })).status, 400);
     await a.post(`/api/gangs/${a.gang}/messages`, { type: 'call', kind: 'where' });
+    // зов банде приходит каждому в личку
+    const dmB = (await b.get(`/api/crew/${(await a.get('/api/me')).json.user.id}`)).json;
+    assert.ok(dmB.messages.some((m) => m.type === 'call' && !m.mine), 'зов банде лежит в личке у получателя');
     await a.post(`/api/gangs/${a.gang}/messages`, { type: 'call', kind: 'online' });
     assert.equal((await a.post(`/api/gangs/${a.gang}/messages`, { type: 'call', kind: 'wait' })).status, 400);
   });
