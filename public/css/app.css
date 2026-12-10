@@ -3512,5 +3512,8 @@ button.poll.fold-row { flex-direction: row; align-items: center; gap: 10px; widt
 .tmr-ask { gap: 8px; }
 .people .pg-more { width: 100%; }
 .aud-list { margin-top: 8px; max-height: 168px; overflow: auto; }
-.gev-emo { font-size: 1.05em; line-height: 1; }
-.gev-icons .chip { font-size: 18px; padding: 6px 10px; }
+.gev-art { flex: none; display: inline-block; vertical-align: -6px; background: url(/art/gev.webp) 0 0 / 600% 400% no-repeat; }
+.gev-icons { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; }
+.gev-ic { display: grid; place-items: center; aspect-ratio: 1; padding: 0; border: 2px solid transparent; border-radius: 14px; background: var(--s1); cursor: pointer; }
+.gev-ic.on { border-color: var(--ic); background: var(--tint-b); }
+.gev-ic:focus-visible { outline: 3px solid var(--ic); outline-offset: 2px; }

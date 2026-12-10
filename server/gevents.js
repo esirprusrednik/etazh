@@ -59,9 +59,9 @@ function register(ctx) {
   try { db.exec('ALTER TABLE gang_events ADD COLUMN open_guests INTEGER NOT NULL DEFAULT 0'); } catch {}
   // Кому событие: список id, выбранный автором. Пусто (старые события) — видит банда-хозяйка
   try { db.exec('ALTER TABLE gang_events ADD COLUMN aud TEXT'); } catch {}
-  // Иконка события — из готового набора под разные поводы
+  // Иконка события — ключ из готового набора (атлас public/art/gev.webp, порядок тот же, что в GEV_ICONS на клиенте)
   try { db.exec('ALTER TABLE gang_events ADD COLUMN icon TEXT'); } catch {}
-  const ICONS = ['☕', '🍕', '🍻', '🍷', '🎂', '🎁', '🎉', '🎄', '🎳', '🎤', '🎬', '🎮', '🧩', '⚽', '🏓', '🏃', '🚴', '⛺', '🚗', '🛫', '📚', '💼', '🎓', '🔥'];
+  const ICONS = ['coffee', 'lunch', 'pizza', 'clink', 'cake', 'gift', 'popper', 'tree', 'bowling', 'mic', 'film', 'games', 'dice', 'ball', 'pingpong', 'run', 'bike', 'tent', 'car', 'plane', 'books', 'work', 'trophy', 'friends'];
   const cleanIcon = (v) => { const t = String(v || '').trim(); if (!t) return null; if (!ICONS.includes(t)) throw bad('Выбери иконку из набора.'); return t; };
   const audOf = (e) => { if (!e.aud) return null; try { const a = JSON.parse(e.aud); return Array.isArray(a) ? a : null; } catch { return null; } };
   db.exec(`
@@ -104,7 +104,7 @@ function register(ctx) {
     const k = KINDS[e.kind] || KINDS.other;
     const mine = rs.find((r) => r.user_id === uid);
     return {
-      id: e.id, kind: e.kind, icon: e.icon || null, emoji: e.icon || k.emoji, kindName: k.name, title: e.title, day: e.day, time: e.time, place: e.place || '', note: e.note || '',
+      id: e.id, kind: e.kind, icon: ICONS.includes(e.icon) ? e.icon : null, emoji: k.emoji, kindName: k.name, title: e.title, day: e.day, time: e.time, place: e.place || '', note: e.note || '',
       inDays: daysTo(e.day), past: e.day < today(),
       aud: audOf(e) ? audOf(e).length : null,
       host: { id: e.gang_id, name: audOf(e) ? '' : gname(e.gang_id) }, guest: e.guest_gang_id ? { id: e.guest_gang_id, name: gname(e.guest_gang_id) } : null,
@@ -216,7 +216,7 @@ function register(ctx) {
     q('INSERT INTO gang_event_rsvp (event_id, user_id, answer, at) VALUES (?, ?, ?, ?)').run(id, u.id, 'yes', t);
     const icon = cleanIcon(body.icon);
     if (icon) q('UPDATE gang_events SET icon = ? WHERE id = ?').run(icon, id);
-    const k = { ...KINDS[kind], emoji: icon || KINDS[kind].emoji };
+    const k = KINDS[kind];
     if (aud) {
       q('UPDATE gang_events SET aud = ?, open_guests = ? WHERE id = ?').run(JSON.stringify(aud), body.guests ? 1 : 0, id);
       fireAndForget(notify(aud, { title: `${k.emoji} ${title}`, body: `${day.slice(8)}.${day.slice(5, 7)}${time ? ' в ' + time : ''}${place ? ' · ' + place : ''} — ${u.nick} зовёт`, url: '/#near', tag: `gevent-${id}` }));
@@ -402,7 +402,7 @@ function register(ctx) {
     const k = KINDS[e.kind] || KINDS.other;
     const mine = kh ? q('SELECT name FROM gevent_visitors WHERE event_id = ? AND key_hash = ?').get(e.id, kh) : null;
     return {
-      event: { kind: e.kind, emoji: e.icon || k.emoji, kindName: k.name, title: e.title, day: e.day, time: e.time, place: e.place || '', inDays: daysTo(e.day) },
+      event: { kind: e.kind, icon: ICONS.includes(e.icon) ? e.icon : null, emoji: k.emoji, kindName: k.name, title: e.title, day: e.day, time: e.time, place: e.place || '', inDays: daysTo(e.day) },
       gang: { id: g.id, name: g.name || '', color: g.color, ...U.crestPub(g) }, from: from ? from.nick : null,
       going: q("SELECT COUNT(*) AS n FROM gang_event_rsvp WHERE event_id = ? AND answer = 'yes'").get(e.id).n + q('SELECT COUNT(*) AS n FROM gevent_visitors WHERE event_id = ?').get(e.id).n,
       mine: mine ? mine.name : null

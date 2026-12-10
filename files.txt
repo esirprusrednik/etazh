@@ -180,6 +180,7 @@ public/art/shake.webp
 public/art/shield.webp
 public/art/emo.webp
 public/art/sect.webp
+public/art/gev.webp
 public/art/gull.webp
 public/art/climb/boy.jpg
 public/art/climb/boy.mp4

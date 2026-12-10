@@ -3719,7 +3719,7 @@ function renderGEvent(e) {
   const ask = !e.past && !e.my;
   const head = `<button class="gev-strip" data-act="gev-toggle" data-id="${e.id}" aria-expanded="${open}">
     <span class="gev-date"><b>${w.dd}</b><span>${w.mon}</span><i>${w.wd}</i></span>
-    <span class="grow"><b class="gev-title">${e.icon ? `<span class="gev-emo" aria-hidden="true">${esc(e.icon)}</span>` : gevIco(e.kind)} ${esc(e.title)}</b><span class="small">${line}</span>${ask ? '<span class="gev-ask">Ответь, идёшь ли</span>' : ''}</span>
+    <span class="grow"><b class="gev-title">${e.icon && GEV_ICONS.includes(e.icon) ? gevArt(e.icon, 26) : gevIco(e.kind)} ${esc(e.title)}</b><span class="small">${line}</span>${ask ? '<span class="gev-ask">Ответь, идёшь ли</span>' : ''}</span>
     <span class="pm" aria-hidden="true">${open ? '−' : '+'}</span></button>`;
   if (!open) return `<section class="card gev-card ${e.past ? 'past' : ''} ${e.inDays === 0 ? 'today' : ''}">${head}</section>`;
   return `<section class="card gev-card open ${e.past ? 'past' : ''} ${e.inDays === 0 ? 'today' : ''}">${head}
@@ -4293,7 +4293,10 @@ function audField() {
     ${pick ? `<div class="chips aud-list">${ps.map((p) => `<button class="chip ${S.aud.includes(p.id) ? 'on' : ''}" data-act="aud-tog" data-id="${p.id}">${nk(p)}</button>`).join('')}</div>` : ''}</div>`;
 }
 const audIds = () => (Array.isArray(S.aud) ? S.aud : undefined);
-const GEV_EMO = ['☕', '🍕', '🍻', '🍷', '🎂', '🎁', '🎉', '🎄', '🎳', '🎤', '🎬', '🎮', '🧩', '⚽', '🏓', '🏃', '🚴', '⛺', '🚗', '🛫', '📚', '💼', '🎓', '🔥'];
+// Иконки событий: атлас /art/gev.webp 6×4, порядок — как в списке (и в ICONS на сервере)
+const GEV_ICONS = ['coffee', 'lunch', 'pizza', 'clink', 'cake', 'gift', 'popper', 'tree', 'bowling', 'mic', 'film', 'games', 'dice', 'ball', 'pingpong', 'run', 'bike', 'tent', 'car', 'plane', 'books', 'work', 'trophy', 'friends'];
+const GEV_ICON_NAMES = ['Кофе', 'Обед', 'Пицца', 'Бар', 'День рождения', 'Подарок', 'Праздник', 'Новый год', 'Боулинг', 'Караоке', 'Кино', 'Игры', 'Настолки', 'Футбол', 'Теннис', 'Бег', 'Велосипед', 'Поход', 'Поездка', 'Перелёт', 'Учёба', 'Работа', 'Награда', 'Встреча'];
+const gevArt = (k, size = 26) => { const n = GEV_ICONS.indexOf(k); return n < 0 ? '' : `<i class="gev-art" style="width:${size}px;height:${size}px;background-position:${(n % 6) * 20}% ${Math.floor(n / 6) * 33.3333}%" aria-hidden="true"></i>`; };
 function renderGEventNew() {
   const d = S.gevDraft;
   const kinds = (S.gev && S.gev.kinds) || [];
@@ -4301,7 +4304,7 @@ function renderGEventNew() {
   // Готовые поводы (праздники рядом) — здесь, а не отдельной карточкой в «Жизни»: нажал — название и дата подставились
   const sugs = !d.editId && S.gev && S.gev.suggestions.length ? `<div class="field">Повод есть<div class="chips">${S.gev.suggestions.map((x, i) => `<button class="chip ${d.title === x.title && d.day === x.day ? 'on' : ''}" data-act="gev-new" data-sug="${i}">${esc(x.hint)}</button>`).join('')}</div></div>` : '';
   return `${sugs}<div class="field">Что за повод<div class="chips">${kinds.map((k) => `<button class="chip ${d.kind === k.id ? 'on' : ''}" data-act="gev-kind" data-v="${k.id}">${gevIco(k.id)} ${esc(k.name)}</button>`).join('')}</div></div>
-    <div class="field">Иконка (необязательно)<div class="chips gev-icons">${GEV_EMO.map((x) => `<button class="chip ${d.icon === x ? 'on' : ''}" data-act="gev-icon" data-v="${x}" aria-label="Иконка ${x}">${x}</button>`).join('')}</div></div>
+    <div class="field">Иконка (необязательно)<div class="gev-icons">${GEV_ICONS.map((x, n) => `<button class="gev-ic ${d.icon === x ? 'on' : ''}" data-act="gev-icon" data-v="${x}" aria-label="${GEV_ICON_NAMES[n]}" title="${GEV_ICON_NAMES[n]}" aria-pressed="${d.icon === x}">${gevArt(x, 40)}</button>`).join('')}</div></div>
     <label class="field">Название<input id="gev-title" maxlength="60" placeholder="Пятничный сабантуй перед праздниками" value="${esc(d.title)}"></label>
     <div class="row" style="gap:10px"><label class="field grow">Дата<input id="gev-day" type="date" min="${min}" value="${esc(d.day)}"></label>
       <label class="field" style="width:120px">Время<input id="gev-time" type="time" value="${esc(d.time)}"></label></div>

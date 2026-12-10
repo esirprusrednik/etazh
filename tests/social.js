@@ -567,8 +567,8 @@ function startServer(day, extra = {}) {
       assert.equal(r.status, 200, JSON.stringify(r.json));
       assert.equal(r.json.event.aud, 1); assert.ok(r.json.event.openGuests);
     // своя иконка: один эмодзи, текст не принимаем
-    const ic = await e.post('/api/my/gevents', { kind: 'meet', title: 'Боулинг', day, icon: '🎳', to: [] });
-    assert.equal(ic.json.event.icon, '🎳'); assert.equal(ic.json.event.aud, 0);
+    const ic = await e.post('/api/my/gevents', { kind: 'meet', title: 'Боулинг', day, icon: 'bowling', to: [] });
+    assert.equal(ic.json.event.icon, 'bowling'); assert.equal(ic.json.event.aud, 0);
     assert.equal((await e.post('/api/my/gevents', { kind: 'meet', title: 'Плохая иконка', day, icon: 'abc' })).status, 400);
     assert.equal((await e.post('/api/my/gevents', { kind: 'meet', title: 'Не из набора', day, icon: '🦄' })).status, 400);
     assert.equal((await e.post(`/api/gevents/${ic.json.id}/edit`, { icon: '' })).json.event.icon, null);
