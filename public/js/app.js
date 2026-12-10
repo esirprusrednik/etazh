@@ -3604,13 +3604,19 @@ function renderPet() {
   if (!p) return '';
   const open = S.petOpen;
   const sad = p.mood !== 'happy';
-  const line = p.mood === 'happy' ? (p.workday ? 'Сыт и доволен' : 'Сыт, отдыхает до понедельника')
-    : p.mood === 'asleep' ? 'Спит: его давно никто не кормил'
-    : !p.workday ? 'Голодный ушёл на выходные' : `Голоден: ${p.left === 1 ? 'нужен ещё один кормилец' : `нужно ещё ${p.left}`}`;
-  const pic = `<i class="pet-pic ${p.mood}" style="background-position:${(p.stage / 3) * 100}% ${sad ? 100 : 0}%" aria-hidden="true"></i>`;
+  // Заголовок говорит главное сразу: «Змеёныш голоден», подпись — что с этим делать
+  const egg = p.stage === 0, name = egg ? 'Яйцо' : PET_STAGE[p.stage];
+  const title = p.mood === 'happy' ? (egg ? 'Яйцо в тепле' : `${name} сыт`) : p.mood === 'asleep' ? (egg ? 'Яйцо остыло' : `${name} спит`) : (egg ? 'Яйцо мёрзнет' : `${name} голоден`);
+  const line = p.mood === 'happy' ? (p.workday ? (egg ? 'банда сегодня при деле' : 'и доволен: банда сегодня при деле') : 'отдыхает до понедельника')
+    : p.mood === 'asleep' ? 'его давно никто не кормил'
+    : !p.workday ? 'ушёл на выходные голодным' : (p.left === 1 ? 'нужен ещё один кормилец' : `нужно ещё ${p.left} ${plural(p.left, 'кормилец', 'кормильца', 'кормильцев')}`);
+  // Младшие стадии в атласе мелкие (масштаб общий, чтобы трёхглавый был больше яйца), поэтому в карточке их приближаем:
+  // окно 96 px смотрит в увеличенную клетку, прижатую к низу
+  const PW = 96, Z = [1.5, 1.6, 1.25, 1][p.stage] || 1, cell = PW * Z;
+  const pic = `<i class="pet-pic ${p.mood}" style="background-size:${cell * 4}px ${cell * 2}px;background-position:-${(p.stage * cell + (cell - PW) / 2).toFixed(1)}px -${((sad ? 1 : 0) * cell + (cell - PW)).toFixed(1)}px" aria-hidden="true"></i>`;
   return `<section class="card pet ${p.mood}">
     <button class="pet-head" data-act="pet-toggle" aria-expanded="${!!open}">${pic}
-      <span class="grow"><b>${PET_STAGE[p.stage]}</b><span class="small">${line}</span>
+      <span class="grow"><b>${title}</b><span class="small">${line}</span>
         <span class="pet-days">${p.days.map((d) => `<i class="${d.ok ? 'ok' : ''} ${d.today ? 'today' : ''}" title="${d.n}">${WD2[new Date(d.day + 'T00:00:00Z').getUTCDay()]}</i>`).join('')}${p.streak > 1 ? `<span class="pet-streak">${p.streak} ${plural(p.streak, 'день', 'дня', 'дней')} подряд</span>` : ''}</span></span>
       <span class="hint-q ${open ? 'on' : ''}" aria-hidden="true">${open ? '×' : '?'}</span></button>
     ${cupLine()}
@@ -3631,7 +3637,7 @@ function cupLine() {
   const pts = (n) => `${n} ${plural(n, 'очко', 'очка', 'очков')}`;
   const title = c.holder ? (c.holder.me ? 'Кубок недели у тебя' : `Кубок недели у ${esc(c.holder.nick)}`) : 'Кубок недели пока ничей';
   const now = c.leader ? `впереди ${c.leader.me ? 'ты' : esc(c.leader.nick)} — ${pts(c.leader.points)}` : 'на этой неделе очков ещё нет';
-  return `<div class="pet-cup ${c.holder && c.holder.me ? 'mine' : ''}">${art('trophy', 26)}<span class="grow"><b>${title}</b><span class="small">${c.holder ? `${pts(c.holder.points)} за прошлую · ` : ''}${now}</span></span></div>`;
+  return `<div class="pet-cup ${c.holder && c.holder.me ? 'mine' : ''}"><span class="cup-chip">${art('trophy', 18)}${title}</span><span class="small">${now}</span></div>`;
 }
 const cupHelp = () => (S.pet && S.pet.cup ? `<p class="small" style="margin:0"><b>Кубок недели.</b> Переходящий: каждый понедельник уходит тому, кто за прошлую неделю принёс банде больше всех очков. Очки — за то же, чем кормят Горыныча, плюс победы в битвах банд; в день с человека считается не больше 40. Если поровну — кубок у того, кто начал набирать раньше. Зёрен за него нет, только слава.</p>` : '');
 // ----- Споры банды: ставки зёрнами на то, чем кончится -----
@@ -4615,7 +4621,7 @@ function renderGang() {
   // Заголовков групп нет: у каждого блока своё название, а пустые разделы — строки-стартеры, идут подряд без воздуха
   const ahead = `${renderGEvents()}${renderSanta()}${renderGangBirthdays()}`.trim();
   const lifeTab = `${lifeGroup('Сегодня')}${w && w.active && w.active.mine ? renderWave() : ''}${renderPet()}${renderCrestVote()}${w && !w.active ? renderWave() : ''}
-    ${lifeGroup('Впереди', addPill('gev-new', 'Событие'))}
+    ${lifeGroup('Впереди', '<button class="linkbtn life-add" data-act="gev-new">+ Событие</button>')}
     <section class="card ahead">${ahead || '<p class="small ahead-empty">Пока ничего не запланировано. Встреча, день рождения, поход в бар — заведи событие, соберём, кто идёт.</p>'}</section>
     ${lifeGroup('У банды')}${renderLifeTiles(g)}`;
   // ----- Банда: кто мы, люди, неделя, казна, лига, битвы

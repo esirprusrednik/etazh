@@ -3479,3 +3479,19 @@ button.poll.fold-row { flex-direction: row; align-items: center; gap: 10px; widt
 .life-sheet .poll.todo { align-items: stretch; text-align: left; }
 .life-sheet .poll.todo .poll-todo { align-self: flex-start; }
 .life-sheet .poll:first-child { border-top: 0; padding-top: 0; }
+
+/* «Жизнь», вариант «Полки» — как на макете: подписи групп обычным регистром, змеёныш крупный, кубок — плашкой */
+.life-grp { text-transform: none; letter-spacing: 0; font-size: 14px; font-weight: 800; color: var(--muted); margin: 6px 8px -4px; }
+.life-add { font-size: 14px; font-weight: 800; color: var(--ic); text-decoration: none; }
+.pet .pet-head { padding: 12px 14px 10px 10px; gap: 10px; align-items: center; }
+.pet .pet-pic { width: 96px; height: 96px; margin: -6px -4px -6px -6px; }
+.pet .pet-head b { font-size: 18px; font-weight: 900; }
+.pet .pet-head .hint-q { align-self: flex-start; }
+.pet-cup { gap: 10px; padding: 9px 14px 12px 14px; flex-wrap: nowrap; }
+.cup-chip { flex: none; max-width: 70%; }
+.cup-chip, .pet-cup .small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pet-cup .small { flex: 1; }
+.cup-chip { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 800; padding: 4px 10px 4px 7px; border-radius: 999px; background: var(--s2); color: var(--ink); }
+.pet-cup.mine .cup-chip { background: var(--tint-y); color: var(--tint-y-fg); }
+.pet-cup .small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.pet-cup > img.art { margin: 0; }
