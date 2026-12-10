@@ -59,6 +59,10 @@ function register(ctx) {
   try { db.exec('ALTER TABLE gang_events ADD COLUMN open_guests INTEGER NOT NULL DEFAULT 0'); } catch {}
   // Кому событие: список id, выбранный автором. Пусто (старые события) — видит банда-хозяйка
   try { db.exec('ALTER TABLE gang_events ADD COLUMN aud TEXT'); } catch {}
+  // Своя иконка события: один эмодзи на выбор автора. Картинки не принимаем — их пришлось бы хранить и проверять
+  try { db.exec('ALTER TABLE gang_events ADD COLUMN icon TEXT'); } catch {}
+  const EMOJI = /^(?:\p{Extended_Pictographic}|\p{Regional_Indicator}{2})(?:\uFE0F|\u200D\p{Extended_Pictographic}|[\u{1F3FB}-\u{1F3FF}])*$/u;
+  const cleanIcon = (v) => { const t = String(v || '').trim(); if (!t) return null; if (t.length > 20 || !EMOJI.test(t)) throw bad('Иконка — один эмодзи.'); return t; };
   const audOf = (e) => { if (!e.aud) return null; try { const a = JSON.parse(e.aud); return Array.isArray(a) ? a : null; } catch { return null; } };
   db.exec(`
   CREATE TABLE IF NOT EXISTS gevent_links (token_hash TEXT PRIMARY KEY, event_id INTEGER NOT NULL REFERENCES gang_events(id) ON DELETE CASCADE, user_id INTEGER NOT NULL, expires_at INTEGER NOT NULL);
@@ -100,7 +104,7 @@ function register(ctx) {
     const k = KINDS[e.kind] || KINDS.other;
     const mine = rs.find((r) => r.user_id === uid);
     return {
-      id: e.id, kind: e.kind, emoji: k.emoji, kindName: k.name, title: e.title, day: e.day, time: e.time, place: e.place || '', note: e.note || '',
+      id: e.id, kind: e.kind, icon: e.icon || null, emoji: e.icon || k.emoji, kindName: k.name, title: e.title, day: e.day, time: e.time, place: e.place || '', note: e.note || '',
       inDays: daysTo(e.day), past: e.day < today(),
       aud: audOf(e) ? audOf(e).length : null,
       host: { id: e.gang_id, name: audOf(e) ? '' : gname(e.gang_id) }, guest: e.guest_gang_id ? { id: e.guest_gang_id, name: gname(e.guest_gang_id) } : null,
@@ -205,11 +209,14 @@ function register(ctx) {
     if (body.guest && Number(body.guest) !== g.id && (!guest || (guest.company || 'mts') !== (g.company || 'mts'))) throw bad('Такой банды нет.');
     if (aud && q('SELECT COUNT(*) AS n FROM gang_events WHERE user_id = ? AND day >= ?').get(u.id, today()).n >= MAX_UPCOMING) throw bad(`У тебя уже ${MAX_UPCOMING} будущих событий — хватит планов.`);
     if (!aud && q('SELECT COUNT(*) AS n FROM gang_events WHERE gang_id = ? AND day >= ?').get(g.id, today()).n >= MAX_UPCOMING) throw bad(`В банде уже ${MAX_UPCOMING} будущих событий — хватит планов, пора отдыхать.`);
+    cleanIcon(body.icon);
     const t = U.now();
     const id = Number(q('INSERT INTO gang_events (gang_id, user_id, kind, title, day, time, place, note, at, guest_gang_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
       .run(g.id, u.id, kind, title, day, time, place, note, t, guest ? guest.id : null).lastInsertRowid);
     q('INSERT INTO gang_event_rsvp (event_id, user_id, answer, at) VALUES (?, ?, ?, ?)').run(id, u.id, 'yes', t);
-    const k = KINDS[kind];
+    const icon = cleanIcon(body.icon);
+    if (icon) q('UPDATE gang_events SET icon = ? WHERE id = ?').run(icon, id);
+    const k = { ...KINDS[kind], emoji: icon || KINDS[kind].emoji };
     if (aud) {
       q('UPDATE gang_events SET aud = ?, open_guests = ? WHERE id = ?').run(JSON.stringify(aud), body.guests ? 1 : 0, id);
       fireAndForget(notify(aud, { title: `${k.emoji} ${title}`, body: `${day.slice(8)}.${day.slice(5, 7)}${time ? ' в ' + time : ''}${place ? ' · ' + place : ''} — ${u.nick} зовёт`, url: '/#near', tag: `gevent-${id}` }));
@@ -297,6 +304,7 @@ function register(ctx) {
     const changes = [];
     if (day !== e.day || (time || null) !== (e.time || null)) changes.push(`теперь ${whenOf(day, time)}`);
     if ((place || null) !== (e.place || null)) changes.push(place ? `место: ${place}` : 'место уточнят');
+    if (body.icon !== undefined) q('UPDATE gang_events SET icon = ? WHERE id = ?').run(cleanIcon(body.icon), e.id);
     q('UPDATE gang_events SET kind = ?, title = ?, day = ?, time = ?, place = ?, note = ?, reminded = CASE WHEN ? != day THEN 0 ELSE reminded END WHERE id = ?')
       .run(kind, title, day, time, place, noteText, day, e.id);
     const fresh = q('SELECT * FROM gang_events WHERE id = ?').get(e.id);
@@ -394,7 +402,7 @@ function register(ctx) {
     const k = KINDS[e.kind] || KINDS.other;
     const mine = kh ? q('SELECT name FROM gevent_visitors WHERE event_id = ? AND key_hash = ?').get(e.id, kh) : null;
     return {
-      event: { kind: e.kind, emoji: k.emoji, kindName: k.name, title: e.title, day: e.day, time: e.time, place: e.place || '', inDays: daysTo(e.day) },
+      event: { kind: e.kind, emoji: e.icon || k.emoji, kindName: k.name, title: e.title, day: e.day, time: e.time, place: e.place || '', inDays: daysTo(e.day) },
       gang: { id: g.id, name: g.name || '', color: g.color, ...U.crestPub(g) }, from: from ? from.nick : null,
       going: q("SELECT COUNT(*) AS n FROM gang_event_rsvp WHERE event_id = ? AND answer = 'yes'").get(e.id).n + q('SELECT COUNT(*) AS n FROM gevent_visitors WHERE event_id = ?').get(e.id).n,
       mine: mine ? mine.name : null

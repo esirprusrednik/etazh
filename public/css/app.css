@@ -3512,3 +3512,6 @@ button.poll.fold-row { flex-direction: row; align-items: center; gap: 10px; widt
 .tmr-ask { gap: 8px; }
 .people .pg-more { width: 100%; }
 .aud-list { margin-top: 8px; max-height: 168px; overflow: auto; }
+.gev-emo { font-size: 1.05em; line-height: 1; }
+.gev-icons .chip { font-size: 18px; padding: 6px 10px; }
+.gev-icon-in { width: 128px; flex: none; text-align: center; }
