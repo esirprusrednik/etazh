@@ -59,10 +59,10 @@ function register(ctx) {
   try { db.exec('ALTER TABLE gang_events ADD COLUMN open_guests INTEGER NOT NULL DEFAULT 0'); } catch {}
   // Кому событие: список id, выбранный автором. Пусто (старые события) — видит банда-хозяйка
   try { db.exec('ALTER TABLE gang_events ADD COLUMN aud TEXT'); } catch {}
-  // Своя иконка события: один эмодзи на выбор автора. Картинки не принимаем — их пришлось бы хранить и проверять
+  // Иконка события — из готового набора под разные поводы
   try { db.exec('ALTER TABLE gang_events ADD COLUMN icon TEXT'); } catch {}
-  const EMOJI = /^(?:\p{Extended_Pictographic}|\p{Regional_Indicator}{2})(?:\uFE0F|\u200D\p{Extended_Pictographic}|[\u{1F3FB}-\u{1F3FF}])*$/u;
-  const cleanIcon = (v) => { const t = String(v || '').trim(); if (!t) return null; if (t.length > 20 || !EMOJI.test(t)) throw bad('Иконка — один эмодзи.'); return t; };
+  const ICONS = ['☕', '🍕', '🍻', '🍷', '🎂', '🎁', '🎉', '🎄', '🎳', '🎤', '🎬', '🎮', '🧩', '⚽', '🏓', '🏃', '🚴', '⛺', '🚗', '🛫', '📚', '💼', '🎓', '🔥'];
+  const cleanIcon = (v) => { const t = String(v || '').trim(); if (!t) return null; if (!ICONS.includes(t)) throw bad('Выбери иконку из набора.'); return t; };
   const audOf = (e) => { if (!e.aud) return null; try { const a = JSON.parse(e.aud); return Array.isArray(a) ? a : null; } catch { return null; } };
   db.exec(`
   CREATE TABLE IF NOT EXISTS gevent_links (token_hash TEXT PRIMARY KEY, event_id INTEGER NOT NULL REFERENCES gang_events(id) ON DELETE CASCADE, user_id INTEGER NOT NULL, expires_at INTEGER NOT NULL);

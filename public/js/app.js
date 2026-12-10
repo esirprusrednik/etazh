@@ -1304,7 +1304,6 @@ function gevSync() {
   const v = (id) => { const e = $(id); return e ? e.value : undefined; };
   for (const [k, id] of [['title', '#gev-title'], ['day', '#gev-day'], ['time', '#gev-time'], ['place', '#gev-place'], ['note', '#gev-note']]) { const x = v(id); if (x !== undefined) d[k] = x; }
   const gg = $('#gev-guests'); if (gg) d.guests = gg.checked;
-  const gi = $('#gev-icon'); if (gi && gi.value.trim()) d.icon = gi.value.trim(); else if (gi && d.icon && !GEV_EMO.includes(d.icon)) d.icon = '';
 }
 async function loadCV() {
   if (!S.activeGang) { S.cv = null; return; }
@@ -4294,7 +4293,7 @@ function audField() {
     ${pick ? `<div class="chips aud-list">${ps.map((p) => `<button class="chip ${S.aud.includes(p.id) ? 'on' : ''}" data-act="aud-tog" data-id="${p.id}">${nk(p)}</button>`).join('')}</div>` : ''}</div>`;
 }
 const audIds = () => (Array.isArray(S.aud) ? S.aud : undefined);
-const GEV_EMO = ['☕', '🍕', '🍻', '🎂', '🎁', '🎳', '🎤', '🏓', '🚗', '🔥', '🎬', '🧩'];
+const GEV_EMO = ['☕', '🍕', '🍻', '🍷', '🎂', '🎁', '🎉', '🎄', '🎳', '🎤', '🎬', '🎮', '🧩', '⚽', '🏓', '🏃', '🚴', '⛺', '🚗', '🛫', '📚', '💼', '🎓', '🔥'];
 function renderGEventNew() {
   const d = S.gevDraft;
   const kinds = (S.gev && S.gev.kinds) || [];
@@ -4302,7 +4301,7 @@ function renderGEventNew() {
   // Готовые поводы (праздники рядом) — здесь, а не отдельной карточкой в «Жизни»: нажал — название и дата подставились
   const sugs = !d.editId && S.gev && S.gev.suggestions.length ? `<div class="field">Повод есть<div class="chips">${S.gev.suggestions.map((x, i) => `<button class="chip ${d.title === x.title && d.day === x.day ? 'on' : ''}" data-act="gev-new" data-sug="${i}">${esc(x.hint)}</button>`).join('')}</div></div>` : '';
   return `${sugs}<div class="field">Что за повод<div class="chips">${kinds.map((k) => `<button class="chip ${d.kind === k.id ? 'on' : ''}" data-act="gev-kind" data-v="${k.id}">${gevIco(k.id)} ${esc(k.name)}</button>`).join('')}</div></div>
-    <div class="field">Своя иконка (необязательно)<div class="chips gev-icons">${GEV_EMO.map((x) => `<button class="chip ${d.icon === x ? 'on' : ''}" data-act="gev-icon" data-v="${x}" aria-label="Иконка ${x}">${x}</button>`).join('')}<input id="gev-icon" class="gev-icon-in" maxlength="12" placeholder="свой эмодзи" value="${esc(d.icon && !GEV_EMO.includes(d.icon) ? d.icon : '')}" aria-label="Свой эмодзи"></div></div>
+    <div class="field">Иконка (необязательно)<div class="chips gev-icons">${GEV_EMO.map((x) => `<button class="chip ${d.icon === x ? 'on' : ''}" data-act="gev-icon" data-v="${x}" aria-label="Иконка ${x}">${x}</button>`).join('')}</div></div>
     <label class="field">Название<input id="gev-title" maxlength="60" placeholder="Пятничный сабантуй перед праздниками" value="${esc(d.title)}"></label>
     <div class="row" style="gap:10px"><label class="field grow">Дата<input id="gev-day" type="date" min="${min}" value="${esc(d.day)}"></label>
       <label class="field" style="width:120px">Время<input id="gev-time" type="time" value="${esc(d.time)}"></label></div>
@@ -7786,7 +7785,7 @@ const actions = {
     S.sheet = 'gev-new'; S.error = ''; render();
   },
   'gev-kind'(el) { gevSync(); S.gevDraft.kind = el.dataset.v; render(); },
-  'gev-icon'(el) { gevSync(); S.gevDraft.icon = S.gevDraft.icon === el.dataset.v ? '' : el.dataset.v; render(); const gi = $('#gev-icon'); if (gi) gi.value = ''; },
+  'gev-icon'(el) { gevSync(); S.gevDraft.icon = S.gevDraft.icon === el.dataset.v ? '' : el.dataset.v; render(); },
   'gev-save': () => run(async () => {
     gevSync();
     const d = S.gevDraft;

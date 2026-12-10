@@ -570,6 +570,7 @@ function startServer(day, extra = {}) {
     const ic = await e.post('/api/my/gevents', { kind: 'meet', title: 'Боулинг', day, icon: '🎳', to: [] });
     assert.equal(ic.json.event.icon, '🎳'); assert.equal(ic.json.event.aud, 0);
     assert.equal((await e.post('/api/my/gevents', { kind: 'meet', title: 'Плохая иконка', day, icon: 'abc' })).status, 400);
+    assert.equal((await e.post('/api/my/gevents', { kind: 'meet', title: 'Не из набора', day, icon: '🦄' })).status, 400);
     assert.equal((await e.post(`/api/gevents/${ic.json.id}/edit`, { icon: '' })).json.event.icon, null);
       const seen = async (c) => (await c.get('/api/my/gevents')).json.upcoming.some((ev) => ev.id === r.json.id);
       assert.ok(await seen(e)); assert.ok(await seen(f)); assert.ok(!(await seen(g)), 'свой, которого не выбрали, не видит'); assert.ok(!(await seen(x)));
