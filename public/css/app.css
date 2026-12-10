@@ -3505,3 +3505,9 @@ button.poll.fold-row { flex-direction: row; align-items: center; gap: 10px; widt
 .qcalls { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .qcall .ico, .qcall svg { width: 30px; height: 30px; }
 .calls-feed .msg { border: 0; outline: 0; }
+
+/* ===== Без банд: «Рядом» и свои сжато ===== */
+.ltiles.n2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.mine-now { display: grid; gap: 10px; }
+.tmr-ask { gap: 8px; }
+.people .pg-more { width: 100%; }

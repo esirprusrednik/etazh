@@ -444,7 +444,7 @@ function createApi(db) {
   const isMember = (gangId, userId) => !!q('SELECT 1 FROM gang_members WHERE gang_id = ? AND user_id = ?').get(gangId, userId);
   const memberCount = (gangId) => q('SELECT COUNT(*) AS n FROM gang_members WHERE gang_id = ?').get(gangId).n;
 
-  // Как аватар человека видят другие — одно правило для всех экранов (банда, подельники, бой, кофе, квизы).
+  // Как аватар человека видят другие — одно правило для всех экранов (банда, свои, бой, кофе, квизы).
   // Отпускной образ — только если человек в отпуске и сам показывает банде, где он.
   function publicLook(row) {
     const look = { ...DEFAULT_LOOK, ...JSON.parse(row.look || '{}') };
@@ -463,7 +463,7 @@ function createApi(db) {
     return out;
   }
 
-  // Полка: что человек сейчас читает и смотрит. Видят только свои — банда и подельники
+  // Полка: что человек сейчас читает и смотрит. Видят только свои — свои
   // Запись полки: k — книга или экран (фильм, сериал), s — сейчас или закончил, m — оценка (fire: не оторваться / рекомендую,
   // ok: нормально, no: не советую), n — пара слов «почему». Старые поля «читаю/смотрю» превращаются в записи «сейчас»
   const SHELF_MAX = 8;
@@ -569,7 +569,7 @@ function createApi(db) {
     const code = String(require('node:crypto').randomInt(0, 1e6)).padStart(6, '0');
     q('INSERT INTO login_tokens (token_hash, email_hash, code_hash, expires_at, company) VALUES (?, ?, ?, ?, ?)')
       .run(U.sha256(token), emailHash, U.sha256(emailHash + ':' + code), U.now() + config.loginTokenMinutes * 60e3, company);
-    // Пришёл по приглашению в банду или «стань подельником» — код едет в ссылке из письма:
+    // Пришёл по приглашению в банду или «стань своим» — код едет в ссылке из письма:
     // письмо часто открывают в другом браузере, где приглашение из адресной строки потерялось бы
     const inv = [['j', body.join], ['c', body.crew]].filter(([k, v]) => (k === 'j' ? /^(?:[A-Za-z0-9]{6}|[A-Za-z0-9]{12})$/ : /^[A-Za-z0-9]{6}$/).test(String(v || ''))).map(([k, v]) => `&${k}=${String(v).toUpperCase()}`).join('');
     const link = `${config.baseUrl}/auth/verify?t=${token}${inv}`;
@@ -701,7 +701,7 @@ function createApi(db) {
         // Название статьи в Википедии, если запись выбрана из подсказки: по нему строится точная ссылка
         ...(a.wiki && U.cleanText(a.wiki, 90) ? { w: U.cleanText(a.wiki, 90) } : {}) });
     } else if (body.want) {
-      // «Хочу тоже»: чужая запись копируется на мою полку как «хочу», автору — пуш. Только у своих: банда и подельники
+      // «Хочу тоже»: чужая запись копируется на мою полку как «хочу», автору — пуш. Только у своих: свои
       const t = q('SELECT * FROM users WHERE id = ? AND nick IS NOT NULL').get(Number(body.want.user));
       const mate = t && t.id !== u.id && (myGangs(u.id).some((g) => isMember(g.id, t.id)) || (crew && crew.canTalk && crew.canTalk(u.id, t.id)));
       const src = mate ? (shelfOf(readProfile(t.profile)) || []).find((x) => x.id === Number(body.want.id)) : null;
@@ -914,7 +914,7 @@ function createApi(db) {
     return {
       now: U.now(), msk: U.msk().hhmm, night: U.isAfterCheckinCutoff(),
       // Вечером — кто из банд в офисе в следующий рабочий день
-      tomorrow: U.isAfterCheckinCutoff() && features ? features.gangTomorrow(u.id) : null,
+      tomorrow: U.msk().hour >= 18 && features ? features.gangTomorrow(u.id) : null,
       weekNote: features ? features.weekNote(u.id) : null,
       beans: q('SELECT beans FROM users WHERE id = ?').get(u.id).beans,
       checkin: ci ? { office: ci.office_id, name: office.name, at: ci.at, since: U.msk(ci.at).hhmm } : null,
@@ -1090,7 +1090,7 @@ function createApi(db) {
   // Банда у человека одна: вступление в новую = выход из старой, но только с явного согласия (opts.switch)
   // Банды — только внутри своей компании
   const otherCompany = (u, g) => companyOf(g) !== companyOf(u);
-  const companyErr = () => bad('Это банда другой компании. Банды собираются внутри своей компании — а дружить можно подельниками.');
+  const companyErr = () => bad('Это банда другой компании. Банды собираются внутри своей компании — а дружить можно своими.');
   function joinGang(u, g, opts = {}) {
     if (otherCompany(u, g)) throw companyErr();
     if (!isMember(g.id, u.id) && memberCount(g.id) >= gangLimit(g)) throw bad(gangLimit(g) === MAX_MEMBERS ? `В банде уже ${MAX_MEMBERS} — это максимум.` : `В банде уже ${gangLimit(g)} — это предел, который поставил владелец.`);
@@ -1361,7 +1361,7 @@ function createApi(db) {
     if (!g || !isMember(g.id, u.id)) throw bad('Позвать можно только в свою банду.');
     const t = q('SELECT * FROM users WHERE id = ? AND nick IS NOT NULL').get(Number(body.to));
     if (!t || t.id === u.id || readProfile(t.profile).findable === false) throw bad('Этого человека нельзя позвать.');
-    if (companyOf(t) !== companyOf(g)) throw bad('Он из другой компании: в банду зовём только своих. Добавь в подельники — сможете переписываться.');
+    if (companyOf(t) !== companyOf(g)) throw bad('Он из другой компании: в банду зовём только своих. Добавь в свои — сможете переписываться.');
     if (isMember(g.id, t.id)) throw bad(U.g(t.look, 'Он уже в банде.', 'Она уже в банде.'));
     try { if (q('SELECT 1 FROM crew_blocks WHERE (user_id = ? AND blocked_id = ?) OR (user_id = ? AND blocked_id = ?)').get(t.id, u.id, u.id, t.id)) throw bad('Этого человека нельзя позвать.'); } catch (e) { if (e instanceof HttpError) throw e; }
     if (q("SELECT 1 FROM gang_invites WHERE gang_id = ? AND to_id = ? AND status = 'pending'").get(g.id, t.id)) throw bad('Уже позвали — ждём ответа.');
@@ -1418,7 +1418,7 @@ function createApi(db) {
   });
 
   // Карточка коллеги: большой аватар и то, что он сам разрешил показать.
-  // Полная карточка — тем, с кем есть общая банда, подельникам и паре по кофе; остальным — ник и аватар.
+  // Полная карточка — тем, с кем есть общая банда, своим и паре по кофе; остальным — ник и аватар.
   route('GET', '/api/users/:id', async (req, body, query, params) => {
     const u = requireUser(req);
     const t = q('SELECT id, nick, look, profile, share_office FROM users WHERE id = ? AND nick IS NOT NULL').get(Number(params.id));
@@ -1716,7 +1716,7 @@ function createApi(db) {
     if (!it) throw bad('Нет такого предмета.');
     if (it.award) throw bad(it.how ? `Это не купить — только заслужить: ${it.how}.` : 'Это не купить — только выиграть в Лиге банд.');
     if (it.season && !SEASON.seasonOn(it.season, U.msk().day)) throw bad('Сезон этой вещи закончился — она вернётся к следующему празднику.');
-    if (it.kind === 'prank') throw bad('Подлянку покупают сразу для подельника: нажми «Разыграть» и выбери кого.');
+    if (it.kind === 'prank') throw bad('Подлянку покупают сразу для своего: нажми «Разыграть» и выбери кого.');
     const price = priceOf(it, u);
     if (it.kind === 'gang') {
       const g = q('SELECT * FROM gangs WHERE id = ?').get(Number(body.gangId));
@@ -1772,14 +1772,14 @@ function createApi(db) {
     return { ok: true };
   });
 
-  // Подарок подельнику: платишь ты, вещь появляется в его Лавке, в личку — открытка от тебя
+  // Подарок своему: платишь ты, вещь появляется в его Лавке, в личку — открытка от тебя
   route('POST', '/api/shop/gift', async (req, body) => {
     const u = requireUser(req);
     const it = SHOP.find((s) => s.id === body.item);
     if (!it || it.award || ['gang', 'prank'].includes(it.kind) || it.limit) throw bad('Это не подарить.');
     if (it.season && !SEASON.seasonOn(it.season, U.msk().day)) throw bad('Сезон этой вещи закончился.');
     const t = q('SELECT * FROM users WHERE id = ?').get(Number(body.to));
-    if (!t || t.id === u.id || !crew || !crew.areCrew(u.id, t.id)) throw bad('Дарить можно только подельникам.');
+    if (!t || t.id === u.id || !crew || !crew.areCrew(u.id, t.id)) throw bad('Дарить можно только своим.');
     rateLimit('gift:' + u.id, 10, 864e5);
     const price = priceOf(it, u);
     if (it.kind !== 'nickfx' && q('SELECT 1 FROM owned WHERE user_id = ? AND item_id = ?').get(t.id, it.id)) throw bad(`У ${t.nick} это уже есть — выбери другое.`);
@@ -1796,13 +1796,13 @@ function createApi(db) {
     return { ok: true };
   });
 
-  // Подлянка: на час на аватаре подельника. Тот может снять одним касанием или запретить подлянки в профиле
+  // Подлянка: на час на аватаре своего. Тот может снять одним касанием или запретить подлянки в профиле
   route('POST', '/api/shop/prank', async (req, body) => {
     const u = requireUser(req);
     const it = SHOP.find((s) => s.id === body.item && s.kind === 'prank');
     if (!it) throw bad('Такой подлянки нет.');
     const t = q('SELECT * FROM users WHERE id = ?').get(Number(body.to));
-    if (!t || t.id === u.id || !crew || !crew.areCrew(u.id, t.id)) throw bad('Разыгрывать можно только подельников.');
+    if (!t || t.id === u.id || !crew || !crew.areCrew(u.id, t.id)) throw bad('Разыгрывать можно только своих.');
     if (JSON.parse(t.profile || '{}').noPranks) throw bad(`${t.nick} попросил|попросила не разыгрывать — давай без этого.`.replace('попросил|попросила', U.g(userLook(t), 'попросил', 'попросила')));
     const tl = userLook(t);
     if (fxOn(tl.prank)) throw bad(`На аватаре ${t.nick} уже висит подлянка — подожди часок.`);
@@ -1941,7 +1941,7 @@ function createApi(db) {
   santa = require('./santa').register({ db, q, route, requireUser, bad, U, rateLimit, config, isMember, gangMembers, notify, fireAndForget, HttpError, onEvent: (t, uid, d) => features && features.onEvent(t, uid, d) });
   advent = require('./advent').register({ db, q, route, requireUser, bad, U, config, addBeans, workdayName: weekdayName, onEvent: (t, uid, d) => features && features.onEvent(t, uid, d) });
 
-  // ---------- Подельники: личные контакты ----------
+  // ---------- Свои: личные контакты ----------
   crew = require('./crew').register({
     voice,
     addBeans,

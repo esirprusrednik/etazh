@@ -105,7 +105,7 @@ const server = http.createServer(async (req, res) => {
     // Ссылка-приглашение в банду: etazh.example.ru/g/ABC123
     const g = /^\/g\/([A-Za-z0-9]{6})$/.exec(pathname);
     if (g) return send(res, 302, '', { Location: '/?invite=old' }); // постоянные ссылки отключены — объясняем на входе
-    // Личная ссылка «стань моим подельником»: etazh.example.ru/p/ABC123
+    // Личная ссылка «стань моим своим»: etazh.example.ru/p/ABC123
     const pc = /^\/p\/([A-Za-z0-9]{6})$/.exec(pathname);
     if (pc) return send(res, 302, '', { Location: `/#crew=${pc[1].toUpperCase()}` });
 

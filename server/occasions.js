@@ -44,7 +44,7 @@ function register(ctx) {
     const label = (id) => (fem && o.fem && o.fem[id]) || (o.options.find((x) => x[0] === id) || [])[1] || '';
     const counts = Object.fromEntries(q('SELECT v.opt, COUNT(*) AS n FROM occasion_votes v JOIN users x ON x.id = v.user_id WHERE v.occ = ? AND x.company = ? GROUP BY v.opt').all(o.id, u.company || 'mts').map((r) => [r.opt, r.n]));
     const mine = (q('SELECT opt FROM occasion_votes WHERE occ = ? AND user_id = ?').get(o.id, u.id) || {}).opt || null;
-    // Кто что выбрал — только свои: банда и подельники. Остальные — числом
+    // Кто что выбрал — только свои: свои. Остальные — числом
     const seen = new Set([u.id]); const mates = [];
     for (const g of myGangs(u.id)) for (const m of gangMembers(g.id)) { if (!seen.has(m.id)) { seen.add(m.id); mates.push(m); } }
     const picks = mine ? q(`SELECT v.user_id AS id, v.opt, x.nick, x.look FROM occasion_votes v JOIN users x ON x.id = v.user_id WHERE v.occ = ? AND v.user_id != ?`).all(o.id, u.id)

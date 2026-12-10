@@ -706,9 +706,18 @@ function register(ctx) {
     const mine = cellFor(myProf, meId, day);
     const seen = new Set([meId]); const members = [];
     for (const g of myGangs(meId)) for (const m of gangMembers(g.id)) { if (!seen.has(m.id)) { seen.add(m.id); members.push(m); } }
-    if (!members.length) return { day, label, mine, office: [], total: 0, noGang: true };
-    if (!planFilled(myProf)) {
-      return { day, label, mine, locked: true, filled: members.filter((m) => planFilled(readProfile(m.profile))).length, total: members.length, office: [] };
+    // свои — это и те, с кем на связи напрямую, без общей банды
+    try {
+      for (const c of q("SELECT lo, hi FROM crew WHERE (lo = ? OR hi = ?) AND status = 'ok'").all(meId, meId)) {
+        const id = c.lo === meId ? c.hi : c.lo; const m = seen.has(id) ? null : userRow(id);
+        if (m && m.nick) { seen.add(id); members.push(m); }
+      }
+    } catch {}
+    const dow = weekdayName(day);
+    if (!members.length) return { day, dow, label, mine, office: [], total: 0, noGang: true };
+    // Сам не ответил про этот день — чужих ответов не видишь
+    if (mine === 'unknown') {
+      return { day, dow, label, mine, locked: true, filled: members.filter((m) => planFilled(readProfile(m.profile))).length, total: members.length, office: [] };
     }
     const office = [];
     let unknown = 0;
@@ -719,7 +728,7 @@ function register(ctx) {
       if (c === 'office') { const o = prof.home ? officeById(prof.home) : null; office.push({ id: m.id, nick: m.nick, look: lookOf(m), office: o ? o.name : null }); }
       else if (c === 'unknown') unknown++;
     }
-    return { day, label, mine, office, total: members.length, unknown };
+    return { day, dow, label, mine, office, total: members.length, unknown };
   }
 
   // ---------- Неделя банды: первый рабочий день недели ----------

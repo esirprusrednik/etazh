@@ -1077,7 +1077,7 @@ function avatarInner(look = {}) {
     ${look.pet === 'parrot' && look.prop && look.prop !== 'none' ? `<g transform="translate(100 0) scale(-1 1)">${petLayer('parrot')}</g>` : petLayer(look.pet)}${prankLayer(look.prank)}`;
 }
 
-// Подлянка от подельника: на час поверх аватара (кофе на одежде, стикер на лбу, наушники)
+// Подлянка от своего: на час поверх аватара (кофе на одежде, стикер на лбу, наушники)
 function prankLayer(pr) {
   if (!pr || !pr.until || pr.until < Date.now()) return '';
   if (pr.v === 'coffee') {
@@ -1440,7 +1440,7 @@ function renderBattery() {
     ${boosts.length ? `<section class="st-block"><div class="st-h"><b>Тебе подкинули заряд</b><span class="small">${boosts.length}</span></div>
       ${boosts.map((x) => `<div class="st-person">${tap(x.from.id, avatar(x.from.look, 36))}<span class="grow"><b>${nk(x.from)}</b><span class="small">${esc(x.name)}</span></span>${ico(x.icon, 20)}</div>`).join('')}</section>` : ''}
     ${m.canAsk ? `<section class="st-block bt-ask"><b>${m.ask ? 'Подзарядку ' + meG('попросил', 'попросила') + ' — свои видят' : 'Попросить подзарядку у своих?'}</b>
-      <span class="small">${m.ask ? 'У тебя в банде и у подельников рядом с твоим ником горит значок. Процентов и ответов никто не видит. Просьба снимется сама в понедельник.' : 'Банда и подельники увидят значок рядом с твоим ником и смогут позвать на кофе, прислать шоколадку или дать пять. Процентов и ответов никто не увидит.'}</span>
+      <span class="small">${m.ask ? 'У тебя у своих рядом с твоим ником горит значок. Процентов и ответов никто не видит. Просьба снимется сама в понедельник.' : 'Свои увидят значок рядом с твоим ником и смогут позвать на кофе, прислать шоколадку или дать пять. Процентов и ответов никто не увидит.'}</span>
       <button class="btn ${m.ask ? 'ghost' : ''}" data-act="bt-ask" data-v="${m.ask ? 0 : 1}">${m.ask ? 'Снять просьбу' : 'bolt Попросить подзарядку'}</button></section>` : ''}
     ${b.history.length > 1 ? `<section class="st-block"><div class="st-h"><b>Последние недели</b></div><div class="bt-hist">${b.history.map((h) => { const lv = b.levels.find((l) => h.level >= l.min); return `<span>${batterySvg(h.level, lv.color, { size: 0.42 })}<em>${ddmmW(h.week)} · ${h.level}%</em></span>`; }).join('')}</div></section>` : ''}
     <div class="row" style="justify-content:space-between;align-items:center"><button class="linkbtn" data-act="bt-retake">Пройти заново</button>
@@ -2286,14 +2286,14 @@ function renderApp() {
     ${S.newBuild ? '<button class="upd-bar" data-act="reload">spark Вышло обновление — нажми, чтобы обновить</button>' : ''}
     <main>
       ${showBanner ? `<div class="banner">
-        <div class="grow"><div style="font-weight:900;font-size:15px">Установи на телефон</div><div style="font-size:12px;font-weight:600">${wrapBrowser() ? 'Лучше через Chrome — так телефон не ругается' : isIOS() ? 'На iPhone без этого не придёт ни одно уведомление: ни зов, ни «Неделя банды»' : 'Иконка на экране — и придут зовы банды'}</div></div>
+        <div class="grow"><div style="font-weight:900;font-size:15px">Установи на телефон</div><div style="font-size:12px;font-weight:600">${wrapBrowser() ? 'Лучше через Chrome — так телефон не ругается' : isIOS() ? 'На iPhone без этого не придёт ни одно уведомление: ни зов, ни «Неделя банды»' : 'Иконка на экране — и придут зовы своих'}</div></div>
         <button class="btn small blue" data-act="open" data-v="install">Как?</button>
         <button class="x" style="background:none" data-act="install-hide" aria-label="Скрыть на сутки">×</button>
       </div>` : ''}
       ${S.tab === 'near' ? renderNear() : S.tab === 'chats' ? renderChats() : renderGames()}
     </main>
     <nav class="tabs"><div class="in">
-      ${tabBtn('near', 'Банда', gangNeed())}${tabBtn('games', 'Игры', (b.duels || 0) + (S.quiz || []).filter((z) => !z.answered).length + (S.battles || []).filter((x) => x.myTurn && x.status !== 'done').length)}
+      ${tabBtn('near', 'Рядом', gangNeed())}${tabBtn('games', 'Игры', (b.duels || 0) + (S.quiz || []).filter((z) => !z.answered).length + (S.battles || []).filter((x) => x.myTurn && x.status !== 'done').length)}
     </div></nav>
   </div>
   ${S.sheet ? renderSheet() : ''}`;
@@ -2413,24 +2413,24 @@ function renderTomorrow() {
   const t = S.state && S.state.tomorrow;
   if (!t || t.noGang) return '';
   const cap = t.label.charAt(0).toUpperCase() + t.label.slice(1);
-  const mine = { office: 'ты — в офисе', home: 'ты — дома', vacation: 'ты — в отпуске', sick: 'ты — на больничном', off: 'выходной' }[t.mine] || 'твой план не указан';
-  // Ссылка на план нужна, пока он не заполнен на этот день; заполненный план правится в профиле
-  const plan = t.mine && !t.locked ? '' : '<button class="linkbtn small" data-act="open-sec" data-v="work">Заполнить план</button>';
+  const ask = `<div class="row tmr-ask"><button class="btn small grow ${t.mine === 'office' ? '' : 'ghost'}" data-act="tmr-set" data-v="office">Буду в офисе</button><button class="btn small grow ${t.mine === 'home' ? '' : 'ghost'}" data-act="tmr-set" data-v="home">Буду дома</button></div>`;
   if (t.locked) {
-    return `<section class="card tmr"><div class="row" style="justify-content:space-between;gap:8px"><h3>office ${esc(cap)} в офисе</h3>${plan}</div>
-      <p class="sub" style="margin:0">Заполни свой план недели — и увидишь, кто из банды ${esc(t.label)} в офисе. Уже заполнили: ${t.filled} из ${t.total}.</p></section>`;
+    return `<div class="mine-now"><div class="eyebrow">${esc(cap)} в офисе</div>
+      <p class="sub" style="margin:0">Ответь — и увидишь, кто из своих будет ${esc(t.label)}.</p>${ask}</div>`;
   }
+  const n = t.office.length + (t.mine === 'office' ? 1 : 0);
   const offices = new Set(t.office.map((p) => p.office).filter(Boolean));
   const list = t.office.length
     ? `<div class="tmr-list">${t.office.map((p) => `<button class="tmr-p" data-act="person" data-id="${p.id}">${avatar(p.look, 40)}<span class="ellipsis">${nk(p)}</span>${offices.size > 1 && p.office ? `<small class="ellipsis">${esc(p.office)}</small>` : ''}</button>`).join('')}</div>`
-    : `<p class="sub" style="margin:0">По планам ${esc(t.label)} из банды в офисе никого.${t.unknown ? ' Но не все заполнили план.' : ''}</p>`;
-  return `<section class="card tmr"><div class="row" style="justify-content:space-between;gap:8px"><h3>office ${esc(cap)} в офисе${t.office.length || t.mine === 'office' ? ` · ${t.office.length + (t.mine === 'office' ? 1 : 0)}` : ''}</h3>${plan}</div>
-    ${list}
-    <p class="small" style="margin:0">${t.mine === 'office' && t.office.length ? `${t.office.length} ${plural(t.office.length, 'свой', 'своих', 'своих')} и ты` : esc(mine)}${t.unknown && t.office.length ? ` · ещё ${t.unknown} без плана на этот день` : ''}</p></section>`;
+    : `<p class="sub" style="margin:0">Из своих ${esc(t.label)} в офис пока никто не собирается.${t.unknown ? ` Ещё не ответили: ${t.unknown}.` : ''}</p>`;
+  const mine = { office: 'ты — в офисе', home: 'ты — дома', vacation: 'ты — в отпуске', sick: 'ты — на больничном', off: 'выходной' }[t.mine] || '';
+  const canEdit = t.mine === 'office' || t.mine === 'home';
+  return `<div class="mine-now"><div class="eyebrow">${esc(cap)} в офисе · ${n}</div>${list}
+    ${S.tmrEdit && canEdit ? ask : `<p class="small" style="margin:0">${esc(mine)}${t.unknown && t.office.length ? ` · ещё не ответили: ${t.unknown}` : ''}${canEdit ? ' · <button class="linkbtn small" data-act="tmr-edit">изменить</button>' : ''}</p>`}</div>`;
 }
 function renderStatusBlock() {
   const st = S.state;
-  if (st.night) return `${renderToday()}<div class="card"><h2>Офисы засыпают</h2><p class="sub">После 19:00 отметки сбрасываются. Утром отметься снова — увидишь, кто из твоих рядом.</p></div>${renderTomorrow()}`;
+  if (st.night) return `${renderToday()}<div class="card"><h2>Офисы засыпают</h2><p class="sub">После 19:00 отметки сбрасываются. Утром отметься снова — увидишь, кто из твоих рядом.</p></div>`;
   if (!st.checkin) {
     return `${renderToday()}<div class="card">
       <h2>${['home', 'vacation', 'sick', 'slack'].includes(st.presence.where) ? 'Всё-таки в офисе?' : 'Где ты сегодня?'}</h2>
@@ -2466,7 +2466,7 @@ function personRow(p) {
     : `<button class="btn small ghost" data-act="pcall-open" data-id="${p.id}">Позвать</button>`;
   const mine = new Set(S.me.gangs.length === 1 ? [S.me.gangs[0].name] : []); // единственную свою банду не повторяем у каждого
   const gs = p.gangs.map((g) => g.name).filter((n) => !mine.has(n));
-  const tagline = [p.mood && p.where === 'office' ? p.mood : '', gs.join(', ')].filter(Boolean).join(' · ');
+  const tagline = p.mood && p.where === 'office' ? p.mood : '';
   return `<div class="person2">
     ${tap(p.id, `<span class="ava-wrap" style="opacity:${away ? 0.6 : 1}"><span class="ava-ring" style="border-color:${color}">${avatar(p.look, 32)}</span><span class="ava-dot" style="background:${color}"></span></span>`)}
     <div class="grow" style="min-width:0"><div class="tapname" style="font-weight:800;font-size:15px" data-act="person" data-id="${p.id}">${nk(p)}</div>${p.name ? `<div class="realname">${esc(p.name)}</div>` : ''}
@@ -2474,15 +2474,30 @@ function personRow(p) {
     ${action}</div>`;
 }
 
+function mskHour() { return Number(String((S.state && S.state.msk) || '12:00').slice(0, 2)); }
+// Свои — сжато: до 18:00 — кто сейчас в офисе, после — кто будет завтра. Полный список раскрывается кнопкой
 function renderPeople() {
   const ps = S.people;
-  if (!ps) return '<div class="card"><p class="sub">Загружаем твоих людей…</p></div>';
+  const invite = S.me.gangs.length ? `<button class="linkbtn" data-act="gang-invite" data-id="${S.activeGang || S.me.gangs[0].id}">+ Позвать своих</button>` : '<button class="linkbtn" data-act="crew-share">+ Позвать своих по ссылке</button>';
+  if (!ps) return '<div class="card"><p class="sub">Загружаем своих…</p></div>';
   if (!ps.length) {
-    const g0 = S.me.gangs[0];
-    return `<section class="card empty">${art('friends', 96)}<h2>В банде пока только ты</h2>
-      <p class="sub">Позови своих по ссылке — и здесь будет видно, кто сегодня в офисе, кто дома, а кто в отпуске.</p>
-      <div class="row">${g0 ? `<button class="btn grow" data-act="gang-invite" data-id="${S.activeGang || g0.id}">Позвать своих</button>` : '<button class="btn grow" data-act="open" data-v="gang-new">Сколотить банду</button>'}</div></section>`;
+    return `<section class="card empty">${art('friends', 96)}<h2>Своих пока нет</h2>
+      <p class="sub">Отправь ссылку тем, с кем обедаешь и пьёшь кофе, — и здесь будет видно, кто сегодня в офисе, а кто придёт завтра.</p>
+      <div class="row">${invite}</div></section>`;
   }
+  const evening = mskHour() >= 18;
+  const tmr = evening ? renderTomorrow() : '';
+  const inOffice = ps.filter((p) => p.where === 'office');
+  const now = `<div class="mine-now"><div class="eyebrow">Свои в офисе · ${inOffice.length}</div>
+    ${inOffice.length ? `<div class="tmr-list">${inOffice.map((p) => `<button class="tmr-p" data-act="person" data-id="${p.id}">${avatar(p.look, 40)}<span class="ellipsis">${nk(p)}</span>${new Set(inOffice.map((x) => x.office)).size > 1 ? `<small class="ellipsis">${esc(whereText0(p)[0])}</small>` : ''}</button>`).join('')}</div>` : '<p class="sub" style="margin:0">Из своих в офисе сейчас никого.</p>'}</div>`;
+  const open = !!(S.pgOpen || {}).all;
+  return `<section class="card people">${tmr || now}
+    <button class="pg-more" data-act="pg-toggle" data-v="all" aria-expanded="${open}"><span>${open ? 'Свернуть список' : `Все свои · ${ps.length}`}</span><span class="pm" aria-hidden="true">${open ? '−' : '+'}</span></button>
+    ${open ? renderPeopleFull() : ''}
+    <div class="row">${invite}</div></section>`;
+}
+function renderPeopleFull() {
+  const ps = S.people;
   const st = S.state;
   // Список не должен расти вместе с бандой. Кто рядом — видны сразу, но не больше нескольких строк на группу;
   // кто отдыхает и кто не отметился — одной строкой с аватарами, раскрываются по нажатию.
@@ -2514,14 +2529,13 @@ function renderPeople() {
       ${rest > 0 ? `<button class="pg-more" data-act="pg-toggle" data-v="${key}"><span class="pg-avas" aria-hidden="true">${g.filter((p) => !first.includes(p)).slice(0, 4).map((p) => avatar(p.look, 26)).join('')}</span><span>Ещё ${rest}</span><span class="pm" aria-hidden="true">+</span></button>` : open && g.length > lim ? `<button class="pg-more" data-act="pg-toggle" data-v="${key}"><span>Свернуть</span><span class="pm" aria-hidden="true">−</span></button>` : ''}</div>`;
   }).join('');
   const nl = S.state && S.state.nameLock;
-  const nameStrip = nl ? `<button class="week-lock-strip" data-act="open-sec" data-v="name">${ico('lock', 16)}<span>Имена коллег скрыты: ${nl.named} из ${nl.total} ${plural(nl.total, 'бандита', 'бандитов', 'бандитов')} указали имя, и ты видишь только ники. <b>Указать своё →</b></span></button>` : '';
-  const hint = S.fx && S.fx.weekLock ? planLockMsg(S.fx.weekLock, true) : S.fx && S.fx.weekHint && !(S.state && S.state.night && S.state.tomorrow && !S.state.tomorrow.noGang) ? `<div class="week-hint">${ico('where', 16)}<span>${S.fx.weekHint.today ? 'Сегодня' : 'Самый людный день недели — ' + esc(S.fx.weekHint.label) + ':'} в офисе по планам <b>${S.fx.weekHint.office} ${plural(S.fx.weekHint.office, 'человек', 'человека', 'человек')}</b> из банды</span></div>` : '';
-  return `<section class="card people">${html}${hint}${nameStrip}
-    <div class="row">${S.me.gangs.length ? `<button class="linkbtn" data-act="gang-invite" data-id="${S.activeGang || S.me.gangs[0].id}">+ Позвать в банду</button>` : '<button class="linkbtn" data-act="open" data-v="gang-new">Сколотить банду</button>'}</div></section>`;
+  const nameStrip = nl ? `<button class="week-lock-strip" data-act="open-sec" data-v="name">${ico('lock', 16)}<span>Имена коллег скрыты: ${nl.named} из ${nl.total} своих указали имя, и ты видишь только ники. <b>Указать своё →</b></span></button>` : '';
+  const hint = S.fx && S.fx.weekLock ? planLockMsg(S.fx.weekLock, true) : S.fx && S.fx.weekHint && !(S.state && S.state.night && S.state.tomorrow && !S.state.tomorrow.noGang) ? `<div class="week-hint">${ico('where', 16)}<span>${S.fx.weekHint.today ? 'Сегодня' : 'Самый людный день недели — ' + esc(S.fx.weekHint.label) + ':'} в офисе по планам <b>${S.fx.weekHint.office} ${plural(S.fx.weekHint.office, 'человек', 'человека', 'человек')}</b> из своих</span></div>` : '';
+  return `${html}${hint}${nameStrip}`;
 }
 
 // Главный экран — один: отметка, свои люди, зовы, что впереди и разделы банды. Раньше это были две вкладки («Рядом» и «Банда»)
-// и три подвкладки. Всё взаимодействие — только внутри банды и с подельниками: на офис и на весь Этаж писать нельзя.
+// и три подвкладки. Всё взаимодействие — только внутри банды и с своими: на офис и на весь Этаж писать нельзя.
 function invitesCard() {
   return (S.invites || []).length ? `<section class="card chats-inv"><h3>Тебя зовут в банду</h3>${S.invites.map((i) => `<div class="person2">${gangBadge(i.gang, 38)}
       <div class="grow" style="min-width:0"><div style="font-weight:900">${esc(i.gang.name)}</div><div class="where">${i.gang.members} ${plural(i.gang.members, 'человек', 'человека', 'человек')} · зовёт ${esc(i.from)}</div></div>
@@ -2532,16 +2546,16 @@ function renderNear() {
   const aboutCard = S.me.newbie3 && !store.get('aboutSeen') ? `<button class="linkbtn about-link" data-act="open" data-v="about">Что такое Этаж? За 30 секунд →</button>` : '';
   const pr = S.me.look.prank && S.me.look.prank.until > Date.now() ? S.me.look.prank : null;
   const prankStrip = pr ? `<div class="prank-strip">${avatar(S.me.look, 34)}<span class="grow"><b>${esc(pr.from)} тебя ${pr.f ? 'разыграла' : 'разыграл'}</b><span class="small">${{ coffee: 'Кофе на одежде', sticker: 'Стикер на спине', mustache: 'Усы маркером' }[pr.k] || 'Розыгрыш'} — до конца дня</span></span></div>` : '';
-  if (!S.me.gangs.length) return `${pageHead('Банда')}${invitesCard()}${renderNoGang()}${renderStatusBlock()}${aboutCard}${renderPushNudge()}`;
+  if (!S.me.gangs.length) return `${prankStrip}${renderStatusBlock()}${aboutCard}${renderPushNudge()}${lifeGroup('Свои')}${renderPeople()}${renderAdvent(true)}`;
   const G = renderGang();
   if (!G || G.loading) return `${prankStrip}${renderStatusBlock()}${G ? G.loading : ''}`;
-  return `${prankStrip}${invitesCard()}${G.multi}${G.head}
+  return `${prankStrip}
     ${renderStatusBlock()}${aboutCard}${renderPushNudge()}
     ${G.now}
-    ${lifeGroup('Свои сегодня')}${renderPeople()}
-    ${lifeGroup('Позвать банду')}${renderQuickCalls()}
+    ${lifeGroup('Свои')}${renderPeople()}
+    ${lifeGroup('Позвать своих')}${renderQuickCalls()}
     ${lifeGroup('Впереди', '<button class="linkbtn life-add" data-act="gev-new">+ Событие</button>')}${G.ahead}
-    ${lifeGroup('У банды')}${G.tiles}
+    ${lifeGroup('Общее')}${G.tiles}
     ${renderAdvent(true)}`;
 }
 // Доска делится по тому, кому объявление: всем (офис, весь Этаж) — на «Рядом», пока оно живое; своим — в «Жизни» банды
@@ -2619,7 +2633,7 @@ function renderShelfSheet() {
       <span class="small">${shelfPhrase(x, S.me.look).replace(/^(читает|смотрит|хочет)/, (w) => ({ читает: 'читаю', смотрит: 'смотрю', хочет: 'хочу' }[w]))}</span>${x.n ? `<span class="sh-note">«${esc(x.n)}»</span>` : ''}
  ${x.s === 'want' ? `<div class="chips" style="margin-top:4px"><button class="chip small" data-act="shelf-start" data-id="${x.id}">${x.k === 'screen' ? meG('Начал смотреть', 'Начала смотреть') : meG('Начал читать', 'Начала читать')}</button></div>` : ''}
       ${x.s === 'now' ? `<div class="chips" style="margin-top:4px"><button class="chip small" data-act="shelf-finish" data-id="${x.id}" data-v="fire">${x.k === 'screen' ? meG('Досмотрел', 'Досмотрела') : meG('Дочитал', 'Дочитала')} — рекомендую</button><button class="chip small" data-act="shelf-finish" data-id="${x.id}" data-v="ok">нормально</button><button class="chip small" data-act="shelf-finish" data-id="${x.id}" data-v="no">не советую</button></div>` : ''}</div>
-      <button class="x" data-act="shelf-del" data-id="${x.id}" aria-label="Убрать «${esc(x.t)}» с полки">×</button></div>`).join('') : '<p class="small" style="margin:0">На полке пусто. Добавь первое — увидят только свои: банда и подельники.</p>';
+      <button class="x" data-act="shelf-del" data-id="${x.id}" aria-label="Убрать «${esc(x.t)}» с полки">×</button></div>`).join('') : '<p class="small" style="margin:0">На полке пусто. Добавь первое — увидят только свои: свои.</p>';
   return `${list}
     <div class="sh-form"><div class="eyebrow">Добавить</div>
       <div class="chips">${chip('kind', 'book', 'Книга')}${chip('kind', 'screen', 'Фильм или сериал')}</div>
@@ -2651,7 +2665,7 @@ function renderNoGang() {
 function renderPushNudge() {
   if (!isStandalone() || !('Notification' in window) || Notification.permission !== 'default' || !S.vapidKey) return '';
   if (store.get('pushNudgeHidden', 0) > Date.now()) return '';
-  return `<section class="st-strip"><span class="st-ico">${ico('alert', 20)}</span><span class="grow"><b>Уведомления выключены</b><span class="small">Без них не дойдут зовы банды и «Неделя банды»</span></span><button class="btn small blue" data-act="push-enable">Включить</button><button class="icon-btn" data-act="push-nudge-hide" aria-label="Скрыть на неделю">${ico('x', 15)}</button></section>`;
+  return `<section class="st-strip"><span class="st-ico">${ico('alert', 20)}</span><span class="grow"><b>Уведомления выключены</b><span class="small">Без них не дойдут зовы своих и «Завтра в офисе»</span></span><button class="btn small blue" data-act="push-enable">Включить</button><button class="icon-btn" data-act="push-nudge-hide" aria-label="Скрыть на неделю">${ico('x', 15)}</button></section>`;
 }
 // Погода на завтра: строка под отметкой вечером накануне офисного дня. Дублирует пуш для тех, у кого пушей нет
 function renderWeatherStrip() {
@@ -2719,16 +2733,16 @@ function renderMatch() {
 // «Респект» коллеге из его карточки, лички или чата банды — любому, не только из своей банды.
 // Кто кому и за что — видит только получатель; остальным видно одно число на карточке человека
 const THX_REASONS = ['за помощь', 'за совет', 'за быстрый ответ', 'за кофе', 'за поддержку', 'просто так'];
-// Выбор, кому респект, из чата банды: свои из банды и подельники. В общий чат ничего не попадает
+// Выбор, кому респект, из чата банды: свои из банды и свои. В общий чат ничего не попадает
 function renderRespectPick() {
   const mates = ((S.gang && S.gang.members) || []).filter((m) => !m.me);
   const ids = new Set(mates.map((m) => m.id));
   const favs = ((S.chats && S.chats.favorites) || []).filter((f) => !ids.has(f.id));
   const btn = (m) => `<button class="chat-row" data-act="thx-open" data-id="${m.id}" data-nick="${esc(m.nick)}">${avatar(m.look, 36)}<span class="grow ellipsis"><b>${nk(m)}</b></span><span class="chev" aria-hidden="true">›</span></button>`;
-  if (!mates.length && !favs.length) return '<p class="sub" style="margin:0">Пока некому: в банде никого, подельников нет. Респект можно выразить и из карточки любого коллеги во вкладке «Рядом».</p>';
+  if (!mates.length && !favs.length) return '<p class="sub" style="margin:0">Пока некому: своих пока нет. Респект можно выразить и из карточки любого коллеги во вкладке «Рядом».</p>';
   return `<p class="small" style="margin:0">Получит пуш и +2 зерна. Кто и за что — увидит только получатель.</p>
     ${mates.length ? `<div class="eyebrow">Банда</div>${mates.map(btn).join('')}` : ''}
-    ${favs.length ? `<div class="eyebrow">Подельники</div>${favs.map(btn).join('')}` : ''}`;
+    ${favs.length ? `<div class="eyebrow">Свои</div>${favs.map(btn).join('')}` : ''}`;
 }
 function renderThx() {
   const t = S.thx;
@@ -2899,7 +2913,7 @@ function renderBoardNew() {
   const times = ((S.board && S.board.lunchTimes) || []).slice(0, 10); // ближайшие два с половиной часа
   const lunch = d.kind === 'lunch', kitchen = d.kind === 'kitchen';
   const ph = lunch ? 'Например: новая пиццерия на Арбате, берём столик на шестерых' : d.kind === 'go' ? 'В субботу иду на концерт в «Зарядье», есть лишний билет' : kitchen ? 'Яблоки, груши и мармелад на кухне 3-го этажа' : 'Отдам два билета в театр на субботу';
-  const audience = lunch ? 'Сбор увидят свои — банда и подельники, кто сегодня в твоём офисе; кто уже отметился, получит пуш. Остальных зови лично.'
+  const audience = lunch ? 'Сбор увидят свои — свои, кто сегодня в твоём офисе; кто уже отметился, получит пуш. Остальных зови лично.'
     : d.gang ? 'Объявление увидит только твоя банда.'
     : needOffice ? `Это объявление для ${sc === 'city' ? 'своего города' : 'своего офиса'}. Сначала выбери «мой офис» в профиле или отметься.`
     : sc === 'office' ? `Увидит только офис «${esc(mo.name)}»: в других офисах это ни к чему.`
@@ -2930,7 +2944,7 @@ function renderFind() {
   const res = f.items ? (f.items.length ? f.items.map((x) => {
     let act = '';
     if (x.shared.length) act = `<button class="btn small" data-act="dm-open" data-id="${x.id}">Написать</button>`;
-    else if (x.company) act = `<button class="btn small" data-act="find-crew" data-v="${esc(x.nick)}">В подельники</button>`;
+    else if (x.company) act = `<button class="btn small" data-act="find-crew" data-v="${esc(x.nick)}">В свои</button>`;
     else if (!S.me.gangs.length) act = '<span class="small">сначала сколоти банду</span>';
     const inv = x.invitable.map((g) => g.pending ? `<span class="chip" style="cursor:default">«${esc(g.name)}» · ждём ответа</span>` : `<button class="chip" data-act="find-invite" data-gang="${g.id}" data-id="${x.id}">Позвать в «${esc(g.name)}»</button>`).join('');
     return `<div class="find-row"><div class="person2">${tap(x.id, avatar(x.look, 40))}<div class="grow" style="min-width:0"><div style="font-weight:900">${nk(x)}</div>
@@ -3065,7 +3079,7 @@ function renderChats() {
     const turn = (S.battles || []).find((b) => b.oppId === x.id && b.myTurn && b.status !== 'done');
     return `<div class="dm-line ${x.closed ? 'closed' : ''}"><button class="chat-row" data-act="dm-open" data-id="${x.id}">
       <span class="ava-wrap"><span class="ava-ring" style="border-color:${color}">${avatar(x.look, 32)}</span>${x.where ? `<span class="ava-dot" style="background:${color}"></span>` : ''}</span>
-      <span class="grow" style="min-width:0"><span class="chat-title">${x.crew ? '<span class="fav-star" title="Подельник">★</span> ' : ''}${nk(x)}</span><span class="where ellipsis ${x.unread ? 'unread' : ''}">${x.closed ? 'lock ' : ''}${x.last ? `${x.last.mine ? 'Ты: ' : ''}${esc(x.last.text || '')}` : esc(w)}</span></span>
+      <span class="grow" style="min-width:0"><span class="chat-title">${x.crew ? '<span class="fav-star" title="Свой">★</span> ' : ''}${nk(x)}</span><span class="where ellipsis ${x.unread ? 'unread' : ''}">${x.closed ? 'lock ' : ''}${x.last ? `${x.last.mine ? 'Ты: ' : ''}${esc(x.last.text || '')}` : esc(w)}</span></span>
       <span class="crew-side">${turn ? '<span class="crew-turn" title="Твой ход в морском бою">anchor</span>' : ''}${x.lastTime ? `<span class="small">${x.lastTime}</span>` : ''}${x.unread ? `<span class="crew-badge">${x.unread > 9 ? '9+' : x.unread}</span>` : ''}</span></button>
       ${x.closed ? `<button class="dm-x" data-act="dm-close" data-id="${x.id}" aria-label="Убрать из списка" title="Убрать из списка">×</button>` : ''}</div>`;
   };
@@ -3076,8 +3090,8 @@ function renderChats() {
   const gangList = gangs.length ? gangs.map(row).join('')
     : '<p class="sub chats-empty">Ты пока ни в одной банде. Сколоти свою — у неё будет общий чат и зовы на кофе и обед.</p><button class="btn" data-act="open" data-v="gang-new">Сколотить банду</button>';
   const favs = c.favorites || [];
-  // Подельники — короткой лентой над перепиской: нажал на лицо — пишешь
-  const favStrip = favs.length ? `<div class="fav-row"><div class="fav-strip">${favs.map((f) => { const [, col] = whereText(f); return `<button class="fav" data-act="dm-open" data-id="${f.id}" aria-label="Написать ${esc(f.nick)}"><span class="ava-ring" style="border-color:${col}">${avatar(f.look, 38)}</span><span class="ellipsis">${nk(f)}</span></button>`; }).join('')}</div><button class="fav-all" data-act="open" data-v="crew" aria-label="Все подельники">все</button></div>` : '';
+  // Свои — короткой лентой над перепиской: нажал на лицо — пишешь
+  const favStrip = favs.length ? `<div class="fav-row"><div class="fav-strip">${favs.map((f) => { const [, col] = whereText(f); return `<button class="fav" data-act="dm-open" data-id="${f.id}" aria-label="Написать ${esc(f.nick)}"><span class="ava-ring" style="border-color:${col}">${avatar(f.look, 38)}</span><span class="ellipsis">${nk(f)}</span></button>`; }).join('')}</div><button class="fav-all" data-act="open" data-v="crew" aria-label="Все свои">все</button></div>` : '';
   const unreadFirst = [...dms].sort((p, q) => (q.unread ? 1 : 0) - (p.unread ? 1 : 0));
   const list = dms.length ? unreadFirst.map(row).join('')
     : `<div class="empty-art">${art('dove', 84)}</div><p class="sub chats-empty">Голуби скучают. Нажми на лупу, найди человека по нику и напиши — лично можно любому, кто не закрыл личку.</p>`;
@@ -3750,10 +3764,9 @@ function renderLifeTiles(g, v) {
   const pollsOpen = polls.filter((p) => !p.closed).length, pollsNeed = polls.filter((p) => !p.closed && !p.voted && !p.mine).length;
   const cnt = (n, a, b, c) => (n ? `${n} ${plural(n, a, b, c)}` : 'пусто');
   const reqN = g.isOwner ? ((v && v.requests) || []).length : 0, members = ((v && v.members) || []).length;
-  return `<div class="ltiles n3">
+  return `<div class="ltiles n2">
     ${lifeTile('polls', 'polls', sect('vote', 42), 'Опросы', pollsNeed || pollsOpen, pollsNeed ? 'ждёт голос' : pollsOpen ? cnt(pollsOpen, 'идёт', 'идут', 'идут') : polls.length ? 'завершены' : 'пусто', pollsNeed > 0)}
     ${lifeTile('bets', 'bets', art('dice', 42), 'Споры', betsNeed || betsOpen, betsNeed ? (bets.some((b) => b.status === 'open' && b.judge && !b.taking) ? 'ждёт судью' : 'ждёт ставку') : betsOpen ? cnt(betsOpen, 'идёт', 'идут', 'идут') : bets.length ? 'все решены' : 'пусто', betsNeed > 0)}
-    ${lifeTile('crew', 'g-req', art('friends', 42), 'Свои', reqN, reqN ? 'хотят в банду' : `${members} · неделя`, reqN > 0)}
   </div>`;
 }
 const LIFE_SHEETS = { bets: ['Споры', () => renderBets()], polls: ['Опросы', () => renderPolls()], crew: ['Свои и неделя', () => renderCrewWeek(S.gang, S.gang.gang)] };
@@ -4629,22 +4642,22 @@ function renderMsg(m) {
     <div class="text">${esc(m.text)}</div></div>`;
 }
 
-// ----- Подельники -----
-// Кнопка «в подельники» у участника банды: прячется, если он уже подельник или заявка висит
+// ----- Свои -----
+// Кнопка «в свои» у участника банды: прячется, если он уже свой или заявка висит
 function crewAddBtn(id) {
   const c = S.crew;
   if (!c) return '';
-  if (c.list.some((x) => x.id === id)) return `<button class="btn small ghost" data-act="dm-open" data-id="${id}" aria-label="Написать подельнику">mail</button>`;
+  if (c.list.some((x) => x.id === id)) return `<button class="btn small ghost" data-act="dm-open" data-id="${id}" aria-label="Написать своему">mail</button>`;
   if (c.outgoing.some((x) => x.id === id)) return '<span class="small">заявка ушла</span>';
-  return `<button class="btn small ghost" data-act="crew-add-id" data-id="${id}" aria-label="Позвать в подельники" title="Позвать в подельники">＋</button>`;
+  return `<button class="btn small ghost" data-act="crew-add-id" data-id="${id}" aria-label="Позвать в свои" title="Позвать в свои">＋</button>`;
 }
 
 function renderCrew() {
   if (S.battle) return renderBattle();
   if (S.dm) return renderDm();
   const c = S.crew;
-  if (!c) return '<div class="card"><p class="sub">Загружаем подельников…</p></div>';
-  const incoming = c.incoming.length ? `<section class="card"><h3>Зовут в подельники</h3>
+  if (!c) return '<div class="card"><p class="sub">Загружаем своих…</p></div>';
+  const incoming = c.incoming.length ? `<section class="card"><h3>Зовут в свои</h3>
     ${c.incoming.map((p) => `<div class="person2">${tap(p.id, avatar(p.look, 36))}<div class="grow ellipsis" style="font-weight:800;min-width:0">${nk(p)}</div>
       <button class="btn small" data-act="crew-accept" data-id="${p.id}">Принять</button>
       <button class="btn small ghost" data-act="crew-decline" data-id="${p.id}" aria-label="Отклонить заявку">✕</button></div>`).join('')}
@@ -4660,16 +4673,16 @@ function renderCrew() {
   }).join('');
   return `${incoming}
   <section class="card">
-    <div class="row" style="justify-content:space-between"><h2>★ Подельники</h2><span class="small">${c.list.length} из ${c.max}</span></div>
-    <p class="sub">Избранные контакты для постоянного общения — из любой банды или вообще без неё. Подельникам можно писать всегда, даже если личка закрыта для остальных. Они сверху в «Личке» и видят, где ты сегодня.</p>
+    <div class="row" style="justify-content:space-between"><h2>★ Свои</h2><span class="small">${c.list.length} из ${c.max}</span></div>
+    <p class="sub">Избранные контакты для постоянного общения — из любой банды или вообще без неё. Своим можно писать всегда, даже если личка закрыта для остальных. Они сверху в «Личке» и видят, где ты сегодня.</p>
     ${rows || '<p class="sub"><b>Пока никого.</b> Позови по нику или скинь свою ссылку. Ещё можно нажать «＋» у человека в составе банды.</p>'}
   </section>
   <section class="card">
-    <h3>Позвать в подельники</h3>
+    <h3>Позвать в свои</h3>
     <div class="row"><label class="field grow" style="gap:0"><span class="hidden">Ник</span><input id="crew-nick" maxlength="21" placeholder="ник" autocapitalize="off" autocomplete="off" aria-label="Ник"></label>
       <button class="btn" data-act="crew-add">Позвать</button></div>
     <button class="btn blue" data-act="crew-share">Отправить свою ссылку</button>
-    <p class="small">Кто откроет ссылку, сразу станет подельником, поэтому шли её лично, а не в общий чат. Заявка по нику ждёт согласия.</p>
+    <p class="small">Кто откроет ссылку, сразу станет своим, поэтому шли её лично, а не в общий чат. Заявка по нику ждёт согласия.</p>
     ${c.outgoing.length ? `<div class="crew-out"><span class="small">Ждём ответа:</span> ${c.outgoing.map((p) => `<span class="rep">${nk(p)} <button class="linkbtn" data-act="crew-decline" data-id="${p.id}" aria-label="Отменить заявку">✕</button></span>`).join(' ')}</div>` : ''}
     ${c.blocked.length ? `<details><summary class="small" style="cursor:pointer;min-height:32px">Заблокированные (${c.blocked.length})</summary>
       ${c.blocked.map((p) => `<div class="row" style="justify-content:space-between"><span>${nk(p)}</span><button class="linkbtn" data-act="crew-unblock" data-id="${p.id}">Разблокировать</button></div>`).join('')}</details>` : ''}
@@ -4743,10 +4756,10 @@ function renderDm() {
   const [w, color] = f.where ? whereText(f) : ['не в твоей банде', '#C9D1EA'];
   const shut = v.cantWrite;
   const msgs = v.messages.map((m) => renderDmMsg(m, f)).join('') || (v.closedByOther ? '' : `<p class="sub">Тут пусто. Напиши первым или позови на кофе. Сообщения живут ${v.ttlDays} ${plural(v.ttlDays, 'день', 'дня', 'дней')}.</p>`);
-  const star = v.crewState === 'ok' ? `<button class="star-btn on" data-act="crew-remove" data-id="${f.id}" title="Подельник. Нажми дважды, чтобы убрать">★ Подельник</button>`
+  const star = v.crewState === 'ok' ? `<button class="star-btn on" data-act="crew-remove" data-id="${f.id}" title="Свой. Нажми дважды, чтобы убрать">★ Свой</button>`
     : v.crewState === 'sent' ? '<span class="star-btn wait">☆ заявка ушла</span>'
-    : v.crewState === 'incoming' ? `<button class="star-btn" data-act="crew-accept" data-id="${f.id}">★ Принять в подельники</button>`
-    : `<button class="star-btn" data-act="crew-add-id" data-id="${f.id}" title="Избранный контакт: писать можно всегда">☆ В подельники</button>`;
+    : v.crewState === 'incoming' ? `<button class="star-btn" data-act="crew-accept" data-id="${f.id}">★ Принять в свои</button>`
+    : `<button class="star-btn" data-act="crew-add-id" data-id="${f.id}" title="Избранный контакт: писать можно всегда">☆ В свои</button>`;
   const away = f.where === 'vacation' || f.where === 'sick';
   return `
   <button class="linkbtn back" data-act="dm-back">‹ Личка</button>
@@ -5492,7 +5505,7 @@ function renderSheet() {
     case 'gang-find': return sheetWrap('Найти банду', renderGangFind());
     case 'gang-profile': return sheetWrap('Банда', renderGangProfile());
     case 'gang-settings': return sheetWrap('Настройки банды', renderGangSettings());
-    case 'crew': return sheetWrap('Подельники', renderCrew());
+    case 'crew': return sheetWrap('Свои', renderCrew());
     case 'stats': return sheetWrap('Этаж сегодня', renderStats());
     case 'events': return sheetWrap('Мои события', renderFeed(true));
     case 'about': store.set('aboutSeen', true); return sheetWrap('Об Этаже', aboutHtml());
@@ -5532,9 +5545,9 @@ function renderSheet() {
     case 'treasury': return sheetWrap('bank Казна банды', renderTreasury());
     case 'war-hero': return sheetWrap('star Герой банды', renderWarHero());
     case 'tourney': return sheetWrap(S.tour ? `trophy ${S.tour.title}` : 'trophy Турнир', renderTourney());
-    case 'dm-pick': return sheetWrap('Написать в личку', `<p class="sub" style="margin:0">Написать можно любому — если он сам не ограничил личку. Подельникам и своей банде — проще всего.</p>
+    case 'dm-pick': return sheetWrap('Написать в личку', `<p class="sub" style="margin:0">Написать можно любому — если он сам не ограничил личку. Своим — проще всего.</p>
       <button class="find-bar light" data-act="find-open">${ico('search', 18)}<span>Найти человека по нику или почте</span></button>
-      ${(S.people || []).map((p) => `<button class="chat-row" data-act="dm-open" data-id="${p.id}">${avatar(p.look, 36)}<span class="grow"><span class="chat-title">${p.crew ? '<span class="fav-star">★</span> ' : ''}${nk(p)}</span><span class="where">${esc(p.gangs.map((g) => g.name).join(', ') || (p.crew ? 'подельник' : whereText(p)[0]))}</span></span><span aria-hidden="true">›</span></button>`).join('')}`);
+      ${(S.people || []).map((p) => `<button class="chat-row" data-act="dm-open" data-id="${p.id}">${avatar(p.look, 36)}<span class="grow"><span class="chat-title">${p.crew ? '<span class="fav-star">★</span> ' : ''}${nk(p)}</span><span class="where">${esc(p.gangs.map((g) => g.name).join(', ') || (p.crew ? 'свой' : whereText(p)[0]))}</span></span><span aria-hidden="true">›</span></button>`).join('')}`);
     case 'duel-pick': return sheetWrap(`${{ rps: 'rock Камень, ножницы, бумага', dice: 'dice Кости', ttt: 'x Крестики-нолики', sea: 'anchor Морской бой' }[S.duelGame] || 'Дуэль'}: с кем?`, `
       <button class="chat-row pr-row" data-act="pr-start" data-v="${S.duelGame}">${avatar(PR.BOT.look, 36)}<span class="grow"><span class="chat-title">Практика</span><span class="where">${S.duelGame === 'ttt' || S.duelGame === 'sea' ? 'два уровня · есть ачивки' : 'без зёрен и рейтинга'}</span></span><span class="pr-go">Играть</span></button>
       <div class="pr-or"><span>или со своими</span></div>
@@ -5554,7 +5567,7 @@ function renderSheet() {
     case 'avatar': return sheetWrap(S.avaMode === 'vacation' ? 'Образ для отпуска' : 'Конструктор', renderAvatarEditor());
     case 'meme': return sheetWrap('Мем-открытка', renderMemeMaker());
     case 'shop': return sheetWrap('Лавка', renderShop());
-    case 'gift-pick': return sheetWrap(S.giftMode === 'prank' ? 'Разыграть подельника' : 'Подарить подельнику', (S.giftMode === 'prank' ? '' : `<div class="res-hero">${art('gift', 88)}</div>`) + renderGiftPick());
+    case 'gift-pick': return sheetWrap(S.giftMode === 'prank' ? 'Разыграть своего' : 'Подарить своему', (S.giftMode === 'prank' ? '' : `<div class="res-hero">${art('gift', 88)}</div>`) + renderGiftPick());
     case 'inbox': return sheetWrap('Этаж', renderInbox());
     case 'board-new': return sheetWrap(S.boardDraft && S.boardDraft.kind === 'lunch' ? 'Позвать на обед' : 'Объявление', renderBoardNew());
     case 'coffee': return sheetWrap('Случайный кофе', `<div class="coffee-sheet">${renderCoffee()}</div><p class="small">Раз в неделю, в понедельник в 10:00, знакомим с коллегой из твоего офиса, который не в твоих бандах. Договориться о времени можно прямо здесь — кнопками.</p>${S.fx && S.fx.coffee && S.fx.coffee.optIn ? '<button class="linkbtn" data-act="coffee-off">Больше не участвовать</button>' : ''}`);
@@ -6713,10 +6726,7 @@ function renderProfile() {
     <span class="small" style="font-weight:600">По этим темам коллеги найдут тебя в «Кто знает?» на «Рядом», а вопросы с доски по твоей теме придут в сводку «Этажа».</span>
     <div class="field">Статус<div class="chips">${Object.entries(meG(S.cat.moods, S.cat.moodsF || S.cat.moods)).map(([k, l]) => `<button class="chip ${p.mood === k ? 'on' : ''}" data-act="prof" data-k="mood" data-v="${k}">${esc(l)}</button>`).join('')}</div></div>
     <label class="field">Мой офис — на главной кнопке отметки<select id="home-office">
-      <option value="">Не выбран</option>${officeOpts(p.home)}</select></label>
-    <div class="field">План недели — нажимай, чтобы переключить: офис → дом → не знаю
-      <div class="plan">${S.cat.days.map((d) => { const v = p.plan[d]; return `<button class="plan-day ${v || 'none'}" data-act="plan-day" data-v="${d}" aria-label="${d}: ${v === 'office' ? 'офис' : v === 'home' ? 'дом' : 'не задано'}"><b>${d}</b><span>${v === 'office' ? 'Офис' : v === 'home' ? 'Дом' : '—'}</span></button>`; }).join('')}</div>
-      <span class="small" style="font-weight:600">Банда видит «по плану из дома» или «собирается в офис». Отметка в офисе всегда важнее плана.</span></div>`;
+      <option value="">Не выбран</option>${officeOpts(p.home)}</select></label>`;
 
   const vacBody = `
     ${p.vacations.length ? p.vacations.map((v, i) => `<div class="item"><span class="grow" style="color:var(--ink);font-weight:800">sun ${ddmm(v.from)} — ${ddmm(v.to)}</span><button class="btn small danger" data-act="vac-del" data-v="${i}">Удалить</button></div>`).join('') : '<span class="small" style="font-weight:600">Пока пусто. В эти дни банда увидит «в отпуске до …», а зовы не будут присылать пуши.</span>'}
@@ -6744,8 +6754,8 @@ function renderProfile() {
     <label class="check"><input type="checkbox" data-act="digest-toggle" ${p.digest !== false ? 'checked' : ''}> <span>Утренняя сводка: один пуш в рабочий день около 11:30, если есть дела и ты ещё не заходил${meG('', 'а')}</span></label>
     <label class="check"><input type="checkbox" data-act="findable-toggle" ${p.findable !== false ? 'checked' : ''}> <span>Меня можно найти по нику и рабочей почте — и позвать в банду</span></label>
     <label class="check"><input type="checkbox" data-act="name-abroad-toggle" ${p.nameAbroad === true ? 'checked' : ''}> <span>Людям из других компаний можно находить меня по имени и видеть его. Без этого они находят только по нику и видят ник с аватаром</span></label>
-    <div class="field">Кто может писать мне в личку<div class="chips">${[['all', 'Все'], ['gang', 'Моя банда'], ['none', 'Никто']].map(([k, t]) => `<button class="chip ${(p.dmFrom || 'all') === k ? 'on' : ''}" data-act="dm-from" data-v="${k}">${t}</button>`).join('')}</div>
-      <span class="small" style="font-weight:600">Подельники (избранные) могут писать всегда. Уже начатые переписки ограничение не обрывает — их закрывают крестиком.</span></div>
+    <div class="field">Кто может писать мне в личку<div class="chips">${[['all', 'Все'], ['gang', 'Свои'], ['none', 'Никто']].map(([k, t]) => `<button class="chip ${(p.dmFrom || 'all') === k ? 'on' : ''}" data-act="dm-from" data-v="${k}">${t}</button>`).join('')}</div>
+      <span class="small" style="font-weight:600">Свои (избранные) могут писать всегда. Уже начатые переписки ограничение не обрывает — их закрывают крестиком.</span></div>
     <div class="field">Оформление<div class="seg">${[['auto', 'Как в телефоне'], ['light', ico('sun', 16) + ' Светлое'], ['dark', ico('moon', 16) + ' Тёмное']].map(([k, t]) => `<button class="seg-b ${themePref() === k ? 'on' : ''}" data-act="theme-set" data-v="${k}">${t}</button>`).join('')}</div></div>
     <div class="snd-set">
       <label class="field" style="gap:4px"><span>Громкость звуков: <b id="vol-n">${soundVol() ? soundVol() + '%' : 'выкл'}</b></span>
@@ -6811,8 +6821,6 @@ function renderPerson() {
     if (x.where && x.where !== 'hidden') rows.push(['Сейчас', `<span class="dot" style="background:${color}"></span> ${esc(w)}${x.mood && x.where === 'office' ? ' · ' + esc(x.mood) : ''}`]);
     if (x.home) rows.push(['Обычно в офисе', esc(x.home)]);
     if (x.bday) rows.push(['День рождения', esc(x.bday)]);
-    if (x.gangs && x.gangs.length) rows.push([x.gangs.length > 1 ? 'Общие банды' : 'Общая банда', x.gangs.map(esc).join(', ')]);
-    if (x.crew) rows.push(['Подельник', 'да']);
     if (x.level) rows.push(['Уровень', `${x.level} <span class="small">· растёт с заработанными зёрнами</span>`]);
     if (x.streak) rows.push(['Серия', `${x.streak} ${plural(x.streak, 'рабочий день', 'рабочих дня', 'рабочих дней')} подряд с отметкой`]);
     if (!x.me && !x.name && S.state && S.state.nameLock !== undefined && !(S.me.profile && S.me.profile.firstName)) rows.push(['Имя', '<button class="linkbtn" data-act="open-sec" data-v="name">скрыто — укажи своё, чтобы видеть имена</button>']);
@@ -6872,7 +6880,7 @@ function shopPrev(it, size = 44, plain = false) {
   return '<span class="shop-ico">star</span>';
 }
 const priceBtn = (it) => `<button class="btn small" data-act="buy" data-v="${it.id}" ${S.shop.beans < it.price ? 'disabled' : ''}>${it.was ? `<s class="was">${it.was}</s> ` : ''}${it.price} ${BEAN}</button>`;
-const giftBtn = (it) => (GIFTABLE(it) ? `<button class="icon-btn gift-btn" data-act="gift-open" data-v="${it.id}" aria-label="Подарить подельнику: ${esc(it.name)}" title="Подарить">gift</button>` : '');
+const giftBtn = (it) => (GIFTABLE(it) ? `<button class="icon-btn gift-btn" data-act="gift-open" data-v="${it.id}" aria-label="Подарить своему: ${esc(it.name)}" title="Подарить">gift</button>` : '');
 function shopSort(list) {
   const b = S.shop.beans;
   const rank = (it) => (it.owned ? 2 : it.price <= b ? 0 : 1);
@@ -6900,7 +6908,7 @@ function shopRow(it) {
     sub = 'Играет, когда отмечаешься в офисе · нажми ▶, чтобы послушать';
   } else if (it.kind === 'prank') {
     action = `<button class="btn small" data-act="gift-open" data-v="${it.id}" data-mode="prank" ${S.shop.beans < it.price ? 'disabled' : ''}>Разыграть · ${it.price} ${BEAN}</button>`;
-    sub = `${PRANK_ABOUT[it.value] || ''} — на час на аватаре подельника`;
+    sub = `${PRANK_ABOUT[it.value] || ''} — на час на аватаре своего`;
   } else if (it.owned) {
     action = `<button class="btn small ${it.equipped ? 'worn' : 'ghost wear'}" data-act="equip" data-v="${it.id}" data-on="${it.equipped ? '0' : '1'}">${it.equipped ? 'check Надето' : 'Надеть'}</button>`;
   } else if (it.left === 0) {
@@ -6971,11 +6979,11 @@ function renderShop() {
     body = groups.map(([k, t]) => { const l = shopSort(inTab.filter((x) => x.kind === k)); return l.length ? `<h3>${t}</h3>${l.map(shopRow).join('')}` : ''; }).join('');
   } else if (tab === 'fun') {
     const pr = S.me.look.prank && S.me.look.prank.until > Date.now();
-    body = `<p class="sub" style="margin:0">Подлянка живёт час на аватаре подельника, и он видит, от кого. Снимается одним касанием. Не больше 5 в день.</p>
+    body = `<p class="sub" style="margin:0">Подлянка живёт час на аватаре своего, и он видит, от кого. Снимается одним касанием. Не больше 5 в день.</p>
       ${shopSort(inTab).map(shopRow).join('')}
-      ${(() => { const on = !(S.me.profile && S.me.profile.noPranks); return `<button class="toggle-row" role="switch" aria-checked="${on}" data-act="pranks-allow" data-v="${on ? '0' : '1'}"><span class="grow"><b>Меня можно разыгрывать</b><span class="small">Выключишь — подельники не смогут повесить подлянку на твой аватар</span></span><span class="sw ${on ? 'on' : ''}" aria-hidden="true"></span></button>`; })()}
+      ${(() => { const on = !(S.me.profile && S.me.profile.noPranks); return `<button class="toggle-row" role="switch" aria-checked="${on}" data-act="pranks-allow" data-v="${on ? '0' : '1'}"><span class="grow"><b>Меня можно разыгрывать</b><span class="small">Выключишь — свои не смогут повесить подлянку на твой аватар</span></span><span class="sw ${on ? 'on' : ''}" aria-hidden="true"></span></button>`; })()}
       ${pr ? '<button class="btn ghost small" data-act="prank-off">Снять подлянку со своего аватара</button>' : ''}
-      <div class="note" style="margin:0">gift <b>Подарки.</b> Любую вещь из Лавки можно подарить подельнику — кнопка с подарком рядом с ценой. Платишь ты, вещь появится у него, а в личку придёт открытка.</div>`;
+      <div class="note" style="margin:0">gift <b>Подарки.</b> Любую вещь из Лавки можно подарить своему — кнопка с подарком рядом с ценой. Платишь ты, вещь появится у него, а в личку придёт открытка.</div>`;
   } else if (tab === 'gang') {
     const gangSel = S.me.gangs.length > 1 ? `<div class="field">Покупка для банды<div class="chips">${S.me.gangs.map((g) => `<button class="chip ${g.id === (S.shopGang || S.activeGang) ? 'on' : ''}" data-act="shop-gang" data-v="${g.id}">${esc(g.name)}</button>`).join('')}</div></div>` : '';
     body = `${gangSel}${inTab.map(shopRow).join('')}
@@ -6988,13 +6996,13 @@ function renderShop() {
     ${tabs}
     <div class="shop-body">${body}</div>`;
 }
-// Выбор подельника: подарить вещь или разыграть
+// Выбор своего: подарить вещь или разыграть
 function renderGiftPick() {
   const it = S.shop && S.shop.items.find((x) => x.id === S.giftItem);
   if (!it) return '<p class="sub">Вещь не найдена.</p>';
   const prank = it.kind === 'prank';
   const favs = (S.chats && S.chats.favorites) || null;
-  const list = !favs ? '<p class="sub">Загружаем подельников…</p>' : !favs.length ? '<p class="sub">Подельников пока нет. Добавь их в личке — значок диалога наверху, звёздочка в карточке человека.</p>'
+  const list = !favs ? '<p class="sub">Загружаем своих…</p>' : !favs.length ? '<p class="sub">Своих пока нет. Добавь их в личке — значок диалога наверху, звёздочка в карточке человека.</p>'
     : favs.map((f) => `<div class="chat-row">${avatar(f.look, 36)}<span class="grow ellipsis"><b>${nk(f)}</b></span><button class="btn small" data-act="gift-send" data-id="${f.id}">${prank ? 'Разыграть' : 'Подарить'}</button></div>`).join('');
   return `<div class="item">${shopPrev(it)}<div class="grow"><b>${esc(it.name)}</b><div class="small">${it.price} ${BEAN} — спишутся с тебя${prank ? ' · на час на аватаре' : ''}</div></div></div>
     <span class="eyebrow">${prank ? 'Кого разыграть' : 'Кому подарить'}</span>${list}`;
@@ -7656,7 +7664,7 @@ const actions = {
   'dm-reply': (el) => run(async () => { await post(`/api/dm/${el.dataset.id}/reply`, { label: el.dataset.v }); await loadDm(); }),
   'find-crew': (el) => run(async () => {
     const r = await post('/api/crew/add', { nick: el.dataset.v });
-    toast(r.accepted ? 'Теперь можно переписываться!' : r.already ? 'Вы уже на связи' : 'Заявка в подельники ушла. Ждём ответа');
+    toast(r.accepted ? 'Теперь можно переписываться!' : r.already ? 'Вы уже на связи' : 'Заявка в свои ушла. Ждём ответа');
   }),
   'crew-add': () => run(async () => {
     const nick = $('#crew-nick').value.trim();
@@ -7668,15 +7676,15 @@ const actions = {
   }),
   'crew-add-id': (el) => run(async () => {
     const r = await post('/api/crew/add', { id: Number(el.dataset.id) });
-    toast(r.accepted ? 'Теперь вы подельники!' : 'Заявка в подельники ушла');
+    toast(r.accepted ? 'Теперь вы свои!' : 'Заявка в свои ушла');
     await Promise.all([loadCrew(), S.dm ? loadDm() : null]);
   }),
-  'crew-accept': (el) => run(async () => { await post(`/api/crew/${el.dataset.id}/accept`); toast('Теперь вы подельники!'); await Promise.all([loadCrew(), loadChats(), loadState(), S.dm ? loadDm() : null]); }),
+  'crew-accept': (el) => run(async () => { await post(`/api/crew/${el.dataset.id}/accept`); toast('Теперь вы свои!'); await Promise.all([loadCrew(), loadChats(), loadState(), S.dm ? loadDm() : null]); }),
   'crew-decline': (el) => run(async () => { await post(`/api/crew/${el.dataset.id}/remove`); await Promise.all([loadCrew(), loadChats(), loadState()]); }),
   'crew-remove': (el) => run(async () => {
-    if (!confirmInline('crew-remove', 'Нажми ещё раз: уберём из подельников, переписка удалится у вас обоих')) return;
+    if (!confirmInline('crew-remove', 'Нажми ещё раз: уберём из своих, переписка удалится у вас обоих')) return;
     await post(`/api/crew/${el.dataset.id}/remove`);
-    toast('Больше не подельник'); await Promise.all([loadCrew(), loadChats(), S.dm ? loadDm() : null]);
+    toast('Больше не свой'); await Promise.all([loadCrew(), loadChats(), S.dm ? loadDm() : null]);
   }),
   'crew-block': (el) => run(async () => {
     if (!confirmInline('crew-block', 'Нажми ещё раз: он больше не сможет писать и звать тебя')) return;
@@ -8128,7 +8136,7 @@ const actions = {
     S.sheet = 'shop'; await loadMe(); S.shop = await get('/api/shop');
   }),
   'prank-off': () => run(async () => { await post('/api/me/prank/off'); toast('Чисто!'); await loadMe(); if (S.sheet === 'shop') S.shop = await get('/api/shop'); }),
-  'pranks-allow': (el) => run(async () => { const on = el.dataset.v === '1'; await post('/api/me/pranks', { allow: on }); await loadMe(); toast(on ? 'Подельники могут тебя разыгрывать' : 'Подлянки выключены'); }),
+  'pranks-allow': (el) => run(async () => { const on = el.dataset.v === '1'; await post('/api/me/pranks', { allow: on }); await loadMe(); toast(on ? 'Свои могут тебя разыгрывать' : 'Подлянки выключены'); }),
   'pizza-take': () => run(async () => {
     const r = await post(`/api/gangs/${S.gang.gang.id}/pizza/take`);
     sfx('coin'); toast(r.beans ? `Вкусно! +${r.beans} зерно` : 'Кусок твой!'); await Promise.all([loadGang(), loadMe()]);
@@ -8214,7 +8222,7 @@ const actions = {
     if (S.avaMode === 'vacation') await post('/api/me/profile', { profile: { vacationLook: pick } });
     else await post('/api/me/profile', { look: pick });
     await loadMe(); S.sheet = 'profile'; S.sec.add('look'); toast(S.avaMode === 'vacation' ? 'Образ для отпуска сохранён' : 'Аватар сохранён');
-    refresh({ all: true }).then(render).catch(() => {}); // чтобы новый аватар сразу был везде: банда, подельники, неделя
+    refresh({ all: true }).then(render).catch(() => {}); // чтобы новый аватар сразу был везде: банда, свои, неделя
   }),
   'ava-save-vac': () => run(async () => {
     const pick = Object.fromEntries(Object.keys(S.cat.look).concat(['glasses', 'phones', 'freckles']).map((k) => [k, S.draft[k]]));
@@ -8232,6 +8240,12 @@ const actions = {
     await loadMe(); await loadState();
     if (el.dataset.v === 'slack') toast('Признание засчитано ');
     if (el.dataset.v === 'home') { if (r.streak) showStreak(r); else toast('Отмечено: сегодня из дома'); loadFeatures().then(render).catch(() => {}); }
+  }),
+  'tmr-edit'() { S.tmrEdit = true; render(); },
+  'tmr-set': (el) => run(async () => {
+    const t = S.state && S.state.tomorrow; if (!t || !t.dow) return;
+    await post('/api/me/profile', { profile: { plan: { ...S.me.profile.plan, [t.dow]: el.dataset.v } } });
+    S.tmrEdit = false; await Promise.all([loadMe(), loadState()]); render();
   }),
   'plan-day': (el) => run(async () => {
     const plan = { ...S.me.profile.plan };

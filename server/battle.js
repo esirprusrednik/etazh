@@ -224,7 +224,7 @@ function register(ctx) {
     };
   }
 
-  // Активная партия с подельником (для кнопки в переписке)
+  // Активная партия с своим (для кнопки в переписке)
   route('GET', '/api/battles', async (req) => {
     const u = requireUser(req);
     const pick = () => q(`SELECT * FROM battles WHERE (a = ? OR b = ?) AND (status != 'done' OR updated_at > ?) ORDER BY updated_at DESC`)

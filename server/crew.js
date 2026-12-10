@@ -1,6 +1,6 @@
-// Личка и подельники.
+// Личка и свои.
 // Писать лично можно любому, если он сам не ограничил: в профиле «Кто может писать мне» — всем, банде или никому.
-// Подельники — избранные контакты (взаимно: заявка → принять или личная ссылка). Им можно писать всегда, кроме блока.
+// Свои — избранные контакты (взаимно: заявка → принять или личная ссылка). Им можно писать всегда, кроме блока.
 // Любую переписку можно закрыть крестиком: она удаляется у обоих, у собеседника остаётся «собеседник закрыл личку»,
 // и написать он не сможет, пока закрывший не напишет сам. Переписка и зовы видны только двоим.
 // Модератор видит личное сообщение, только если получатель на него пожаловался.
@@ -8,7 +8,7 @@
 const { CALLS, MEMES, MEME_EMOS } = require('./catalog');
 
 const DM_TTL_DAYS = 7;          // сколько живут личные сообщения
-const MAX_CREW = 50;            // подельников у одного человека
+const MAX_CREW = 50;            // своих у одного человека
 const REQUESTS_PER_DAY = 20;    // заявок в день — защита от спама
 const PENDING_TTL_DAYS = 30;    // неотвеченная заявка сгорает
 const DM_CALLS = ['coffee', 'lunch', 'call', 'where', 'online', 'wait', 'room']; // «Домой — кто с ним?» в личке не нужен
@@ -35,7 +35,7 @@ function register(ctx) {
     PRIMARY KEY (user_id, blocked_id)
   );
 
-  -- Личная ссылка «стань моим подельником»: /p/ABC123
+  -- Личная ссылка «стань моим своим»: /p/ABC123
   CREATE TABLE IF NOT EXISTS crew_codes (
     user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
     code TEXT NOT NULL UNIQUE
@@ -84,14 +84,14 @@ function register(ctx) {
     if (closedBy(b.id, a.id)) return U.g(b.look, 'Собеседник закрыл личку. Написать получится, когда он сам напишет.', 'Собеседница закрыла личку. Написать получится, когда она сама напишет.');
     if (blocked(b.id, a.id)) return null; // о блоке не говорим: сообщение «уйдёт», но не дойдёт
     if (areCrew(a.id, b.id)) return null;
-    // Между компаниями — только подельники (или уже начатая переписка)
-    if ((a.company || 'mts') !== (b.company || 'mts') && !hasThread(a.id, b.id)) return `${b.nick} из другой компании — писать можно, когда станете подельниками. Отправь заявку.`;
+    // Между компаниями — только свои (или уже начатая переписка)
+    if ((a.company || 'mts') !== (b.company || 'mts') && !hasThread(a.id, b.id)) return `${b.nick} из другой компании — писать можно, когда станете своими. Отправь заявку.`;
     const pol = dmPolicy(b);
     if (pol === 'all') return null;
     if (pol === 'gang' && shareGang(a.id, b.id)) return null;
     // Начатую переписку не обрываем: ограничение — только для новых
     if (hasThread(a.id, b.id)) return null;
-    return pol === 'gang' ? `${b.nick} принимает личку только от своей банды и подельников.` : `${b.nick} принимает личку только от подельников.`;
+    return pol === 'gang' ? `${b.nick} принимает личку только от своих.` : `${b.nick} принимает личку только от своих.`;
   }
   const canTalk = (a, b) => areCrew(a, b) || shareGang(a, b);
   const blocked = (by, who) => !!q('SELECT 1 FROM crew_blocks WHERE user_id = ? AND blocked_id = ?').get(by, who);
@@ -119,7 +119,7 @@ function register(ctx) {
     if (!f || f.id === u.id) throw new HttpError(404, 'Пользователь не найден.');
     return f;
   }
-  // Кто не в банде и не подельник, видит в шапке переписки только ник и аватар — где он, не видно
+  // Кто не в банде и не свой, видит в шапке переписки только ник и аватар — где он, не видно
   const headerOf = (u, f) => (canTalk(u.id, f.id) ? memberStatus(f) : { id: f.id, nick: f.nick, name: memberStatus(f).name, look: publicLook(f), where: null });
 
   // Переписку удаляем у обоих, кроме сообщений с открытой жалобой: их ещё должен увидеть модератор
@@ -138,7 +138,7 @@ function register(ctx) {
     return U.unseal(m.text);
   }
 
-  // ---------- Мои люди: все из моих банд и подельники, одним списком ----------
+  // ---------- Мои люди: все из моих банд и свои, одним списком ----------
   function myPeople(uid) {
     const map = new Map();
     const gangRows = q(`SELECT u.*, g.id AS gid, g.name AS gname FROM gang_members me JOIN gang_members m ON m.gang_id = me.gang_id
@@ -183,7 +183,7 @@ function register(ctx) {
       });
     }
     const people = myPeople(u.id);
-    // Переписки: со всеми, с кем есть сообщения. Подельники — отдельной полосой «избранных»
+    // Переписки: со всеми, с кем есть сообщения. Свои — отдельной полосой «избранных»
     const threads = q(`SELECT CASE WHEN lo = ? THEN hi ELSE lo END AS other, MAX(at) AS at FROM dms WHERE (lo = ? OR hi = ?) AND hidden = 0 GROUP BY other`).all(u.id, u.id, u.id);
     for (const t of threads) {
       const row = userRow(t.other);
@@ -264,7 +264,7 @@ function register(ctx) {
     };
   });
 
-  // Позвать в подельники: по нику, по личной ссылке или по id (из банды)
+  // Позвать в свои: по нику, по личной ссылке или по id (из банды)
   route('POST', '/api/crew/add', async (req, body) => {
     const u = requireUser(req);
     let target = null;
@@ -289,21 +289,21 @@ function register(ctx) {
       target = userRow(Number(body.id));
     }
     if (!target) throw bad('Человек не найден.');
-    if (target.id === u.id) throw bad('Себя в подельники не берут.');
+    if (target.id === u.id) throw bad('Себя в свои не берут.');
     if (blocked(u.id, target.id)) throw bad('Этот человек у тебя в блоке. Сначала разблокируй его в списке.');
 
     const l = link(u.id, target.id);
     if (l && l.status === 'ok') return { ok: true, already: true, id: target.id };
-    // Встречная заявка — значит, оба хотят: сразу подельники
+    // Встречная заявка — значит, оба хотят: сразу свои
     if (l && l.status === 'pending' && l.from_id === target.id) {
-      if (crewCount(u.id) >= MAX_CREW) throw bad(`Больше ${MAX_CREW} подельников не бывает. Кого-то придётся отпустить.`);
+      if (crewCount(u.id) >= MAX_CREW) throw bad(`Больше ${MAX_CREW} своих не бывает. Кого-то придётся отпустить.`);
       q("UPDATE crew SET status = 'ok', at = ? WHERE lo = ? AND hi = ?").run(U.now(), l.lo, l.hi);
-      fireAndForget(notify([target.id], { title: 'Новый подельник', body: `${u.nick} ${U.g(u.look, 'принял', 'приняла')} заявку`, url: `/#crew/${u.id}`, tag: `crew-${u.id}` }));
+      fireAndForget(notify([target.id], { title: 'Новый свой', body: `${u.nick} ${U.g(u.look, 'принял', 'приняла')} заявку`, url: `/#crew/${u.id}`, tag: `crew-${u.id}` }));
       return { ok: true, accepted: true, id: target.id };
     }
     // Личную ссылку человек отправил сам — это и есть согласие, заявку подтверждать не нужно
     if (viaLink && !blocked(target.id, u.id)) {
-      if (crewCount(u.id) >= MAX_CREW || crewCount(target.id) >= MAX_CREW) throw bad(`У кого-то из вас уже ${MAX_CREW} подельников.`);
+      if (crewCount(u.id) >= MAX_CREW || crewCount(target.id) >= MAX_CREW) throw bad(`У кого-то из вас уже ${MAX_CREW} своих.`);
       if (l) q("UPDATE crew SET status = 'ok', at = ? WHERE lo = ? AND hi = ?").run(U.now(), l.lo, l.hi);
       else q('INSERT INTO crew (lo, hi, from_id, status, at) VALUES (?, ?, ?, ?, ?)').run(...pair(u.id, target.id), u.id, 'ok', U.now());
       // Позвал нового человека в Этаж — +15 зёрен пригласившему (один раз за каждого новичка)
@@ -316,14 +316,14 @@ function register(ctx) {
       return { ok: true, accepted: true, id: target.id, inviter: target.nick };
     }
     if (l && l.status === 'pending') return { ok: true, pending: true };
-    if (crewCount(u.id) >= MAX_CREW) throw bad(`Больше ${MAX_CREW} подельников не бывает. Кого-то придётся отпустить.`);
+    if (crewCount(u.id) >= MAX_CREW) throw bad(`Больше ${MAX_CREW} своих не бывает. Кого-то придётся отпустить.`);
     const day = U.now() - 864e5;
     if (q("SELECT COUNT(*) AS n FROM crew WHERE from_id = ? AND at > ?").get(u.id, day).n >= REQUESTS_PER_DAY) throw bad('На сегодня заявок хватит. Завтра продолжишь.');
     // Если нас заблокировали, заявка сохраняется и видна отправителю как обычная, но получатель её не видит:
     // заблокированный не должен узнать о блоке
     q('INSERT INTO crew (lo, hi, from_id, status, at) VALUES (?, ?, ?, ?, ?)').run(...pair(u.id, target.id), u.id, 'pending', U.now());
     if (blocked(target.id, u.id)) return { ok: true, pending: true };
-    fireAndForget(notify([target.id], { title: 'Заявка в подельники', body: `${u.nick} зовёт в подельники`, url: '/#crew', tag: `crew-req-${u.id}` }));
+    fireAndForget(notify([target.id], { title: 'Заявка в свои', body: `${u.nick} зовёт в свои`, url: '/#crew', tag: `crew-req-${u.id}` }));
     return { ok: true, pending: true };
   });
 
@@ -331,13 +331,13 @@ function register(ctx) {
     const u = requireUser(req);
     const l = link(u.id, Number(params.id));
     if (!l || l.status !== 'pending' || l.from_id === u.id || blocked(u.id, l.from_id)) throw bad('Заявки нет.');
-    if (crewCount(u.id) >= MAX_CREW) throw bad(`Больше ${MAX_CREW} подельников не бывает. Кого-то придётся отпустить.`);
+    if (crewCount(u.id) >= MAX_CREW) throw bad(`Больше ${MAX_CREW} своих не бывает. Кого-то придётся отпустить.`);
     q("UPDATE crew SET status = 'ok', at = ? WHERE lo = ? AND hi = ?").run(U.now(), l.lo, l.hi);
-    fireAndForget(notify([l.from_id], { title: 'Новый подельник', body: `${u.nick} ${U.g(u.look, 'принял', 'приняла')} заявку`, url: `/#crew/${u.id}`, tag: `crew-${u.id}` }));
+    fireAndForget(notify([l.from_id], { title: 'Новый свой', body: `${u.nick} ${U.g(u.look, 'принял', 'приняла')} заявку`, url: `/#crew/${u.id}`, tag: `crew-${u.id}` }));
     return { ok: true };
   });
 
-  // Отклонить входящую, отменить исходящую или отпустить подельника — переписка удаляется у обоих
+  // Отклонить входящую, отменить исходящую или отпустить своего — переписка удаляется у обоих
   route('POST', '/api/crew/:id/remove', async (req, body, query, params) => {
     const u = requireUser(req);
     const [lo, hi] = pair(u.id, Number(params.id));
@@ -478,7 +478,7 @@ function register(ctx) {
     q("DELETE FROM crew WHERE status = 'pending' AND at < ?").run(t - PENDING_TTL_DAYS * 864e5);
   }
 
-  // Служебное сообщение от одного подельника другому (подарок из Лавки) — как обычный текст от отправителя
+  // Служебное сообщение от одного своего другому (подарок из Лавки) — как обычный текст от отправителя
   function systemDm(from, to, text) {
     if (blocked(to.id, from.id)) return;
     const [lo, hi] = pair(from.id, to.id);

@@ -60,7 +60,7 @@ async function step(name, fn) {
     assert.equal((await b.get('/api/state')).json.badges.crew, 1);
     // Журнал уведомлений: то, что ушло пушем, лежит в «Этаже» — даже если пуши не включены; чужому не видно
     const rec = (await b.get('/api/inbox')).json.recent;
-    assert.ok(rec.length === 1 && rec[0].title === 'Заявка в подельники' && /бодрый_енот/.test(rec[0].body) && rec[0].url === '/#crew', JSON.stringify(rec));
+    assert.ok(rec.length === 1 && rec[0].title === 'Заявка в свои' && /бодрый_енот/.test(rec[0].body) && rec[0].url === '/#crew', JSON.stringify(rec));
     assert.equal((await a.get('/api/inbox')).json.recent.length, 0);
     await a.post('/api/crew/add', { nick: 'ночной_филин' });
     assert.equal((await b.get('/api/inbox')).json.recent.length, 1, 'повтор с тем же тегом заменяет запись, а не копит');
@@ -161,7 +161,7 @@ async function step(name, fn) {
     assert.equal((await e.post(`/api/crew/${f.id}/messages`, { type: 'text', text: 'ещё раз' })).status, 200, 'начатую переписку не обрываем');
     const g = await new Client().login('gleb@mts.ru', 'новый_кот');
     const r = await g.post(`/api/crew/${f.id}/messages`, { type: 'text', text: 'привет' });
-    assert.equal(r.status, 400); assert.ok(/только от подельников/.test(r.json.error));
+    assert.equal(r.status, 400); assert.ok(/только от своих/.test(r.json.error));
     assert.ok((await g.get(`/api/crew/${f.id}`)).json.cantWrite);
     assert.equal((await g.get(`/api/users/${f.id}`)).json.canDm, false);
     await f.post('/api/me/profile', { profile: { dmFrom: 'gang' } });

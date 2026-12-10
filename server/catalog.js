@@ -34,7 +34,7 @@ const SIGNALS = {
 };
 
 // Компании: вход — с рабочей почты своего домена. Банды, Лига, доска, «Кто знает?» и лента — внутри своей компании,
-// подельниками и личкой можно дружить через компании
+// своими и личкой можно дружить через компании
 const COMPANIES = {
   mts: { name: 'МТС', domains: ['mts.ru'] },
   rosneft: { name: 'Роснефть', domains: ['rosneft.ru'] }
@@ -118,7 +118,7 @@ const SHOP = [
   { id: 'snd_fanfare', kind: 'sound', value: 'fanfare', name: 'Фанфары', price: 30 },
   { id: 'snd_8bit', kind: 'sound', value: 'chip', name: '8-бит', price: 25 },
   { id: 'snd_cuckoo', kind: 'sound', value: 'cuckoo', name: 'Ку-ку', price: 20 },
-  // Подлянки подельникам: на час на их аватаре, снимаются одним касанием
+  // Подлянки своим: на час на их аватаре, снимаются одним касанием
   { id: 'pr_coffee', kind: 'prank', value: 'coffee', name: 'Пролить кофе', price: 12 },
   { id: 'pr_sticker', kind: 'prank', value: 'sticker', name: 'Стикер на лоб', price: 8 },
   { id: 'pr_phones', kind: 'prank', value: 'phones', name: 'Наушники с рок-музыкой', price: 12 },
