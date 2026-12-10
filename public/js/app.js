@@ -1290,7 +1290,7 @@ async function loadState() {
 async function loadGang() {
   if (!S.activeGang) { S.gang = null; return; }
   try { S.gang = await get(`/api/gangs/${S.activeGang}`); } catch { S.gang = null; S.activeGang = null; }
-  await Promise.all([loadPolls(), loadBets(), loadPet(), loadGEvents(), loadCV(), loadWars(), loadSanta(), loadFriday(), loadWave()]);
+  await Promise.all([loadPolls(), loadBets(), loadGEvents(), loadCV(), loadWars(), loadSanta(), loadFriday(), loadWave()]);
   // Личную ссылку-приглашение готовим заранее: «Поделиться» на iPhone срабатывает только сразу по нажатию
   if (S.gang && S.gang.gang.canInvite && !linkCache(S.gang.gang.id)) inviteLink(S.gang.gang.id);
 }
@@ -2296,7 +2296,7 @@ function renderApp() {
       ${S.tab === 'near' ? renderNear() : S.tab === 'chats' ? renderChats() : renderGames()}
     </main>
     <nav class="tabs"><div class="in">
-      ${tabBtn('near', 'Рядом', 0)}${tabBtn('chats', 'Банда', chatNews().reduce((a, x) => a + (x.dm ? 0 : x.n), 0))}${tabBtn('games', 'Игры', (b.duels || 0) + (S.quiz || []).filter((z) => !z.answered).length + (S.battles || []).filter((x) => x.myTurn && x.status !== 'done').length)}
+      ${tabBtn('near', 'Банда', gangNeed())}${tabBtn('games', 'Игры', (b.duels || 0) + (S.quiz || []).filter((z) => !z.answered).length + (S.battles || []).filter((x) => x.myTurn && x.status !== 'done').length)}
     </div></nav>
   </div>
   ${S.sheet ? renderSheet() : ''}`;
@@ -2314,6 +2314,14 @@ function renderMailBtn(b) {
   const hot = n > 0 && !on;
   return `<button class="mailbtn ${on ? 'on' : ''} ${hot ? 'hot' : ''}" style="--hot:-${Date.now() % 2400}ms" data-act="dm-list" aria-label="Личка${n ? `, новых: ${n}` : ''}${turn ? ', твой ход в морском бою' : ''}">${DM_SVG}${n ? `<span class="badge">${n > 9 ? '9+' : n}</span>` : turn ? '<span class="mdot" aria-hidden="true"></span>' : ''}</button>`;
 }
+// Сколько дел в банде ждёт именно меня: события без ответа, опросы без голоса, споры без ставки или без судьи
+function gangNeed() {
+  let n = 0;
+  for (const e of (S.gev && S.gev.upcoming) || []) if (!e.my && e.inDays <= 7) n++;
+  for (const p of S.polls || []) if (!p.closed && !p.voted && !p.mine) n++;
+  for (const b of S.bets || []) if (b.status === 'open' && (b.judge ? !b.taking : b.taking && b.my == null)) n++;
+  return n;
+}
 function tabBtn(id, label, n) {
   const icons = {
     near: '<circle cx="9" cy="8" r="3.5"/><circle cx="17" cy="9" r="2.5"/><path d="M3 20c0-3.5 2.7-6 6-6s6 2.5 6 6M15 14.5c3 0 5.5 2 5.5 5.5"/>',
@@ -2325,7 +2333,7 @@ function tabBtn(id, label, n) {
     crew: '<path d="M21 11.5a8.4 8.4 0 0 1-12.2 7.5L3 20.5l1.6-5.2A8.4 8.4 0 1 1 21 11.5z"/><path d="M8.5 11.5h.01M12.5 11.5h.01M16.5 11.5h.01"/>'
   };
   const focus = S.coach && COACH[S.coach] && COACH[S.coach].tab === id ? 'coach-focus' : '';
-  const on = S.tab === id && !(id === 'chats' && (S.dm || S.dmList));
+  const on = (S.tab === id || (id === 'near' && S.tab === 'chats')) && !(S.tab === 'chats' && (S.dm || S.dmList));
   return `<button class="tab ${on ? 'on' : ''} ${focus}" data-act="tab" data-v="${id}" aria-current="${on}">
     <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icons[id]}</svg>
     ${label}${n ? `<span class="badge" aria-label="новых: ${n}">${n > 9 ? '9+' : n}</span>` : ''}</button>`;
@@ -2515,37 +2523,29 @@ function renderPeople() {
     <div class="row">${S.me.gangs.length ? `<button class="linkbtn" data-act="gang-invite" data-id="${S.activeGang || S.me.gangs[0].id}">+ Позвать в банду</button>` : '<button class="linkbtn" data-act="open" data-v="gang-new">Сколотить банду</button>'}</div></section>`;
 }
 
+// Главный экран — один: отметка, свои люди, зовы, что впереди и разделы банды. Раньше это были две вкладки («Рядом» и «Банда»)
+// и три подвкладки. Всё взаимодействие — только внутри банды и с подельниками: на офис и на весь Этаж писать нельзя.
+function invitesCard() {
+  return (S.invites || []).length ? `<section class="card chats-inv"><h3>Тебя зовут в банду</h3>${S.invites.map((i) => `<div class="person2">${gangBadge(i.gang, 38)}
+      <div class="grow" style="min-width:0"><div style="font-weight:900">${esc(i.gang.name)}</div><div class="where">${i.gang.members} ${plural(i.gang.members, 'человек', 'человека', 'человек')} · зовёт ${esc(i.from)}</div></div>
+      <button class="btn small" data-act="invite-accept" data-id="${i.id}">Вступить</button><button class="btn small ghost" data-act="invite-decline" data-id="${i.id}" aria-label="Отказаться">Нет</button></div>`).join('')}</section>` : '';
+}
 function renderNear() {
   if (!S.state) return '<div class="card"><p class="sub">Загружаем…</p></div>';
-  // Новичку — маленькая ссылка под отметкой, а не самый яркий баннер экрана
   const aboutCard = S.me.newbie3 && !store.get('aboutSeen') ? `<button class="linkbtn about-link" data-act="open" data-v="about">Что такое Этаж? За 30 секунд →</button>` : '';
-  const noGang = !S.me.gangs.length;
-  // Столовая видна тем, кто отметился в офисе: в обед (11:30–14:30) — сразу под зовами, в остальное время — под людьми
-  const hm = new Date().getHours() * 60 + new Date().getMinutes();
-  const lunchNow = hm >= 690 && hm <= 870;
-  const canteen = S.state.checkin ? (S.state.canteen ? renderCanteen() : '') + renderSignalsMini() : '';
   const pr = S.me.look.prank && S.me.look.prank.until > Date.now() ? S.me.look.prank : null;
-  const prankStrip = pr ? `<div class="prank-strip">${avatar(S.me.look, 34)}<span class="grow"><b>${esc(pr.from)} тебя ${pr.f ? 'разыграла' : 'разыграл'}</b><span class="small">${{ coffee: 'Кофе на одежде', sticker: 'Стикер на лбу', phones: 'Наушники с рок-музыкой' }[pr.v] || 'Подлянка'} — до ${new Date(pr.until).toTimeString().slice(0, 5)}</span></span><button class="btn small" data-act="prank-off">Снять</button></div>` : '';
-  // Порядок: сначала свои люди. Без банды всё остальное пусто, поэтому первым идёт «Позови своих»;
-  // с бандой — отметка, зовы, люди, а личный список дел ниже и свёрнут
-  return `${pageHead('Рядом', noGang ? '' : `<button class="icon-btn ph-find" data-act="find-open" aria-label="Найти человека или тему">${ico('search', 20)}</button>`)}
-    ${prankStrip}
-    ${noGang ? renderNoGang() : ''}
-    ${renderWeatherStrip()}
-    ${renderStatusBlock()}
-    ${renderOccasion()}
-    ${aboutCard}
-    ${renderPushNudge()}
-    ${renderQuickCalls()}
-    ${renderLunchCard()}
-    ${lunchNow ? canteen : ''}
-    ${renderWeekNote()}
-    ${renderFloorBoard()}
-    ${noGang ? '' : renderPeople()}
-    ${lunchNow ? '' : canteen}
-    ${renderBirthdays()}
-    ${renderAdvent(true)}
-    ${renderNearMore()}`;
+  const prankStrip = pr ? `<div class="prank-strip">${avatar(S.me.look, 34)}<span class="grow"><b>${esc(pr.from)} тебя ${pr.f ? 'разыграла' : 'разыграл'}</b><span class="small">${{ coffee: 'Кофе на одежде', sticker: 'Стикер на спине', mustache: 'Усы маркером' }[pr.k] || 'Розыгрыш'} — до конца дня</span></span></div>` : '';
+  if (!S.me.gangs.length) return `${pageHead('Банда')}${invitesCard()}${renderNoGang()}${renderStatusBlock()}${aboutCard}${renderPushNudge()}`;
+  const G = renderGang();
+  if (!G || G.loading) return `${prankStrip}${renderStatusBlock()}${G ? G.loading : ''}`;
+  return `${prankStrip}${invitesCard()}${G.multi}${G.head}
+    ${renderStatusBlock()}${aboutCard}${renderPushNudge()}
+    ${G.now}
+    ${lifeGroup('Свои сегодня')}${renderPeople()}
+    ${lifeGroup('Позвать банду')}${renderQuickCalls()}${G.feed}
+    ${lifeGroup('Впереди', '<button class="linkbtn life-add" data-act="gev-new">+ Событие</button>')}${G.ahead}
+    ${lifeGroup('У банды')}${G.tiles}
+    ${renderAdvent(true)}`;
 }
 // Доска делится по тому, кому объявление: всем (офис, весь Этаж) — на «Рядом», пока оно живое; своим — в «Жизни» банды
 const boardItems = (gangId) => ((S.board && S.board.items) || [])
@@ -3049,10 +3049,7 @@ function renderChats() {
   const invCard = (S.invites || []).length ? `<section class="card chats-inv"><h3>Тебя зовут в банду</h3>${S.invites.map((i) => `<div class="person2">${gangBadge(i.gang, 38)}
       <div class="grow" style="min-width:0"><div style="font-weight:900">${esc(i.gang.name)}</div><div class="where">${i.gang.members} ${plural(i.gang.members, 'человек', 'человека', 'человек')} · зовёт ${esc(i.from)}</div></div>
       <button class="btn small" data-act="invite-accept" data-id="${i.id}">Вступить</button><button class="btn small ghost" data-act="invite-decline" data-id="${i.id}" aria-label="Отказаться">Нет</button></div>`).join('')}</section>` : '';
-  if (!S.dmList) {
-    const has = S.me.gangs.length > 0;
-    return `${has ? '' : pageHead('Банда')}${invCard}${has ? '' : renderMyGang([], {})}${has ? renderGang() : ''}`;
-  }
+  if (!S.dmList) return renderNear();
   const c = S.chats;
   if (!c) return pageHead('Личка') + '<div class="card"><p class="sub">Загружаем…</p></div>';
   const seenG = store.get('seenGang', {});
@@ -3220,7 +3217,7 @@ function renderGames() {
     ${ownQuiz}
     ${ownGuess ? gangChips : ''}
     ${ownGuess}
-    ${renderComp()}`;
+    `;
 }
 // Лига и кубок — соревнования банд. Пока в банде меньше трёх человек (в лигу не берут) — свёрнуты в одну строку:
 // три одинаковые синие кнопки на вкладке спорили с блицем, а лигу почти не открывали
@@ -3322,9 +3319,8 @@ function renderQuickCalls() {
   const items = [['coffee', 'На кофе', '#8B5A2B', '#5E3B1A'], ['lunch', 'На обед', '#1F7A3A', '#155C2B'], ['where', 'Ты где?', '#0E7490', '#0A5468']];
   return `<section class="qcalls" aria-label="Быстрые зовы банде">
     ${items.map(([k, label, bg, shade]) => `<button class="qcall" style="--c:${bg}" data-act="call-open" data-kind="${k}" data-gang="${gang}">${art({ coffee: 'coffee', lunch: 'lunch', where: 'pin' }[k], 34)}${label}</button>`).join('')}
-    <button class="qcall" style="--c:#7C3AED" data-act="board-new" data-v="other">${art('megaphone', 34)}Объявить</button>
-    <button class="qcall" style="--c:#6B7594" data-act="open" data-v="calls-more">${ico('more', 22)}Ещё</button>
-  </section>${renderQuickExtra(gang)}`;
+    <button class="qcall" style="--c:#B45309" data-act="respect-pick">handРеспект</button>
+  </section>`;
 }
 
 // Шаблоны зовов и «В фокусе» — под быстрыми зовами
@@ -3751,20 +3747,19 @@ const lifeGroup = (title, right = '') => `<div class="g-group life-grp"><span cl
 function lifeTile(key, cls, pic, title, n, sub, hot) {
   return `<button class="ltile ${cls} ${hot ? 'hot' : ''}" data-act="life-open" data-v="${key}">${n ? `<i class="lt-n ${hot ? 'hot' : ''}">${n}</i>` : ''}${pic}<span>${title}</span><small>${sub}</small></button>`;
 }
-function renderLifeTiles(g) {
-  const shelf = gangShelfCount(), board = boardItems(g.id).length;
+function renderLifeTiles(g, v) {
   const bets = S.bets || [], polls = S.polls || [];
   const betsOpen = bets.filter((b) => b.status === 'open').length, betsNeed = bets.filter((b) => b.status === 'open' && (b.judge ? !b.taking : b.taking && b.my == null)).length;
   const pollsOpen = polls.filter((p) => !p.closed).length, pollsNeed = polls.filter((p) => !p.closed && !p.voted && !p.mine).length;
   const cnt = (n, a, b, c) => (n ? `${n} ${plural(n, a, b, c)}` : 'пусто');
-  return `<div class="ltiles">
-    ${lifeTile('shelf', 'shelf', sect('books', 42), 'Полка', shelf, cnt(shelf, 'запись', 'записи', 'записей'), false)}
-    ${lifeTile('board', 'bboard', sect('pin', 42), 'Объявления', board, cnt(board, 'висит', 'висят', 'висят'), false)}
-    ${lifeTile('bets', 'bets', art('dice', 42), 'Споры', betsNeed || betsOpen, betsNeed ? (bets.some((b) => b.status === 'open' && b.judge && !b.taking) ? 'ждёт судью' : 'ждёт ставку') : betsOpen ? cnt(betsOpen, 'идёт', 'идут', 'идут') : bets.length ? 'все решены' : 'пусто', betsNeed > 0)}
+  const reqN = g.isOwner ? ((v && v.requests) || []).length : 0, members = ((v && v.members) || []).length;
+  return `<div class="ltiles n3">
     ${lifeTile('polls', 'polls', sect('vote', 42), 'Опросы', pollsNeed || pollsOpen, pollsNeed ? 'ждёт голос' : pollsOpen ? cnt(pollsOpen, 'идёт', 'идут', 'идут') : polls.length ? 'завершены' : 'пусто', pollsNeed > 0)}
+    ${lifeTile('bets', 'bets', art('dice', 42), 'Споры', betsNeed || betsOpen, betsNeed ? (bets.some((b) => b.status === 'open' && b.judge && !b.taking) ? 'ждёт судью' : 'ждёт ставку') : betsOpen ? cnt(betsOpen, 'идёт', 'идут', 'идут') : bets.length ? 'все решены' : 'пусто', betsNeed > 0)}
+    ${lifeTile('crew', 'g-req', art('friends', 42), 'Свои', reqN, reqN ? 'хотят в банду' : `${members} · неделя`, reqN > 0)}
   </div>`;
 }
-const LIFE_SHEETS = { shelf: ['Полка банды', () => renderGangShelf()], board: ['Объявления для своих', () => renderGangBoard(S.gang.gang)], bets: ['Споры', () => renderBets()], polls: ['Опросы', () => renderPolls()] };
+const LIFE_SHEETS = { bets: ['Споры', () => renderBets()], polls: ['Опросы', () => renderPolls()], crew: ['Свои и неделя', () => renderCrewWeek(S.gang, S.gang.gang)] };
 // Только что раскрытый блок появляется плавно. Признак живёт один кадр: фоновые перерисовки анимацию не повторяют
 const unfold = (id) => (S.justNow === id ? ' unfold' : '');
 // Галочка-подтверждение по центру экрана: «записано». Для действий, после которых на экране мало что меняется
@@ -4571,10 +4566,9 @@ function renderGang() {
       <label class="field">Или вставь ссылку-приглашение<input id="gang-code" placeholder="https://…/i/…"></label>
       <button class="btn ghost" data-act="gang-join">Вступить по ссылке</button></section>`;
   const multi = gangs.length > 1 ? `<div class="note warn">Теперь банда может быть только одна. Ты в ${gangs.length}: очки Лиги идут в «${esc(gangs[0].name)}» (в неё ты вступил раньше). Выйди из лишних, чтобы не путаться.</div>` : '';
-  if (!gangs.length) return create;
-  if (S.tab === 'chats') chips = ''; // банда одна — переключатель не нужен
+  if (!gangs.length) return null;
   const v = S.gang;
-  if (!v) return multi + chips + '<div class="card"><p class="sub">Загружаем банду…</p></div>' + create;
+  if (!v) return { loading: '<div class="card"><p class="sub">Загружаем банду…</p></div>' };
   const g = v.gang;
   const msgs = v.messages.map(renderMsg).join('') || '<p class="sub">Сообщения и зовы живут 24 часа. Начни первым|первой.</p>';
   // Что ждёт меня в банде — для ленты «Сейчас важно» во вкладке «Чат» и счётчика на «Жизни»
@@ -4586,13 +4580,10 @@ function renderGang() {
   for (const b of S.bets || []) if (b.status === 'open' && (b.judge ? !b.taking : b.taking && b.my == null)) life.push(['vote', esc(b.question), b.judge ? 'Пора рассудить спор' : `Спор: ставка ${beansN(b.stake)}`, '.bets']);
   if (cv && !cv.my && !cv.mine) life.push(['shield', 'Голосуем за новый герб', 'Твой голос решает', '.cv']);
   const reqN = (v.requests || []).length;
-  const tab = S.gangTab || 'life';
-  const tabs = `<div class="g-tabs" role="tablist">${[['crew', 'Свои', reqN], ['life', 'Жизнь', 0], ['chat', 'Чат', tab === 'chat' ? 0 : (S.state && S.state.badges && S.state.badges.chat) || 0]].map(([k, l, n]) => `<button role="tab" aria-selected="${tab === k}" class="${tab === k ? 'on' : ''}" data-act="gang-tab" data-v="${k}">${l}${n ? `<i>${n}</i>` : ''}</button>`).join('')}</div>`;
   const head = `<section class="card g-head" style="${g.gold ? 'border:3px solid #FFC93C' : ''}">
     ${gst(g).cardbg ? `<div class="g-banner ${gst(g).cardbg}" aria-hidden="true"></div>` : ''}
     <div class="row"><button class="g-who" data-act="gang-profile" data-id="${g.id}" aria-label="Профиль банды «${esc(g.name)}»"><span class="crest-btn ${auraCls(g)}">${crestSvg(crestOf(g), { size: 84, full: true })}</span><span class="grow" style="min-width:0"><h2 style="margin:0">${gangName(g)} <span class="chev" aria-hidden="true">›</span></h2><span class="small">${v.gang.count}${g.max ? '/' + g.max : ''} ${plural(v.gang.count, 'участник', 'участника', 'участников')}${g.glevel ? ` · уровень ${g.glevel.n}` : ''}</span></span></button>
       ${g.isOwner ? '<button class="icon-btn" data-act="gang-settings" aria-label="Настройки банды">gear</button>' : ''}</div>
-    ${tabs}
   </section>`;
   // ----- Чат: сейчас важно, зовы, переписка
   const now = [];
@@ -4602,33 +4593,17 @@ function renderGang() {
       <span class="small">Осталось кусков: ${pz.left} из ${pz.slices}${pz.mine ? ' · угощающий не ест' : ' · кусок — +1 зерно'}</span></div>
       ${!pz.mine && !pz.took && pz.left ? '<button class="btn small" data-act="pizza-take">Взять кусок</button>' : pz.took ? '<span class="small">check съедено</span>' : ''}</section>`);
   }
-  if (w && w.active && !w.active.mine) now.push(renderWave());
   if (life.length || reqN) now.push(`<section class="card g-now"><span class="eyebrow">Сейчас важно</span>
-    ${life.slice(0, 3).map(([i, t, d, to]) => `<button class="g-now-row" data-act="gang-go" data-v="life" data-to="${to}">${ico(i, 18)}<span class="grow"><b>${t}</b><span class="small">${d}</span></span><span class="chev" aria-hidden="true">›</span></button>`).join('')}
-    ${life.length > 3 ? `<button class="linkbtn" data-act="gang-tab" data-v="life">Ещё ${life.length - 3} — во вкладке «Жизнь»</button>` : ''}
-    ${reqN && g.isOwner ? `<button class="g-now-row" data-act="gang-go" data-v="crew" data-to=".g-req">${ico('hand', 18)}<span class="grow"><b>Хотят в банду: ${reqN}</b><span class="small">Прими или откажи</span></span><span class="chev" aria-hidden="true">›</span></button>` : ''}
+    ${life.slice(0, 4).map(([i, t, d, to]) => `<button class="g-now-row" data-act="gang-go" data-v="life" data-to="${to}">${ico(i, 18)}<span class="grow"><b>${t}</b><span class="small">${d}</span></span><span class="chev" aria-hidden="true">›</span></button>`).join('')}
+    ${reqN && g.isOwner ? `<button class="g-now-row" data-act="life-open" data-v="crew">${ico('hand', 18)}<span class="grow"><b>Хотят в банду: ${reqN}</b><span class="small">Прими или откажи</span></span><span class="chev" aria-hidden="true">›</span></button>` : ''}
   </section>`);
-  const chatTab = `${now.join('')}
-  <section class="card ${gst(g).chat ? 'chat-theme ' + gst(g).chat : ''}">
-    <div class="row chat-acts"><button class="btn small grow ${S.callsOpen ? 'ghost' : ''}" data-act="calls-toggle" aria-expanded="${!!S.callsOpen}">megaphone ${S.callsOpen ? 'Свернуть' : 'Позвать банду'}</button><button class="btn small ghost grow" data-act="respect-pick">hand Респект</button></div>
-    ${S.callsOpen ? `<div class="calls">${Object.entries(S.cat.calls).map(([k, c]) => `<button class="call" style="--c:${CALL_STYLE[k]}" data-act="call-open" data-kind="${k}" data-gang="${g.id}">${ico(k, 20)}<span>${esc(c.label)}</span></button>`).join('')}</div>` : ''}
-    <div class="chat" id="chat">${msgs}</div>
-    ${(S.cat.memes || []).some((x) => x.season && x.on !== false) ? `<div class="chips"><button class="chip hol-chip" data-act="meme-open" data-gang="${g.id}">gift Праздничная открытка банде</button></div>` : ''}
-    <div class="row"><label class="field grow" style="gap:0"><span class="hidden">Сообщение</span><input id="chat-text" maxlength="300" placeholder="Написать банде" aria-label="Сообщение банде"></label>
-      ${micBtn('gang')}<button class="btn" data-act="chat-send" aria-label="Отправить">→</button></div>${recBar('gang')}
-  </section>`;
-  // ----- Жизнь: всё, что банда делает вместе
-  // Заголовков групп нет: у каждого блока своё название, а пустые разделы — строки-стартеры, идут подряд без воздуха
+  // Чата нет: от него остались только зовы — плашками с кнопками ответа, свежие сверху
+  const calls = v.messages.filter((m) => m.type === 'call');
+  const feed = calls.length ? `<section class="card calls-feed">${calls.slice(-4).reverse().map(renderMsg).join('')}</section>` : '';
   const ahead = `${renderGEvents()}${renderSanta()}${renderGangBirthdays()}`.trim();
-  const lifeTab = `${lifeGroup('Сегодня')}${w && w.active && w.active.mine ? renderWave() : ''}${renderPet()}${renderCrestVote()}${w && !w.active ? renderWave() : ''}
-    ${lifeGroup('Впереди', '<button class="linkbtn life-add" data-act="gev-new">+ Событие</button>')}
-    <section class="card ahead">${ahead || '<p class="small ahead-empty">Пока ничего не запланировано. Встреча, день рождения, поход в бар — заведи событие, соберём, кто идёт.</p>'}</section>
-    ${lifeGroup('У банды')}${renderLifeTiles(g)}`;
-  // ----- Банда: кто мы, люди, неделя, казна, лига, битвы
-  // «Банда на неделе» — первой: кто когда в офисе важнее описания банды
-  const crewTab = `${waveBanner()}${renderCrewWeek(v, g)}
-  ${create}`;
-  return `${multi}${chips}${head}${tab === 'life' ? lifeTab : tab === 'crew' ? crewTab : chatTab}`;
+  return { multi, head, now: now.join('') + renderCrestVote(), feed,
+    ahead: `<section class="card ahead gevents">${ahead || '<p class="small ahead-empty">Пока ничего не запланировано. Встреча, день рождения, поход в бар — заведи событие, соберём, кто идёт.</p>'}</section>`,
+    tiles: renderLifeTiles(g, v) };
 }
 
 function renderMsg(m) {
@@ -4731,6 +4706,8 @@ const PLAY = { token: null, audio: null, url: null };
 const vmmss = (sec) => `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, '0')}`;
 const canRecord = () => !!(window.MediaRecorder && navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
 function micBtn(where) {
+  return ''; // голосовых больше нет: ни в банде, ни в личке
+
   if (!canRecord()) return '';
   return `<button class="btn ghost mic-btn ${REC.on && REC.where === where ? 'on' : ''}" data-act="rec-start" data-v="${where}" aria-label="Записать голосовое">${REC.on && REC.where === where ? '●' : 'mic'}</button>`;
 }
@@ -5550,7 +5527,7 @@ function renderSheet() {
     case 'office-req': return sheetWrap('Заявка на офис', renderOfficeReq());
     case 'blitz': return sheetWrap(S.blitz && S.blitz.set ? S.blitz.set.title : 'Блиц', renderBlitzPlay());
     case 'poll-new': return sheetWrap('Новый опрос', renderPollNew());
-    case 'life-shelf': case 'life-board': case 'life-bets': case 'life-polls': { const k = S.sheet.slice(5); return sheetWrap(LIFE_SHEETS[k][0], LIFE_SHEETS[k][1]()); }
+    case 'life-bets': case 'life-polls': case 'life-crew': { const k = S.sheet.slice(5); return sheetWrap(LIFE_SHEETS[k][0], LIFE_SHEETS[k][1]()); }
     case 'bet-new': return sheetWrap('Новый спор', renderBetNew());
     case 'gev-new': return sheetWrap(S.gevDraft && S.gevDraft.editId ? 'Изменить событие' : 'Новое событие', renderGEventNew());
     case 'war-new': return sheetWrap('swords Вызов на битву', renderWarNew());
@@ -5873,9 +5850,8 @@ const COACH = [
   null,
   { cls: 'left', title: 'Это твой профиль', text: 'Нажми на аватар или ник: внешность, имя, план недели, ачивки. Зелёное кольцо — насколько профиль заполнен.' },
   { cls: 'right', title: 'Это твои зёрна', text: 'Их дают за отметки, ответы и квизы. Нажми — откроется Лавка со статусами и рамками.' },
-  { tab: 'near', i: 0, title: 'Рядом', text: 'Главный экран. Отметься, где работаешь сегодня, — и увидишь всех своих людей: кто в офисе, кто дома, кто в отпуске. Позвать на кофе — одна кнопка. Столовая, доска и сигналы офиса — тут же, ниже.' },
-  { tab: 'chats', i: 1, title: 'Банда', text: 'Твои люди: общий чат, зовы на кофе и обед, опросы и Лига. Личка и морской бой — под значком диалога наверху.' },
-  { tab: 'games', i: 2, title: 'Игры', text: 'Задания дня, квиз недели, морской бой и случайный кофе. За всё дают зёрна — их тратят в Лавке.' }
+  { tab: 'near', i: 0, title: 'Банда', text: 'Главный экран. Отметься, где работаешь сегодня, — и увидишь своих: кто в офисе, кто дома. Позвать на кофе или обед — одна кнопка. Ниже — события, опросы и споры банды.' },
+  { tab: 'games', i: 1, title: 'Игры', text: 'Блиц недели и морской бой. За всё дают зёрна — их тратят в Лавке.' }
 ];
 function renderCoach() {
   if (!S.coach || S.sheet) return '';
@@ -5883,7 +5859,7 @@ function renderCoach() {
   const total = COACH.length - S.coachStart, n = S.coach - S.coachStart + 1;
   const last = S.coach === COACH.length - 1;
   const pos = tip.tab ? 'bottom' : tip.cls;
-  const style = tip.tab ? ` style="--ax:${16.67 + tip.i * 33.33}%"` : '';
+  const style = tip.tab ? ` style="--ax:${25 + tip.i * 50}%"` : '';
   return `<div class="coach-bg" data-act="coach-next"></div>
     <div class="coach-tip ${pos}"${style} role="dialog" aria-label="${esc(tip.title)}"><b>${esc(tip.title)}</b><p>${esc(tip.text)}</p>
       <div class="row" style="justify-content:space-between"><span class="small">${n} из ${total}</span>
@@ -7112,10 +7088,6 @@ const actions = {
     if (again) {
       const nested = S.dmList || S.dm || S.battle;
       const atTop = window.scrollY < 12;
-      if (!nested && !S.sheet && S.tab === 'chats' && S.me.gangs.length && atTop) {
-        const order = ['crew', 'life', 'chat'];
-        return actions['gang-tab']({ dataset: { v: order[(order.indexOf(S.gangTab || 'life') + 1) % order.length] } }), sfx('tab');
-      }
       if (!nested && !S.sheet && S.tab === 'games' && !S.practice) {
         // Разделы игр: блиц, «Один на один», «Про своих», соревнования. Следующий ниже текущего положения; дошли до конца — наверх
         const top = (document.querySelector('.top') || { offsetHeight: 76 }).offsetHeight + 8;
@@ -7638,7 +7610,7 @@ const actions = {
   'dm-back': () => run(async () => { S.dm = null; S.dmView = null; S.dmList = true; await Promise.all([loadChats(), loadCrew(), loadState()]); }),
   'chats-back': () => run(async () => { S.chatGang = false; S.dmList = false; ensureGang(); await Promise.all([loadChats(), loadState()]); }),
   'gang-open': (el) => run(async () => {
-    S.tab = 'chats'; S.dm = null; S.chatGang = true; S.dmList = false; S.gangTab = 'chat'; S.activeGang = Number(el.dataset.id); store.set('activeGang', S.activeGang);
+    S.tab = 'near'; S.dm = null; S.chatGang = false; S.dmList = false; S.activeGang = Number(el.dataset.id); store.set('activeGang', S.activeGang);
     const sg = store.get('seenGang', {}); sg[S.activeGang] = Date.now(); store.set('seenGang', sg);
     render(); await Promise.all([loadGang(), loadGangExtra()]); markSeen('chat'); window.scrollTo(0, 0);
     // Гудок банды из Лавки — когда заходишь в чат
@@ -8440,7 +8412,7 @@ const actions = {
     const r = await post('/api/me/nick', { nick }); await loadMe(); toast(`Теперь ты ${r.nick}`);
   }),
   'gang-tab'(el) { S.gangTab = el.dataset.v; if (S.gangTab === 'chat') markSeen('chat'); render(); window.scrollTo(0, 0); },
-  'gang-go'(el) { S.gangTab = el.dataset.v; render(); setTimeout(() => { const c = findInGangTabs(el.dataset.to); if (c) c.scrollIntoView({ block: 'center', behavior: 'smooth' }); }, 60); },
+  'gang-go'(el) { S.tab = 'near'; S.dm = null; S.dmList = false; render(); setTimeout(() => { const c = findInGangTabs(el.dataset.to); if (c) c.scrollIntoView({ block: 'center', behavior: 'smooth' }); }, 60); },
   'friday-open'() { const f = S.friday; if (f) { const m = store.get('frSeen', {}) || {}; m[frSeenKey(f)] = f.othersCount; store.set('frSeen', m); } S.fridayOpen = true; render(); },
   'friday-close'() { S.fridayOpen = false; S.fridayEdit = null; render(); },
   'friday-poke': () => run(async () => {

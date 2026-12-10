@@ -3495,3 +3495,13 @@ button.poll.fold-row { flex-direction: row; align-items: center; gap: 10px; widt
 .pet-cup.mine .cup-chip { background: var(--tint-y); color: var(--tint-y-fg); }
 .pet-cup .small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .pet-cup > img.art { margin: 0; }
+
+/* ===== Один главный экран: «Рядом» и «Банда» вместе, вкладок две ===== */
+.tabs .in { grid-template-columns: repeat(2, 1fr); }
+.ltiles.n3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.calls-feed { padding: 6px 14px; gap: 0; }
+.calls-feed .msg { max-width: none; margin: 0; padding: 10px 0; background: none; box-shadow: none; border-radius: 0; }
+.calls-feed .msg + .msg { border-top: 1px solid var(--line); }
+.qcalls { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.qcall .ico, .qcall svg { width: 30px; height: 30px; }
+.calls-feed .msg { border: 0; outline: 0; }
