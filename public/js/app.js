@@ -2472,6 +2472,84 @@ function personRow(p) {
     ${action}</div>`;
 }
 
+// ===== Главный экран: «сцена дня» =====
+// Картинки сцены: /art/home.webp, лист 3×3 (порядок — HOME_ART)
+const HOME_ART = ['office', 'house', 'palm', 'thermo', 'moon', 'sun', 'cal', 'wave', 'ticket'];
+const homeArt = (k, size = 64, cls = '') => { const n = HOME_ART.indexOf(k); return n < 0 ? '' : `<i class="home-art ${cls}" style="width:${size}px;height:${size}px;background-position:${(n % 3) * 50}% ${Math.floor(n / 3) * 50}%" aria-hidden="true"></i>`; };
+function stageHello() { const h = mskHour(); return h < 5 ? 'Доброй ночи' : h < 12 ? 'Доброе утро' : h < 18 ? 'Добрый день' : 'Добрый вечер'; }
+// Лица своих: кто в офисе — первым и с живым кольцом, кто молчит — приглушён. Нажатие — карточка человека
+function faceRow(ps) {
+  const rank = (p) => (p.where === 'office' ? 0 : p.where === 'home' ? 1 : ['vacation', 'sick'].includes(p.where) ? 2 : 3);
+  const cls = (p) => ['f-in', 'f-home', 'f-away', 'f-mute'][rank(p)];
+  const tag = (p) => (p.where === 'office' ? 'в офисе' : p.where === 'home' ? 'дома' : p.where === 'vacation' ? 'отпуск' : p.where === 'sick' ? 'болеет' : 'молчит');
+  const sorted = [...ps].sort((a, b) => rank(a) - rank(b));
+  return `<div class="faces" role="list">${sorted.map((p, i) => `<button class="face ${cls(p)}" role="listitem" style="--i:${Math.min(i, 10)}" data-act="person" data-id="${p.id}" aria-label="${esc(p.nick)}: ${tag(p)}"><span class="face-ava">${avatar(p.look, 52)}</span><b class="ellipsis">${nk(p)}</b><small>${tag(p)}</small></button>`).join('')}</div>`;
+}
+// Два крупных выбора вместо списка кнопок: один тап — и ты отметился
+function stageChoices() {
+  const st = S.state, o = primaryOffice();
+  const others = S.cat.offices.length - 1;
+  const joke = st.presence.where === 'idle' ? (S.cat.idleJokes || [])[st.presence.joke] : '';
+  return `<div class="stage-pick">
+      ${o ? `<button class="pick pick-main" data-act="checkin" data-v="${esc(o.id)}">${homeArt('office', 76, 'bob')}<b>${esc(o.name)}</b><span>я в офисе</span></button>` : ''}
+      <button class="pick" data-act="today" data-v="home">${homeArt('house', 76, 'bob b2')}<b>Из дома</b><span>на связи</span></button>
+    </div>
+    <div class="stage-alt">
+      ${others > 0 ? `<button class="alt" data-act="open" data-v="office">Другой офис</button>` : ''}
+      <button class="alt" data-act="open" data-v="vacation">${homeArt('palm', 20)}Отпуск</button>
+      <button class="alt" data-act="open" data-v="sick">${homeArt('thermo', 20)}Болею</button>
+      <button class="alt" data-act="today" data-v="slack">Отлыниваю</button>
+    </div>
+    ${joke ? `<p class="stage-joke">Пока свои видят про тебя: <b>«${esc(joke)}»</b></p>` : ''}`;
+}
+function stageTomorrow() {
+  const t = S.state && S.state.tomorrow;
+  if (!t || t.noGang) return '';
+  const cap = t.label.charAt(0).toUpperCase() + t.label.slice(1);
+  const pickRow = `<div class="stage-pick">
+      <button class="pick ${t.mine === 'office' ? 'pick-main' : ''}" data-act="tmr-set" data-v="office">${homeArt('office', 64, 'bob')}<b>В офисе</b><span>${esc(t.label)}</span></button>
+      <button class="pick ${t.mine === 'home' ? 'pick-main' : ''}" data-act="tmr-set" data-v="home">${homeArt('house', 64, 'bob b2')}<b>Дома</b><span>${esc(t.label)}</span></button></div>`;
+  if (t.locked) return `<div class="stage-head"><div><div class="stage-hi">${stageHello()}</div><h2>${esc(cap)} ты где?</h2><p class="stage-sub">Ответь — и увидишь, кто из своих будет.</p></div>${homeArt('cal', 72, 'bob')}</div>${pickRow}`;
+  const n = t.office.length + (t.mine === 'office' ? 1 : 0);
+  const canEdit = t.mine === 'office' || t.mine === 'home';
+  const mine = { office: 'ты тоже', home: 'ты — дома', vacation: 'ты в отпуске', sick: 'ты на больничном', off: 'у тебя выходной' }[t.mine] || '';
+  return `<div class="stage-head"><div><div class="stage-hi">${esc(cap)}</div><h2>В офисе будет <em>${n}</em></h2><p class="stage-sub">${esc(mine)}${t.unknown ? ` · ещё не ответили: ${t.unknown}` : ''}${canEdit ? ' · <button class="linkbtn small" data-act="tmr-edit">изменить</button>' : ''}</p></div>${homeArt('cal', 72, 'bob')}</div>
+    ${S.tmrEdit && canEdit ? pickRow : ''}
+    ${t.office.length ? `<div class="faces">${t.office.map((p, i) => `<button class="face f-in" style="--i:${Math.min(i, 10)}" data-act="person" data-id="${p.id}"><span class="face-ava">${avatar(p.look, 52)}</span><b class="ellipsis">${nk(p)}</b>${p.office ? `<small class="ellipsis">${esc(p.office)}</small>` : ''}</button>`).join('')}</div>` : ''}`;
+}
+function renderStage() {
+  const st = S.state, ps = S.people;
+  const invite = S.me.gangs.length ? `<button class="linkbtn" data-act="gang-invite" data-id="${S.activeGang || S.me.gangs[0].id}">+ Позвать своих</button>` : '<button class="linkbtn" data-act="crew-share">+ Позвать своих по ссылке</button>';
+  const evening = mskHour() >= 18;
+  const special = ['home', 'vacation', 'sick', 'slack'].includes(st.presence.where);
+  let top = '';
+  if (evening && st.tomorrow && !st.tomorrow.noGang) top = stageTomorrow();
+  else if (st.night) top = `<div class="stage-head"><div><div class="stage-hi">${stageHello()}</div><h2>Офисы засыпают</h2><p class="stage-sub">Утром отметься снова — увидишь, кто из своих рядом.</p></div>${homeArt('moon', 72, 'bob')}</div>`;
+  else if (st.checkin) {
+    const here = (ps || []).filter((r) => r.where === 'office' && r.office === st.checkin.office).length;
+    top = `<div class="stage-head in"><div><div class="stage-hi">Ты в офисе · с ${esc(st.checkin.since || '')}</div><h2>${esc(st.checkin.name)}</h2><p class="stage-sub">${here ? `Своих рядом: <em>${here}</em>` : 'Из своих тут пока никого — позови'}</p></div>${homeArt('office', 72, 'bob')}</div>
+      <div class="stage-alt"><button class="alt" data-act="open" data-v="office">Сменить офис</button><button class="alt" data-act="checkout">${meG('Ушёл', 'Ушла')}</button></div>`;
+  } else if (special) {
+    const o = primaryOffice();
+    top = o ? `<div class="stage-alt"><button class="alt" data-act="checkin" data-v="${esc(o.id)}">${homeArt('office', 20)}Всё-таки в офисе — ${esc(o.name)}</button></div>` : '';
+  } else {
+    top = `<div class="stage-head"><div><div class="stage-hi">${stageHello()}</div><h2>Где ты сегодня?</h2></div>${homeArt(mskHour() < 12 ? 'sun' : 'wave', 64, 'bob')}</div>${stageChoices()}`;
+  }
+  let people = '';
+  if (!ps) people = '<p class="stage-sub">Загружаем своих…</p>';
+  else if (!ps.length) people = `<div class="stage-empty">${art('friends', 72)}<p><b>Своих пока нет.</b> Отправь ссылку тем, с кем обедаешь и пьёшь кофе, — увидишь, кто сегодня в офисе.</p>${invite}</div>`;
+  else {
+    const nIn = ps.filter((p) => p.where === 'office').length, nHome = ps.filter((p) => p.where === 'home').length;
+    const nMute = ps.filter((p) => !['office', 'home', 'vacation', 'sick'].includes(p.where)).length;
+    const open = !!(S.pgOpen || {}).all;
+    const showFaces = !(evening && st.tomorrow && !st.tomorrow.noGang);
+    people = `${showFaces ? `<div class="stage-count"><span class="${nIn ? 'hot' : ''}"><b>${nIn}</b> в офисе</span><span><b>${nHome}</b> дома</span><span><b>${nMute}</b> ${plural(nMute, 'молчит', 'молчат', 'молчат')}</span></div>${faceRow(ps)}` : ''}
+      <div class="stage-foot"><button class="linkbtn" data-act="pg-toggle" data-v="all" aria-expanded="${open}">${open ? 'Свернуть список' : `Все свои · ${ps.length}`}</button>${invite}</div>
+      ${open ? `<div class="stage-full">${renderPeopleFull()}</div>` : ''}`;
+  }
+  const mood = evening || st.night ? 'eve' : mskHour() < 12 ? 'morn' : 'day';
+  return `${renderToday()}<section class="stage stage-${mood}" aria-label="Свои сегодня">${top}${people}</section>`;
+}
 function mskHour() { return Number(String((S.state && S.state.msk) || '12:00').slice(0, 2)); }
 // Свои — сжато: до 18:00 — кто сейчас в офисе, после — кто будет завтра. Полный список раскрывается кнопкой
 function renderPeople() {
@@ -2544,23 +2622,24 @@ function renderNear() {
   const aboutCard = S.me.newbie3 && !store.get('aboutSeen') ? `<button class="linkbtn about-link" data-act="open" data-v="about">Что такое Этаж? За 30 секунд →</button>` : '';
   const pr = S.me.look.prank && S.me.look.prank.until > Date.now() ? S.me.look.prank : null;
   const prankStrip = pr ? `<div class="prank-strip">${avatar(S.me.look, 34)}<span class="grow"><b>${esc(pr.from)} тебя ${pr.f ? 'разыграла' : 'разыграл'}</b><span class="small">${{ coffee: 'Кофе на одежде', sticker: 'Стикер на спине', mustache: 'Усы маркером' }[pr.k] || 'Розыгрыш'} — до конца дня</span></span></div>` : '';
+  const first = !S.homeSeen; S.homeSeen = true;
+  const wrap = (html) => `<div class="home ${first ? 'home-in' : ''}">${html}</div>`;
   if (!S.me.gangs.length) {
     const ev = renderGEvents().trim();
-    return `${prankStrip}${renderStatusBlock()}${aboutCard}${renderPushNudge()}${lifeGroup('Свои')}${renderPeople()}
-      ${(S.people || []).length ? `${lifeGroup('Позвать своих')}<section class="qcalls"><button class="qcall" style="--c:#B45309" data-act="respect-pick">\uE000hand\uE001Респект</button></section>` : ''}
+    return wrap(`${prankStrip}${renderStage()}${aboutCard}${renderPushNudge()}
+      ${(S.people || []).length ? `<section class="qcalls one"><button class="qcall" style="--c:#B45309" data-act="respect-pick">handРеспект</button></section>` : ''}
       ${lifeGroup('Впереди', '<button class="linkbtn life-add" data-act="gev-new">+ Событие</button>')}<section class="card ahead gevents">${ev || '<p class="small ahead-empty">Пока ничего не запланировано. Встреча, день рождения, поход в бар — заведи событие, соберём, кто идёт.</p>'}</section>
-      ${lifeGroup('Общее')}${renderLifeTiles(null, null)}${renderAdvent(true)}`;
+      ${lifeGroup('Общее')}${renderLifeTiles(null, null)}${renderAdvent(true)}`);
   }
   const G = renderGang();
-  if (!G || G.loading) return `${prankStrip}${renderStatusBlock()}${G ? G.loading : ''}`;
-  return `${prankStrip}
-    ${renderStatusBlock()}${aboutCard}${renderPushNudge()}
+  if (!G || G.loading) return wrap(`${prankStrip}${renderStage()}${G ? G.loading : ''}`);
+  return wrap(`${prankStrip}
+    ${renderStage()}${aboutCard}${renderPushNudge()}
+    ${renderQuickCalls()}
     ${G.now}
-    ${lifeGroup('Свои')}${renderPeople()}
-    ${lifeGroup('Позвать своих')}${renderQuickCalls()}
     ${lifeGroup('Впереди', '<button class="linkbtn life-add" data-act="gev-new">+ Событие</button>')}${G.ahead}
     ${lifeGroup('Общее')}${G.tiles}
-    ${renderAdvent(true)}`;
+    ${renderAdvent(true)}`);
 }
 // Доска делится по тому, кому объявление: всем (офис, весь Этаж) — на «Рядом», пока оно живое; своим — в «Жизни» банды
 const boardItems = (gangId) => ((S.board && S.board.items) || [])
@@ -3331,10 +3410,11 @@ function renderOffice() {
 function renderQuickCalls() {
   if (!S.me.gangs.length) return '';
   const gang = S.activeGang || S.me.gangs[0].id;
-  const items = [['coffee', 'На кофе', '#8B5A2B', '#5E3B1A'], ['lunch', 'На обед', '#1F7A3A', '#155C2B'], ['where', 'Ты где?', '#0E7490', '#0A5468']];
+  const items = [['coffee', 'На кофе', '#8B5A2B'], ['lunch', 'На обед', '#1F7A3A'], ['where', 'Ты где?', '#0E7490']];
+  const sent = S.callSent && Date.now() - S.callSent.at < 120e3 ? S.callSent.kind : '';
   return `<section class="qcalls" aria-label="Быстрые зовы своим">
-    ${items.map(([k, label, bg, shade]) => `<button class="qcall" style="--c:${bg}" data-act="call-open" data-kind="${k}" data-gang="${gang}">${art({ coffee: 'coffee', lunch: 'lunch', where: 'pin' }[k], 34)}${label}</button>`).join('')}
-    <button class="qcall" style="--c:#B45309" data-act="respect-pick">handРеспект</button>
+    ${items.map(([k, label, bg], n) => `<button class="qcall ${sent === k ? 'sent' : ''}" style="--c:${bg};--i:${n}" data-act="call-open" data-kind="${k}" data-gang="${gang}">${art({ coffee: 'coffee', lunch: 'lunch', where: 'pin' }[k], 40)}<span>${sent === k ? 'Зов ушёл' : label}</span></button>`).join('')}
+    <button class="qcall" style="--c:#B45309;--i:3" data-act="respect-pick">hand<span>Респект</span></button>
   </section>`;
 }
 
@@ -3719,9 +3799,9 @@ function renderGEvent(e) {
   const ask = !e.past && !e.my;
   const head = `<button class="gev-strip" data-act="gev-toggle" data-id="${e.id}" aria-expanded="${open}">
     <span class="gev-date"><b>${w.dd}</b><span>${w.mon}</span><i>${w.wd}</i></span>
-    <span class="grow"><b class="gev-title">${e.icon && GEV_ICONS.includes(e.icon) ? gevArt(e.icon, 26) : gevIco(e.kind)} ${esc(e.title)}</b><span class="small">${line}</span>${ask ? '<span class="gev-ask">Ответь, идёшь ли</span>' : ''}</span>
+    <span class="grow"><b class="gev-title">${e.icon && GEV_ICONS.includes(e.icon) ? gevArt(e.icon, 26) : gevIco(e.kind)} ${esc(e.title)}</b><span class="small">${line}</span></span>
     <span class="pm" aria-hidden="true">${open ? '−' : '+'}</span></button>`;
-  if (!open) return `<section class="card gev-card ${e.past ? 'past' : ''} ${e.inDays === 0 ? 'today' : ''}">${head}</section>`;
+  if (!open) return `<section class="card gev-card ${e.past ? 'past' : ''} ${e.inDays === 0 ? 'today' : ''} ${ask ? 'ask' : ''}">${head}${ask ? `<div class="gev-quick"><button class="btn small" data-act="gev-rsvp" data-id="${e.id}" data-v="yes">Иду</button><button class="btn small ghost" data-act="gev-rsvp" data-id="${e.id}" data-v="maybe">Может быть</button><button class="btn small ghost" data-act="gev-rsvp" data-id="${e.id}" data-v="no">Не смогу</button></div>` : ''}</section>`;
   return `<section class="card gev-card open ${e.past ? 'past' : ''} ${e.inDays === 0 ? 'today' : ''}">${head}
     <div class="gev-body${unfold('gev' + e.id)}">
       ${e.guest ? `<div class="gev-joint">${e.host.id === S.activeGang ? `вместе с бандой «${esc(e.guest.name)}»` : `зовёт банда «${esc(e.host.name)}»`}</div>` : ''}
@@ -7472,6 +7552,7 @@ const actions = {
     }
     const r = await post(`/api/gangs/${c.gang}/messages`, { type: 'call', kind: c.kind, to: c.to, opt: c.opt, text: c.text });
     S.sheet = null;
+    S.callSent = { kind: c.kind, at: Date.now() }; setTimeout(() => { if (S.tab === 'near' && !S.sheet) render(); }, 121e3);
     toast(r.near === 0 ? 'Из своих в этом офисе сейчас никого. Позови кого-то лично' : r.near ? `Зов ушёл в личку своим в этом офисе: ${r.near}` : r.quiet ? 'Зов ушёл в личку. Сейчас тихие часы — пуш может не прийти' : 'Зов ушёл каждому в личку — ответят там же');
     await loadGang(); if (inGangChat()) markSeen('chat');
   }),
