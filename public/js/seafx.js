@@ -116,9 +116,9 @@ function splash(c) {
   const s = c.s;
   add({ k: 'glow', x: c.cx, y: c.cy, r: s * 0.9, life: 0.22, col: '200,230,255', a: 0.5 });
   // столб: плотный у воды, выше — рассыпается в пыль и опадает
-  for (let i = 0; i < 16; i++) {
-    const up = rnd(2.4, 5.2) * s, side = rnd(-0.45, 0.45) * s;
-    puff('mist', { x: c.cx + rnd(-0.12, 0.12) * s, y: c.cy, vx: side, vy: -up, g: 9.5 * s, r: rnd(0.14, 0.3) * s, grow: rnd(0.1, 0.35) * s, life: rnd(0.55, 0.95), a: 0.9, delay: i * 0.006 });
+  for (let i = 0; i < 24; i++) {
+    const up = rnd(3, 6.4) * s, side = rnd(-0.5, 0.5) * s;
+    puff('mist', { x: c.cx + rnd(-0.14, 0.14) * s, y: c.cy, vx: side, vy: -up, g: 10 * s, r: rnd(0.2, 0.4) * s, grow: rnd(0.15, 0.4) * s, life: rnd(0.6, 1.05), a: 1, delay: i * 0.006 });
   }
   for (let i = 0; i < 16; i++) {
     const a = rnd(-Math.PI * 0.93, -Math.PI * 0.07); const v = rnd(60, 210) * (s / 30);
@@ -152,18 +152,40 @@ function boom(c, power0 = 1) {
   }
 }
 
-// Снаряд летит по дуге: вспышка у стрелка, тень бежит по воде, за снарядом тянется дымок.
-// Свой — снизу экрана, чужой — сверху. Долетает за FLIGHT секунд — тогда и взрыв
-const FLIGHT = 0.34;
-function tracer(c, mine) {
-  const fromY = mine ? window.innerHeight - 30 : 30;
-  const fromX = c.cx + rnd(-90, 90);
-  add({ k: 'glow', x: fromX, y: fromY, r: 46, life: 0.16, col: '255,230,170', a: 0.9 });
-  add({ k: 'shell', x: fromX, y: fromY, x0: fromX, y0: fromY, tx: c.cx, ty: c.cy, h: Math.min(150, Math.abs(c.cy - fromY) * 0.3 + 40), s: c.s, life: FLIGHT });
+// Снаряд летит по дуге. Свой — от моего флота (маленькое поле внизу), чужой — из-за верхнего края экрана.
+// У стрелка — дульная вспышка и клуб дыма, под снарядом по воде бежит тень, за ним тянется огненный след и дымок.
+// FLIGHT — полёт чужого снаряда; свой летит дольше (FLIGHT_MS): его запускает нажатие, а исход показывается, когда он долетит
+const FLIGHT = 0.5;
+export const FLIGHT_MS = 720;
+function tracer(c, mine, life = FLIGHT) {
+  let fromX = c.cx + rnd(-60, 60), fromY = mine ? window.innerHeight - 24 : -20;
+  if (mine) {
+    const mb = document.querySelector('.b-stage.play .b-mini-board .board');
+    if (mb) { const r = mb.getBoundingClientRect(); if (r.top > c.cy + 40) { fromX = r.left + r.width * rnd(0.3, 0.7); fromY = r.top + r.height * 0.35; } }
+    // дульная вспышка, сноп искр вперёд и клуб порохового дыма
+    add({ k: 'glow', x: fromX, y: fromY, r: 70, life: 0.2, col: '255,232,170', a: 1 });
+    for (let i = 0; i < 9; i++) puff('fire', { x: fromX, y: fromY, vx: rnd(-90, 90), vy: -rnd(120, 420), drag: 5, r: rnd(7, 13), grow: -6, life: rnd(0.16, 0.34), a: 1, add: true });
+    for (let i = 0; i < 6; i++) puff('smoke', { x: fromX + rnd(-8, 8), y: fromY + rnd(-6, 6), vx: rnd(-30, 30) + wind(30), vy: -rnd(20, 70), drag: 1.5, r: rnd(8, 12), grow: rnd(18, 30), life: rnd(0.7, 1.2), a: 0.4, delay: rnd(0, 0.1) });
+    for (let i = 0; i < 8; i++) add({ k: 'spark', x: fromX, y: fromY, vx: rnd(-120, 120), vy: -rnd(160, 420), g: 500, drag: 2.4, life: rnd(0.25, 0.5), w: rnd(1, 2) });
+  }
+  const dist = Math.hypot(c.cx - fromX, c.cy - fromY);
+  add({ k: 'shell', x: fromX, y: fromY, x0: fromX, y0: fromY, tx: c.cx, ty: c.cy, h: Math.min(260, dist * 0.42 + 50), s: Math.max(22, c.s), life });
+}
+// Мой залп: снаряд уходит к клетке сразу по нажатию. Возвращает, сколько миллисекунд он летит, — экран боя
+// показывает исход выстрела, когда снаряд долетел, и тогда взрыв или всплеск идут уже без второго снаряда
+let flown = null;
+export function seaFxVolley(el) {
+  if (!el || !el.getBoundingClientRect) return 0;
+  ensure(); active = true;
+  const r = el.getBoundingClientRect();
+  tracer({ cx: r.left + r.width / 2, cy: r.top + r.height / 2, s: r.width }, true, FLIGHT_MS / 1000);
+  flown = { key: `o:${el.dataset.x},${el.dataset.y}`, until: performance.now() + FLIGHT_MS + 2500 };
+  kick();
+  return FLIGHT_MS;
 }
 
 function shake(level, quiet) {
-  if (still()) return;
+  if (still() && level === 2) level = 1;
   const b = document.body;
   b.classList.remove('fx-shake-s', 'fx-shake-l');
   void b.offsetWidth;
@@ -197,13 +219,18 @@ function impact(pre, x, y) {
   // Мини-карта (клетка меньше 16 px): полный взрыв закрыл бы её целиком — только вспышка, кольцо и лёгкая тряска
   if (c.s < 16) {
     const hit = !cls.contains('miss');
+    // чужой снаряд приходит из-за верхнего края — на маленьком поле тоже видно, откуда прилетело
+    tracer(c, mine, 0.42);
+    later(420, () => {
     add({ k: 'glow', x: c.cx, y: c.cy, r: c.s * (hit ? 2.2 : 1.4), life: 0.25, col: hit ? '255,214,150' : '220,240,255', a: 0.8 });
     add({ k: 'ring', x: c.cx, y: c.cy, r: c.s * 0.2, vr: c.s * 5, life: 0.4, w: 1.6, col: hit ? '255,214,150' : '220,240,255' });
     if (hit) shake(cls.contains('sunk') ? 2 : 1);
+    });
     return;
   }
-  tracer(c, mine);
-  later(FLIGHT * 1000, () => {
+  const landed = flown && flown.key === `${pre}:${x},${y}` && performance.now() < flown.until;
+  if (landed) flown = null; else tracer(c, mine);
+  later(landed ? 0 : FLIGHT * 1000, () => {
     const c2 = cellAt(pre, x, y) || c;
     if (cls.contains('miss')) { splash(c2); return; }
     if (cls.contains('sunk')) {
@@ -444,17 +471,22 @@ function frame(now) {
         break;
       }
       case 'shell': {
-        // по земле — прямая, над землёй — парабола; снаряд крупнее в верхней точке, тень под ним бежит по воде
-        const gx = p.x0 + (p.tx - p.x0) * u - sx, gy = p.y0 + (p.ty - p.y0) * u - sy, z = Math.sin(u * Math.PI), py = gy - p.h * z;
-        ctx.fillStyle = `rgba(0,14,40,${0.28 * (1 - z * 0.5)})`; ctx.beginPath(); ctx.ellipse(gx, gy, 5 + z * 3, 2.4 + z, 0, 0, TAU); ctx.fill();
-        const r2 = (2.6 + z * 2.6) * Math.max(1, p.s / 30), ang = Math.atan2((p.ty - p.y0) - p.h * Math.cos(u * Math.PI) * Math.PI, p.tx - p.x0);
+        // по воде — прямая, над водой — парабола; в верхней точке снаряд крупнее. Тень бежит по воде, хвост горит
+        const at = (q) => { const z = Math.sin(q * Math.PI); return [p.x0 + (p.tx - p.x0) * q - sx, p.y0 + (p.ty - p.y0) * q - sy - p.h * z, z]; };
+        const [hx, hy, z] = at(u), [bx, by] = at(Math.max(0, u - 0.14)), [b2x, b2y] = at(Math.max(0, u - 0.05));
+        const gy = p.y0 + (p.ty - p.y0) * u - sy;
+        ctx.fillStyle = `rgba(0,14,40,${0.3 * (1 - z * 0.6)})`; ctx.beginPath(); ctx.ellipse(hx, gy, 6 + z * 5, 2.6 + z * 1.6, 0, 0, TAU); ctx.fill();
+        const r2 = (3.4 + z * 3.2) * Math.max(1, p.s / 30), ang = Math.atan2(hy - b2y, hx - b2x);
         ctx.globalCompositeOperation = 'lighter';
-        const g = ctx.createRadialGradient(gx, py, 0, gx, py, r2 * 4); g.addColorStop(0, 'rgba(255,236,170,.75)'); g.addColorStop(1, 'rgba(255,170,60,0)');
-        ctx.fillStyle = g; ctx.beginPath(); ctx.arc(gx, py, r2 * 4, 0, TAU); ctx.fill();
+        const tail = ctx.createLinearGradient(bx, by, hx, hy); tail.addColorStop(0, 'rgba(255,150,40,0)'); tail.addColorStop(1, 'rgba(255,236,170,.95)');
+        ctx.strokeStyle = tail; ctx.lineWidth = r2 * 1.5; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(bx, by); ctx.lineTo(hx, hy); ctx.stroke();
+        const g = ctx.createRadialGradient(hx, hy, 0, hx, hy, r2 * 5); g.addColorStop(0, 'rgba(255,236,170,.8)'); g.addColorStop(1, 'rgba(255,150,40,0)');
+        ctx.fillStyle = g; ctx.beginPath(); ctx.arc(hx, hy, r2 * 5, 0, TAU); ctx.fill();
         ctx.globalCompositeOperation = 'source-over';
-        ctx.save(); ctx.translate(gx, py); ctx.rotate(ang); ctx.fillStyle = '#2A2F3E'; ctx.beginPath(); ctx.ellipse(0, 0, r2 * 1.7, r2, 0, 0, TAU); ctx.fill();
-        ctx.fillStyle = '#FFE9A8'; ctx.beginPath(); ctx.ellipse(r2 * 0.9, 0, r2 * 0.6, r2 * 0.55, 0, 0, TAU); ctx.fill(); ctx.restore();
-        addLate({ k: 'smoke', x: gx + sx, y: py + sy, vx: rnd(-6, 6), vy: rnd(-6, 6), r: r2 * 0.9, grow: r2 * 2.4, life: rnd(0.3, 0.5), soft: true });
+        ctx.save(); ctx.translate(hx, hy); ctx.rotate(ang); ctx.fillStyle = '#1F2430'; ctx.beginPath(); ctx.ellipse(0, 0, r2 * 1.8, r2 * 0.95, 0, 0, TAU); ctx.fill();
+        ctx.fillStyle = '#FFE9A8'; ctx.beginPath(); ctx.ellipse(r2 * 1.0, 0, r2 * 0.6, r2 * 0.55, 0, 0, TAU); ctx.fill(); ctx.restore();
+        addLate({ k: 'puff', kind: 'smoke', x: hx + sx, y: hy + sy, vx: rnd(-8, 8), vy: rnd(-8, 8), r: r2 * 0.9, grow: r2 * 2.6, life: rnd(0.35, 0.6), a: 0.3 });
+        if (R() < 0.6) addLate({ k: 'puff', kind: 'fire', x: bx + sx, y: by + sy, vx: rnd(-10, 10), vy: rnd(-10, 10), r: r2 * 0.8, grow: -r2 * 0.5, life: rnd(0.12, 0.25), a: 0.8, add: true });
         break;
       }
       case 'glint': {

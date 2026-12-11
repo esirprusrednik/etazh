@@ -4,7 +4,7 @@ import { GUIDE } from './guide.js';
 import { SHIP_DEFS } from './ships.js';
 import { DUEL_DEFS, SIDE, handSvg, handDuo, dieSvg, tttMark, tttLine, confetti, raincloud } from './duelart.js';
 import * as PR from './practice.js';
-import { seaFxSync } from './seafx.js';
+import { seaFxSync, seaFxVolley } from './seafx.js';
 import { crestSvg, crestOf, autoCrest, randomCrest, CREST_PARTS, TINCTURES, TINCTURE_NAMES, DIV_NAMES, CHARGE_NAMES, TOP_NAMES } from './crest.js';
 
 const $ = (sel) => document.querySelector(sel);
@@ -5203,11 +5203,14 @@ function renderSeaDay() {
   return `<div class="b-stage play daily ${seaTheme()}" data-wx="${seaWeather('d' + d.day)}">${SHIP_DEFS}${head}${sea}
     <div class="sd-box sd-dock"><div class="sd-cap">${d.players ? `Сегодня потопили: ${d.players}. ` : ''}Свои — меньше выстрелов, выше место</div>${table}</div></div>`;
 }
+// Залп: снаряд уходит к клетке сразу по нажатию, а исход выстрела показываем, когда он долетит
+function volley(el) { sfx('swish'); const ms = seaFxVolley(el); return new Promise((res) => setTimeout(res, ms)); }
 async function dailyShoot(el) {
   if (S.bBusy) return; S.bBusy = true;
   try {
     const before = new Set(S.seaDay.shots.map((t) => `o:${t.x},${t.y}`));
-    const r = await post('/api/sea-daily/shoot', { x: Number(el.dataset.x), y: Number(el.dataset.y) });
+    const fly = volley(el);
+    const [r] = await Promise.all([post('/api/sea-daily/shoot', { x: Number(el.dataset.x), y: Number(el.dataset.y) }), fly]);
     S.seaDay = r.view;
     S.bFresh = new Set(r.view.shots.map((t) => `o:${t.x},${t.y}`).filter((k) => !before.has(k))); S.bFreshUntil = Date.now() + 1400;
     const t = { miss: 'Мимо', hit: `${meG('Попал', 'Попала')}!`, sunk: `${meG('Потопил', 'Потопила')}!` }[r.result];
@@ -7697,9 +7700,10 @@ const actions = {
     if (S.daily) return dailyShoot(el);
     if (prSea() && S.practice.server) {
       const P = S.practice; if (S.bBusy) return; S.bBusy = true;
+      const fly = volley(el);
       run(async () => {
         try {
-          const r = await post(`/api/botgame/${P.id}/move`, { x: Number(el.dataset.x), y: Number(el.dataset.y) });
+          const [r] = await Promise.all([post(`/api/botgame/${P.id}/move`, { x: Number(el.dataset.x), y: Number(el.dataset.y) }), fly]);
           const v = r.steps[0], mine = v.last && v.last.mine ? v.last.r : 'miss';
           const t = { miss: meG('Промахнулся', 'Промахнулась'), hit: `${meG('Попал', 'Попала')}! Стреляй ещё`, sunk: `${meG('Потопил', 'Потопила')}! Стреляй ещё` }[mine];
           S.bShout = { text: v.status === 'done' ? 'Победа!' : t, cls: v.status === 'done' ? 'sunk' : mine, until: Date.now() + 1400, board: 'o' };
@@ -7711,8 +7715,10 @@ const actions = {
       return;
     }
     if (prSea()) {
-      const P = S.practice;
+      const P = S.practice; if (S.bFly) return; S.bFly = true;
+      const fly = volley(el).then(() => { S.bFly = false; });
       run(async () => {
+        await fly; if (S.practice !== P) return;
         const r = PR.seaShoot(P.st, Number(el.dataset.x), Number(el.dataset.y));
         if (P.st.status === 'done') prCount('win');
         setBattleView(PR.seaView(P.st, prScore('sea')));
@@ -7726,10 +7732,10 @@ const actions = {
       return;
     }
     if (S.bBusy) return; S.bBusy = true;
-
+    const fly = volley(el);
     run(async () => {
       try {
-        const r = await post(`/api/battle/${S.battle}/shoot`, { x: Number(el.dataset.x), y: Number(el.dataset.y) });
+        const [r] = await Promise.all([post(`/api/battle/${S.battle}/shoot`, { x: Number(el.dataset.x), y: Number(el.dataset.y) }), fly]);
         setBattleView(r.view);
         const t = { miss: meG('Промахнулся', 'Промахнулась'), hit: `${meG('Попал', 'Попала')}! Стреляй ещё`, sunk: `${meG('Потопил', 'Потопила')}! Стреляй ещё` }[r.result];
         S.bShout = { text: r.view.status === 'done' ? (r.beans ? `Победа! +${r.beans} зёрен` : 'Победа!') : t, cls: r.view.status === 'done' ? 'sunk' : r.result, until: Date.now() + 1400, board: 'o' };

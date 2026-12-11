@@ -3674,3 +3674,7 @@ button.poll.fold-row { flex-direction: row; align-items: center; gap: 10px; widt
 .b-stage.play .ship-spr.h, .b-stage.done .b-sea .ship-spr.h { transform: scaleY(1.28); }
 /* Прицел на наклонном поле: полосы строки и столбца шли бы мимо сходящихся клеток — остаются рамка клетки и лупа */
 .aim-layer .aim-row, .aim-layer .aim-col { display: none; }
+/* Гибель корабля: нос задирается, корпус уходит под воду */
+@keyframes b-sink { 0% { transform: translateY(-2px) scale(1.06); filter: brightness(2); opacity: 1; } 14% { transform: rotate(-9deg) scale(1.04); filter: brightness(1.3); }
+  40% { transform: translateY(1px) rotate(11deg); filter: none; opacity: 1; } 70% { transform: translateY(4px) rotate(7deg) scale(.96); opacity: .9; } 100% { transform: translateY(4px) rotate(2deg) scale(.97); opacity: .82; } }
+.ship-slot.spr.justsunk { animation-duration: 2.6s; }
