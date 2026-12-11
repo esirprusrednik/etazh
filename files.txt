@@ -53,6 +53,7 @@ public/sw.js
 scripts/backup.sh
 scripts/gen-secrets.js
 scripts/install.sh
+scripts/purge-companies.js
 scripts/rename-gang.js
 scripts/set-nick.js
 server/advent.js

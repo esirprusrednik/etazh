@@ -449,7 +449,7 @@ function startServer(day, extra = {}) {
     });
   } finally { su.stop(); }
   // Компании: МТС и Роснефть живут рядом, но банды, офисы и лента — свои
-  const sc = startServer('2026-11-10');
+  const sc = startServer('2026-11-10', { ETAZH_TEST_COMPANIES: JSON.stringify({ rosneft: { name: 'Роснефть', domains: ['rosneft.ru'], office: { id: 'sof', name: 'Софийка' } } }) });
   try {
     await sc.ready;
     await step('компании: Роснефть входит по @rosneft.ru, видит только Софийку и свои банды', async () => {

@@ -36,8 +36,11 @@ function openDb(file) {
     db.prepare(`UPDATE gangs SET area = NULL WHERE area IN (${OLD_GANG_AREAS.map(() => '?').join(',')})`).run(...OLD_GANG_AREAS);
   }
   seed(db);
-  // Офис Роснефти
-  db.prepare("INSERT OR IGNORE INTO offices (id, name, seats, share_p, lunch_w, color, sort, company) VALUES ('sof', 'Софийка', 250, 0.3, 25, '#F4C430', 10, 'rosneft')").run();
+  // Офисы тестовых компаний (см. ETAZH_TEST_COMPANIES в catalog.js). В бою других компаний, кроме МТС, нет
+  const { COMPANIES } = require('./catalog');
+  for (const [id, c] of Object.entries(COMPANIES)) {
+    if (c.office) db.prepare("INSERT OR IGNORE INTO offices (id, name, seats, share_p, lunch_w, color, sort, company) VALUES (?, ?, 250, 0.3, 25, '#F4C430', 10, ?)").run(c.office.id, c.office.name, id);
+  }
   return db;
 }
 

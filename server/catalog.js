@@ -36,9 +36,10 @@ const SIGNALS = {
 // Компании: вход — с рабочей почты своего домена. Банды, Лига, доска, «Кто знает?» и лента — внутри своей компании,
 // своими и личкой можно дружить через компании
 const COMPANIES = {
-  mts: { name: 'МТС', domains: ['mts.ru'] },
-  rosneft: { name: 'Роснефть', domains: ['rosneft.ru'] }
+  mts: { name: 'МТС', domains: ['mts.ru'] }
 };
+// Вторая компания нужна только тестам (проверяют, что компании не видят друг друга). В бою переменная не задана
+if (process.env.ETAZH_TEST_COMPANIES) { try { Object.assign(COMPANIES, JSON.parse(process.env.ETAZH_TEST_COMPANIES)); } catch {} }
 
 const SHOP = [
   { id: 'st_night', kind: 'status', name: 'Салага', price: 30 },
