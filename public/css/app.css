@@ -3638,3 +3638,39 @@ button.poll.fold-row { flex-direction: row; align-items: center; gap: 10px; widt
 .btn.sticky-cta { position: sticky; bottom: 4px; z-index: 3; min-height: 54px; box-shadow: 0 0 0 8px var(--card), 0 -14px 18px 6px var(--card); }
 @media (prefers-reduced-motion: reduce) { .ghero > .art, .ghero > img, .home-in .gtile, .faces.skel .face-ava, .faces.skel b { animation: none !important; } }
 .gtile:last-child:nth-child(odd) { grid-column: 1 / -1; min-height: 112px; }
+
+/* ===== Морской бой: наклонённое поле и объёмные корабли ===== */
+/* Поле лежит как стол, на который смотришь сверху под углом. Расстановка остаётся плоской: там корабли таскают пальцем */
+.b-stage.play .b-sea > .board-wrap, .b-stage.done .b-sea > .board-wrap { perspective: 780px; perspective-origin: 50% 20%; }
+.b-stage.play .b-mini-board .board-wrap { perspective: 420px; perspective-origin: 50% 20%; }
+.b-stage.play .board, .b-stage.done .b-sea .board { --tilt: rotateX(27deg); transform: var(--tilt); transform-origin: 50% 100%; }
+.b-stage.play .b-sea > .board-wrap::after { transform: rotateX(27deg); transform-origin: 50% 100%; }
+/* Дальний край уходит в дымку, ближний — темнее: глубина без лишних деталей */
+.b-stage.play .board::before, .b-stage.done .b-sea .board::before { content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; z-index: 1;
+  background: linear-gradient(180deg, rgba(190,225,255,.22) 0%, rgba(190,225,255,0) 34%, rgba(2,10,34,0) 62%, rgba(2,10,34,.28) 100%); }
+@keyframes b-arm { 0% { transform: var(--tilt, none) scale(.985); } 60% { transform: var(--tilt, none) scale(1.008); } 100% { transform: var(--tilt, none); } }
+/* Борт: жёсткая тень без размытия под картинкой читается как высота корпуса, мягкая — как тень на воде */
+.ship-spr { filter: drop-shadow(0 1.5px 0 #10161f) drop-shadow(0 1.5px 0 #0a0f16) drop-shadow(0 5px 4px rgba(0,10,34,.5)) brightness(1.12) contrast(1.05); }
+.ship-slot.spr.ghost .ship-spr { opacity: .6; filter: grayscale(.5) drop-shadow(0 2px 2px rgba(0,12,40,.3)); }
+/* Кильватерная пена вдоль борта вместо круглого ореола */
+.b-stage .ship-slot.spr.ok::before { inset: 18% -3%; border-radius: 50%; background: radial-gradient(closest-side, rgba(255,255,255,0) 62%, rgba(225,242,255,.2) 80%, rgba(255,255,255,0) 100%); }
+/* Потопленный: кренится, проседает и остаётся под водой — тёмный, синеватый, без борта */
+@keyframes b-sink { 0% { transform: translateY(-2px) scale(1.05); filter: brightness(1.9); opacity: 1; } 22% { transform: rotate(-6deg) scale(1.03); filter: brightness(1.2); }
+  55% { transform: translateY(2px) rotate(5deg); opacity: 1; } 100% { transform: translateY(4px) rotate(2deg) scale(.97); filter: none; opacity: .82; } }
+.ship-slot.spr.justsunk { animation-duration: 1.9s; }
+.ship-slot.spr.sunk { opacity: .82; }
+.ship-slot.spr.sunk .ship-spr { filter: brightness(.62) saturate(.55) sepia(.25) hue-rotate(170deg) drop-shadow(0 2px 5px rgba(0,6,24,.7)); }
+@keyframes ship-sink { from { transform: translateY(3px) rotate(1.2deg) scale(.97); } to { transform: translateY(4.5px) rotate(2.6deg) scale(.97); } }
+/* Клетки под потопленным — тёмная вода, а не рыжая плитка; попадание — тлеющая точка */
+.bc.sunk { background: rgba(3,10,30,.5) !important; box-shadow: inset 0 0 0 1px rgba(255,255,255,.04); }
+.bc.sunk::after { display: none; }
+.scorch { background: radial-gradient(circle, rgba(6,4,4,.9) 0 22%, rgba(30,16,10,.6) 46%, transparent 72%); }
+@media (prefers-reduced-motion: reduce) { .ship-slot.spr.justsunk { animation: none !important; } }
+.b-stage.play .b-mini-board .board-wrap { perspective: 720px; }
+/* Попадание по чужому кораблю, пока он на плаву: обугленная пробоина с тлеющим краем, а не оранжевый шар */
+.ship-slot.boom .crater { inset: 14%; background: radial-gradient(circle, rgba(4,3,3,.95) 0 26%, rgba(120,40,10,.75) 40%, rgba(255,140,40,.35) 52%, transparent 70%); }
+@keyframes ember { from { filter: brightness(.8); transform: scale(.96); } to { filter: brightness(1.3); transform: scale(1.02); } }
+/* Горизонтальные корабли на наклонном поле сплющивает — возвращаем им высоту */
+.b-stage.play .ship-spr.h, .b-stage.done .b-sea .ship-spr.h { transform: scaleY(1.28); }
+/* Прицел на наклонном поле: полосы строки и столбца шли бы мимо сходящихся клеток — остаются рамка клетки и лупа */
+.aim-layer .aim-row, .aim-layer .aim-col { display: none; }
