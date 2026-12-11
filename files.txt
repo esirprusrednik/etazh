@@ -192,6 +192,9 @@ public/art/climb/girl.mp4
 public/art/climb/girl.webp
 public/art/sea_buoy.webp
 public/art/ship.webp
+public/art/sea/boom.webp
+public/art/sea/splash.webp
+public/art/sea/water.webp
 public/art/ships/s1h.webp
 public/art/ships/s1hw.webp
 public/art/ships/s1v.webp

@@ -1,4 +1,4 @@
-// Эффекты морского боя: взрывы, всплески, огонь, дым, тряска и вспышки. Всё рисуется частицами, без готовых картинок.
+// Эффекты морского боя: взрывы, всплески, огонь, дым, тряска и вспышки. Почти всё рисуется частицами; взрыв и столб воды — раскадровки.
 // Экран боя перерисовывается целиком (innerHTML) каждую секунду, поэтому эффекты живут отдельно — на одном холсте
 // поверх страницы, и перерисовка их не обрывает. Клетки находим по их месту на экране в момент выстрела.
 // Спокойный вариант (см. still ниже): огонь, дым, взрыв и всплеск видны, но без сильной тряски, вспышек во весь экран,
@@ -134,12 +134,27 @@ function rock(c, reach = 3.6) {
   }
 }
 
+// ---------- кадры: взрыв и столб воды ----------
+// Две раскадровки по 16 кадров с прозрачным фоном, соседние кадры перетекают друг в друга.
+// Не загрузились (нет сети, старый кэш) — эффект остаётся прежним, из одних частиц
+const SHEET = {};
+function sheet(name) {
+  if (SHEET[name]) return SHEET[name].ok ? SHEET[name].img : null;
+  const img = new Image(); const rec = (SHEET[name] = { img, ok: false });
+  img.onload = () => { rec.ok = true; };
+  img.src = `/art/sea/${name}.webp`;
+  return null;
+}
+// ax, ay — какая точка кадра ложится на (x, y): у взрыва середина, у всплеска — основание столба
+const flip = (name, o) => { const img = sheet(name); if (img) add({ k: 'flip', img, ...o }); return !!img; };
+
 // ---------- эффекты ----------
 function splash(c) {
   const s = c.s;
   add({ k: 'glow', x: c.cx, y: c.cy, r: s * 0.9, life: 0.22, col: '200,230,255', a: 0.5 });
   // столб: плотный у воды, выше — рассыпается в пыль и опадает
-  for (let i = 0; i < 24; i++) {
+  const col = flip('splash', { x: c.cx, y: c.cy, size: s * 5.4, ax: 0.5, ay: 0.86, life: 1.05, a: 1 });
+  for (let i = 0; i < (col ? 7 : 24); i++) {
     const up = rnd(3, 6.4) * s, side = rnd(-0.5, 0.5) * s;
     puff('mist', { x: c.cx + rnd(-0.14, 0.14) * s, y: c.cy, vx: side, vy: -up, g: 10 * s, r: rnd(0.2, 0.4) * s, grow: rnd(0.15, 0.4) * s, life: rnd(0.6, 1.05), a: 1, delay: i * 0.006 });
   }
@@ -163,7 +178,8 @@ function boom(c, power0 = 1) {
   add({ k: 'ring', x: c.cx, y: c.cy, r: s * 0.2, vr: s * 4.2, life: 0.4, w: 3, col: '255,214,150' });
   if (c.el) waves(c, 2.2 * power0, 2);
   // огненный шар: рвётся в стороны и сразу уходит вверх
-  for (let i = 0; i < Math.round(14 * power); i++) {
+  const ball = flip('boom', { x: c.cx, y: c.cy - s * 0.25, size: s * 4.4, ax: 0.5, ay: 0.5, life: 0.95, a: 1, vy: -s * 0.5, vx: 0 });
+  for (let i = 0; i < Math.round((ball ? 5 : 14) * power); i++) {
     const a = rnd(0, TAU), v = rnd(0.6, 2.6) * s;
     puff('fire', { x: c.cx + rnd(-0.1, 0.1) * s, y: c.cy + rnd(-0.1, 0.1) * s, vx: Math.cos(a) * v, vy: Math.sin(a) * v * 0.7 - 0.9 * s, drag: 3.4, r: rnd(0.32, 0.6) * s, grow: -0.25 * s, life: rnd(0.28, 0.6), a: 1, add: true });
   }
@@ -388,6 +404,15 @@ function frame(now) {
       p.x += p.vx * dt; p.y += p.vy * dt;
     }
     try { switch (p.k) {
+      case 'flip': {
+        const f = Math.min(15.999, u * 16), i = Math.floor(f), mix = f - i, fw = p.img.naturalWidth / 4;
+        const dx = x - p.size * p.ax, dy = y - p.size * p.ay, fade = u > 0.8 ? (1 - u) / 0.2 : 1;
+        ctx.globalAlpha = p.a * fade * (1 - mix);
+        ctx.drawImage(p.img, (i % 4) * fw, Math.floor(i / 4) * fw, fw, fw, dx, dy, p.size, p.size);
+        if (i < 15 && mix > 0.02) { ctx.globalAlpha = p.a * fade * mix; ctx.drawImage(p.img, ((i + 1) % 4) * fw, Math.floor((i + 1) / 4) * fw, fw, fw, dx, dy, p.size, p.size); }
+        ctx.globalAlpha = 1;
+        break;
+      }
       case 'puff': {
         // мягкое пятно: растёт или сжимается, гаснет к концу жизни; дым в начале проявляется, а не выскакивает
         const r = Math.max(0.5, p.r + (p.grow || 0) * u), ry = r * (p.tall || 1), wx2 = p.sway === undefined ? 0 : Math.sin(p.t * 13 + p.sway) * r * 0.35;
@@ -580,7 +605,7 @@ export function seaFxSync({ on, fresh, freshUntil, win }) {
     return;
   }
   ensure();
-  if (!active) { blob('fire'); blob('smoke'); blob('mist'); }
+  if (!active) { blob('fire'); blob('smoke'); blob('mist'); sheet('boom'); sheet('splash'); }
   active = true;
   if (fresh && fresh !== lastFresh && Date.now() < freshUntil) {
     lastFresh = fresh;
