@@ -112,6 +112,28 @@ function shipCells(pre, x, y) {
   return out;
 }
 
+// ---------- вода: волны, пена, качка ----------
+// Волна — не тонкий кружок, а гребень с тенью перед ним: расходится быстро и затухает, как круг от брошенного камня.
+// Смотрим на воду под углом, поэтому круг сплюснут. За край поля волна не выходит
+function waves(c, reach, n = 3) {
+  const b = c.el && c.el.parentElement ? c.el.parentElement.getBoundingClientRect() : null;
+  const clip = b ? { l: b.left + window.scrollX, t: b.top + window.scrollY, w: b.width, h: b.height } : null;
+  for (let i = 0; i < n; i++) add({ k: 'wave', x: c.cx, y: c.cy, R: reach * c.s * (1 - i * 0.2), w: Math.max(1.4, c.s * 0.11) * (1 - i * 0.22), life: 1.25 + i * 0.3, delay: i * 0.17, clip });
+}
+// Пена на месте падения: белое пятно расползается и тает
+const foam = (c, k = 1) => add({ k: 'foam', x: c.cx, y: c.cy, R: c.s * 0.95 * k, life: 2.2, delay: 0.25 });
+// Корабли рядом качает волной: чем ближе к месту падения, тем сильнее. Класс живёт до следующей перерисовки экрана — этого хватает
+function rock(c, reach = 3.6) {
+  if (still()) return;
+  for (const el of document.querySelectorAll('.b-stage .board .ship-slot.spr')) {
+    const r = el.getBoundingClientRect(), d = Math.hypot(r.left + r.width / 2 - c.cx, r.top + r.height / 2 - c.cy);
+    if (d > c.s * reach) continue;
+    el.style.setProperty('--rk', (1 - d / (c.s * reach)).toFixed(2));
+    el.style.setProperty('--rkd', Math.round(d / c.s * 70) + 'ms'); // волна доходит не сразу
+    el.classList.remove('rock'); void el.offsetWidth; el.classList.add('rock');
+  }
+}
+
 // ---------- эффекты ----------
 function splash(c) {
   const s = c.s;
@@ -125,15 +147,21 @@ function splash(c) {
     const a = rnd(-Math.PI * 0.93, -Math.PI * 0.07); const v = rnd(60, 210) * (s / 30);
     add({ k: 'drop', x: c.cx + rnd(-3, 3), y: c.cy, vx: Math.cos(a) * v * 0.6, vy: Math.sin(a) * v, g: 560 * (s / 30), life: rnd(0.45, 0.9), r: rnd(1, 2.4) * (s / 30) });
   }
-  // круги расходятся по воде, пена оседает
-  for (let i = 0; i < 3; i++) add({ k: 'ring', x: c.cx, y: c.cy, r: s * 0.15, vr: s * (1.5 - i * 0.3), life: 0.9 + i * 0.3, w: 1.8 - i * 0.4, col: '225,242,255', delay: 0.05 + i * 0.16 });
+  // корона: брызги разлетаются кольцом вокруг столба
+  for (let i = 0; i < 18; i++) {
+    const a = (i / 18) * TAU + rnd(-0.15, 0.15), v = rnd(1.6, 3) * s;
+    add({ k: 'drop', x: c.cx + Math.cos(a) * s * 0.2, y: c.cy + Math.sin(a) * s * 0.1, vx: Math.cos(a) * v, vy: Math.sin(a) * v * 0.5 - rnd(2.2, 3.6) * s, g: 13 * s, life: rnd(0.45, 0.75), r: rnd(1.2, 2.6) * (s / 30), delay: 0.03 });
+  }
+  // волны расходятся по воде, на месте падения остаётся пена
+  waves(c, 2.6); foam(c);
   for (let i = 0; i < 5; i++) puff('mist', { x: c.cx + rnd(-0.3, 0.3) * s, y: c.cy + rnd(-0.1, 0.12) * s, vx: rnd(-0.2, 0.2) * s, vy: 0, r: rnd(0.2, 0.3) * s, grow: 0.3 * s, life: rnd(0.9, 1.4), a: 0.4, delay: 0.3 });
 }
 
 function boom(c, power0 = 1) {
   const power = power0 * (still() ? 0.5 : 1), s = c.s * power0, k = c.s / 30;
-  add({ k: 'glow', x: c.cx, y: c.cy, r: s * 3, life: 0.2, col: '255,244,214', a: 0.95 });
+  add({ k: 'glow', x: c.cx, y: c.cy, r: s * 2.1, life: 0.18, col: '255,226,170', a: 0.8 });
   add({ k: 'ring', x: c.cx, y: c.cy, r: s * 0.2, vr: s * 4.2, life: 0.4, w: 3, col: '255,214,150' });
+  if (c.el) waves(c, 2.2 * power0, 2);
   // огненный шар: рвётся в стороны и сразу уходит вверх
   for (let i = 0; i < Math.round(14 * power); i++) {
     const a = rnd(0, TAU), v = rnd(0.6, 2.6) * s;
@@ -162,7 +190,7 @@ function tracer(c, mine, life = FLIGHT) {
   let fromX = c.cx + rnd(-60, 60), fromY = mine ? window.innerHeight - 24 : -20;
   if (mine) {
     const mb = document.querySelector('.b-stage.play .b-mini-board .board');
-    if (mb) { const r = mb.getBoundingClientRect(); if (r.top > c.cy + 40) { fromX = r.left + r.width * rnd(0.3, 0.7); fromY = r.top + r.height * 0.35; } }
+    if (mb) { const r = mb.getBoundingClientRect(); if (r.top > c.cy + 40) { fromX = r.left + r.width * rnd(0.3, 0.7); fromY = r.top + r.height * 0.35; } const box = mb.closest('.b-mini2') || mb; if (!still()) { box.classList.remove('recoil'); void box.offsetWidth; box.classList.add('recoil'); } }
     // дульная вспышка, сноп искр вперёд и клуб порохового дыма
     add({ k: 'glow', x: fromX, y: fromY, r: 70, life: 0.2, col: '255,232,170', a: 1 });
     for (let i = 0; i < 9; i++) puff('fire', { x: fromX, y: fromY, vx: rnd(-90, 90), vy: -rnd(120, 420), drag: 5, r: rnd(7, 13), grow: -6, life: rnd(0.16, 0.34), a: 1, add: true });
@@ -233,7 +261,8 @@ function impact(pre, x, y) {
   if (landed) flown = null; else tracer(c, mine);
   later(landed ? 0 : FLIGHT * 1000, () => {
     const c2 = cellAt(pre, x, y) || c;
-    if (cls.contains('miss')) { splash(c2); return; }
+    rock(c2, cls.contains('miss') ? 3 : 4.2);
+    if (cls.contains('miss')) { splash(c2); punch(); return; }
     if (cls.contains('sunk')) {
       const cells = shipCells(pre, x, y);
       boom(c2, 1.35); shake(2);
@@ -254,6 +283,7 @@ function impact(pre, x, y) {
           for (let i = 0; i < 4; i++) add({ k: 'drop', x: q.cx + rnd(-0.4, 0.4) * cs, y: q.cy, vx: rnd(-20, 20), vy: -rnd(40, 130), g: 340, life: rnd(0.4, 0.8), r: rnd(1.1, 2.2), col: '235,246,255', delay: rnd(0, 0.9) });
         }
         for (let i = 0; i < 3; i++) add({ k: 'ring', x: kx, y: ky, r: cs * 0.5, vr: cs * (3.4 - i * 0.8), life: 1.1 + i * 0.35, w: 2.2 - i * 0.5, col: '235,244,255', delay: 0.3 + i * 0.2 });
+        waves({ cx: kx, cy: ky, s: cs, el: pts[0].el }, 3.6 + cells.length * 0.3, 4); rock({ cx: kx, cy: ky, s: cs }, 6);
         if (cs >= 16) add({ k: 'slick', x: kx, y: ky, rx: cs * (0.5 + cells.length * 0.42), ry: cs * 0.42, life: 7, delay: 0.9 });
         later(430, () => shake(1, true));
       });
@@ -368,6 +398,30 @@ function frame(now) {
         ctx.drawImage(blob(p.kind), x - r + wx2, y - ry, r * 2, ry * 2);
         ctx.globalAlpha = 1;
         if (p.add) ctx.globalCompositeOperation = 'source-over';
+        break;
+      }
+      case 'wave': {
+        const e = 1 - (1 - u) * (1 - u), Rr = p.R * e, a = (1 - u) * Math.min(1, u * 12);
+        ctx.save();
+        if (p.clip) { ctx.beginPath(); ctx.rect(p.clip.l - sx, p.clip.t - sy, p.clip.w, p.clip.h); ctx.clip(); }
+        // тень перед гребнем — волна читается как выпуклость, а не как линия
+        ctx.strokeStyle = `rgba(0,16,52,${0.34 * a})`; ctx.lineWidth = p.w * 2.4;
+        ctx.beginPath(); ctx.ellipse(x, y + p.w * 0.9, Rr + p.w, (Rr + p.w) * 0.52, 0, 0, TAU); ctx.stroke();
+        // гребень
+        ctx.strokeStyle = `rgba(232,246,255,${0.9 * a})`; ctx.lineWidth = p.w * (1 - u * 0.45);
+        ctx.beginPath(); ctx.ellipse(x, y, Rr, Rr * 0.52, 0, 0, TAU); ctx.stroke();
+        // ближняя к нам дуга ярче: на неё падает свет
+        ctx.strokeStyle = `rgba(255,255,255,${0.75 * a})`; ctx.lineWidth = p.w * 0.6;
+        ctx.beginPath(); ctx.ellipse(x, y - p.w * 0.25, Rr, Rr * 0.52, 0, Math.PI * 0.12, Math.PI * 0.88); ctx.stroke();
+        ctx.restore();
+        break;
+      }
+      case 'foam': {
+        const Rr = p.R * (0.35 + 0.65 * (1 - (1 - u) * (1 - u))), a = 0.5 * Math.min(1, u * 8) * (1 - u);
+        const g = ctx.createRadialGradient(x, y, 0, x, y, Rr);
+        g.addColorStop(0, `rgba(244,251,255,${a})`); g.addColorStop(0.7, `rgba(226,243,255,${a * 0.6})`); g.addColorStop(1, 'rgba(226,243,255,0)');
+        ctx.save(); ctx.translate(x, y); ctx.scale(1, 0.52); ctx.translate(-x, -y);
+        ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, Rr, 0, TAU); ctx.fill(); ctx.restore();
         break;
       }
       case 'slick': {
