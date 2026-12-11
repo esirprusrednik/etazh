@@ -6,7 +6,9 @@ COPY server ./server
 COPY public ./public
 COPY scripts ./scripts
 COPY package.json ./
-RUN mkdir -p /data && chown node:node /data
+# Приложение работает не от root. Какие бы права ни были у файлов на сервере, внутри образа их должен читать любой:
+# иначе сервер не найдёт public/js и упадёт при старте.
+RUN chmod -R a+rX /app && mkdir -p /data && chown node:node /data
 USER node
 VOLUME ["/data"]
 EXPOSE 3000
