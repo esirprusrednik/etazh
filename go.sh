@@ -4,12 +4,24 @@
 #   bash go.sh
 # Файлы качаются по одному с raw.githubusercontent.com — это работает, даже когда github.com недоступен.
 set -e
-D=/opt/etazh
+D=${ETAZH_DIR:-/opt/etazh}
+LOG=/root/etazh-go.log
+# Обрыв связи с сервером (SSH закрылся посреди скачивания) раньше убивал установку на полпути.
+# Теперь установка уходит в фон и пишет в журнал: окно можно закрыть, она доедет сама.
+# Зашёл снова — посмотреть, чем кончилось: tail -n 30 /root/etazh-go.log
+if [ -z "$ETAZH_BG" ]; then
+  ETAZH_BG=1 nohup setsid bash "$0" "$@" > "$LOG" 2>&1 < /dev/null &
+  pid=$!
+  echo "==> Установка идёт в фоне (журнал: $LOG). Если связь оборвётся — она продолжится."
+  tail --pid="$pid" -n +1 -f "$LOG" || true
+  exit 0
+fi
 # Закрытый репозиторий: токен GitHub (только чтение) лежит в /root/.etazh-gh-token. Нет файла — качаем без него.
 TOKEN_FILE=/root/.etazh-gh-token
 AUTH=()
 if [ -s "$TOKEN_FILE" ]; then AUTH=(-H "Authorization: Bearer $(tr -d ' \r\n' < "$TOKEN_FILE")"); fi
-get() { curl -fsSL "${AUTH[@]}" --retry 5 --retry-delay 2 --retry-all-errors --connect-timeout 20 "$1" -o "$2"; }
+CURL=(curl -fsSL "${AUTH[@]}" --retry 5 --retry-delay 2 --retry-all-errors --connect-timeout 20)
+get() { "${CURL[@]}" "$1" -o "$2"; }
 # raw.githubusercontent.com отдаёт ветку main из кэша до 5 минут после пуша — тогда ставится старая версия.
 # Поэтому сначала узнаём номер последнего коммита и качаем файлы ровно этого коммита (такие ссылки не устаревают).
 SHA=$(curl -fsSL "${AUTH[@]}" --connect-timeout 10 -H 'Accept: application/vnd.github.sha' https://api.github.com/repos/esirprusrednik/etazh/commits/main 2>/dev/null || true)
@@ -22,14 +34,29 @@ else
 fi
 echo "==> Скачиваю проект"
 get "$RAW/files.txt" /tmp/etazh-files.txt
+# Все файлы — одним вызовом curl по одному соединению (раньше было ~190 отдельных подключений подряд),
+# сначала во временную папку: пока качается, работающий сайт не трогаем.
+STAGE=$(mktemp -d /tmp/etazh-stage.XXXXXX)
+CFG=$(mktemp /tmp/etazh-curl.XXXXXX)
 n=0
 while read -r f; do
   [ -z "$f" ] && continue
-  mkdir -p "$D/$(dirname "$f")"
-  get "$RAW/$f" "$D/$f"
+  printf 'url = "%s/%s"\noutput = "%s/%s"\n' "$RAW" "$f" "$STAGE" "$f" >> "$CFG"
   n=$((n+1))
 done < /tmp/etazh-files.txt
-echo "    скачано файлов: $n"
+"${CURL[@]}" --create-dirs --fail-early -K "$CFG"
+rm -f "$CFG"
+got=0
+while read -r f; do
+  [ -z "$f" ] && continue
+  [ -f "$STAGE/$f" ] || { echo "!! не скачался файл: $f — установка остановлена, сайт не тронут"; exit 1; }
+  got=$((got+1))
+done < /tmp/etazh-files.txt
+echo "    скачано файлов: $got из $n"
+mkdir -p "$D"
+cp -a "$STAGE/." "$D/"
+rm -rf "$STAGE"
 echo "${SHA:-main}" > "$D/VERSION"
 cd "$D"
+[ -n "$ETAZH_NO_INSTALL" ] && { echo "==> Файлы на месте, установка пропущена"; exit 0; }
 ETAZH_DOMAIN=moietazh.ru ETAZH_ADMINS=yskasyan@mts.ru bash scripts/install.sh 2>&1 | tee /root/etazh-install.log
