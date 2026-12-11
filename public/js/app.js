@@ -3298,38 +3298,40 @@ function renderGames() {
   if (S.daily) return renderSeaDay();
   if (S.practice) return renderPractice();
   const first = !S.gamesSeen; S.gamesSeen = true;
-  return `<div class="home ${first ? 'home-in' : ''}">${gameHero()}${gameTiles()}${gamesLive()}${renderAdvent(true)}</div>`;
+  const hero = gameHero();
+  return `<div class="home ${first ? 'home-in' : ''}">${hero ? hero.html : ''}${gameTiles(hero ? hero.key : '')}${gamesLive()}${renderAdvent(true)}</div>`;
 }
 const nickOfId = (id) => ((S.people || []).find((p) => p.id === id) || (S.crew && S.crew.list.find((p) => p.id === id)) || {}).nick || 'соперник';
-// Одна игра наверху: то, что ждёт именно сейчас. Порядок — свой ход, идущий блиц, новый блиц, задача дня, квиз
+// Одна игра наверху — только если что-то ждёт именно сейчас: свой ход, идущий или новый блиц, задача дня, квиз.
+// Эта игра из плиток ниже убирается, чтобы не было двух одинаковых. Ничего не ждёт — большой плашки нет вовсе
 function gameHero() {
   const b = S.blitz, d = S.seaDay;
   const bt = (S.battles || []).find((x) => x.status !== 'done' && x.myTurn);
   const du = (S.duels || []).find((x) => x.status === 'play' && x.myTurn);
   const z = (S.quiz || []).find((x) => !x.answered);
   let h;
-  if (bt) h = ['ship', 'Твой ход', `Морской бой с ${esc(nickOfId(bt.oppId))}`, bt.status === 'setup' ? 'Расставь корабли' : 'Соперник уже выстрелил', 'Ходить', `data-act="battle-go" data-id="${bt.id}" data-opp="${bt.oppId}"`];
-  else if (du) h = ['dice', 'Твой ход', `Дуэль с ${nk(du.opp)}`, du.score ? `Счёт ${du.score.me}:${du.score.opp}` : 'Соперник ждёт', 'Ходить', `data-act="dm-open" data-id="${du.opp.id}"`];
-  else if (b && b.set && b.state === 'play') h = ['stopwatch', 'Блиц идёт', esc(b.set.title), `Осталось ${mmss(b.leftMs)} · верных ${b.score}`, 'Продолжить', 'data-act="blitz-open"'];
-  else if (b && b.set && b.state === 'new') h = ['stopwatch', 'Игра дня', `Блиц: ${esc(b.set.title)}`, `${Math.round(b.set.secs / 60)} мин · ${b.set.count} вопросов · до +${b.set.maxBeans} зёрен`, 'Открыть', 'data-act="game-sheet" data-v="blitz"'];
-  else if (d && !d.done) h = ['ship', 'Игра дня', 'Потопи флот', d.n ? `Выстрелов: ${d.n} · осталось кораблей: ${d.left}` : 'Один флот на всех. Меньше выстрелов — выше место', d.n ? 'Продолжить' : 'Играть', 'data-act="daily-open"'];
-  else if (z) h = ['quiz', 'Квиз недели', esc(z.text), '+3 зерна за верный ответ', 'Ответить', 'data-act="game-sheet" data-v="quiz"'];
-  else h = ['ship', 'Сыграем?', 'Морской бой', 'Со своими или с компьютером · победа +2 зерна', 'Сыграть', 'data-act="duel-pick" data-v="sea"'];
-  const [a, hi, title, sub, btn, attrs] = h;
-  return `<section class="ghero"><div class="ghero-txt"><div class="stage-hi">${hi}</div><h2>${title}</h2><p class="stage-sub">${sub}</p></div>${art(a, 92)}
-    <button class="btn wide ghero-btn" ${attrs}>${btn}</button></section>`;
+  if (bt) h = ['turn', 'ship', 'Твой ход', `Морской бой с ${esc(nickOfId(bt.oppId))}`, bt.status === 'setup' ? 'Расставь корабли' : 'Соперник уже выстрелил', 'Ходить', `data-act="battle-go" data-id="${bt.id}" data-opp="${bt.oppId}"`];
+  else if (du) h = ['turn', 'dice', 'Твой ход', `Дуэль с ${nk(du.opp)}`, du.score ? `Счёт ${du.score.me}:${du.score.opp}` : 'Соперник ждёт', 'Ходить', `data-act="dm-open" data-id="${du.opp.id}"`];
+  else if (b && b.set && b.state === 'play') h = ['blitz', 'stopwatch', 'Блиц идёт', esc(b.set.title), `Осталось ${mmss(b.leftMs)} · верных ${b.score}`, 'Продолжить', 'data-act="blitz-open"'];
+  else if (b && b.set && b.state === 'new') h = ['blitz', 'stopwatch', 'Игра дня', `Блиц: ${esc(b.set.title)}`, `${Math.round(b.set.secs / 60)} мин · ${b.set.count} вопросов · до +${b.set.maxBeans} зёрен`, 'Открыть', 'data-act="game-sheet" data-v="blitz"'];
+  else if (d && !d.done) h = ['daily', 'bomb', 'Задача дня', 'Потопи флот', d.n ? `Выстрелов: ${d.n} · осталось кораблей: ${d.left}` : 'Один флот на всех. Меньше выстрелов — выше место', d.n ? 'Продолжить' : 'Играть', 'data-act="daily-open"'];
+  else if (z) h = ['quiz', 'quiz', 'Квиз недели', esc(z.text), '+3 зерна за верный ответ', 'Ответить', 'data-act="game-sheet" data-v="quiz"'];
+  else return null;
+  const [key, a, hi, title, sub, btn, attrs] = h;
+  return { key, html: `<section class="ghero"><div class="ghero-txt"><div class="stage-hi">${hi}</div><h2>${title}</h2><p class="stage-sub">${sub}</p></div>${art(a, 92)}
+    <button class="btn wide ghero-btn" ${attrs}>${btn}</button></section>` };
 }
 // Все игры — плитками, как приложения на телефоне. На плитке — что с ней сейчас
-function gameTiles() {
+function gameTiles(skip) {
   const b = S.blitz, d = S.seaDay, r = GUESS_ON ? S.guess : null;
   const zs = S.quiz || [], zLeft = zs.filter((x) => !x.answered).length;
   const waiting = (S.duels || []).filter((x) => x.status === 'play' && x.myTurn).length + (S.battles || []).filter((x) => x.status !== 'done' && x.myTurn).length;
   const tiles = [];
-  if (b) tiles.push(['stopwatch', 'Блиц', !b.set ? 'скоро новый' : b.state === 'new' ? `до +${b.set.maxBeans} зёрен` : b.state === 'play' ? 'идёт' : 'пройден', !!(b.set && b.state !== 'done'), 'data-act="game-sheet" data-v="blitz"']);
-  if (d) tiles.push(['ship', 'Задача дня', d.done ? `место ${d.place} из ${d.players}` : d.n ? 'продолжить' : 'не пройдена', !d.done, 'data-act="daily-open"']);
+  if (b && skip !== 'blitz') tiles.push(['stopwatch', 'Блиц', !b.set ? 'скоро новый' : b.state === 'new' ? `до +${b.set.maxBeans} зёрен` : b.state === 'play' ? 'идёт' : 'пройден', !!(b.set && b.state !== 'done'), 'data-act="game-sheet" data-v="blitz"']);
+  if (d && skip !== 'daily') tiles.push(['bomb', 'Задача дня', d.done ? `место ${d.place} из ${d.players}` : d.n ? 'продолжить' : 'не пройдена', !d.done, 'data-act="daily-open"']);
   const duelArt = { rps: ['rps', 'Камень-ножницы'], dice: ['dice', 'Кости'], ttt: ['ttt', 'Крестики-нолики'], sea: ['ship', 'Морской бой'] };
-  for (const g of DUEL_GAMES) if (duelArt[g]) tiles.push([duelArt[g][0], duelArt[g][1], g === 'sea' && waiting ? `твой ход: ${waiting}` : 'победа +2', g === 'sea' && !!waiting, `data-act="duel-pick" data-v="${g}"`]);
-  if (zs.length) tiles.push(['quiz', 'Квиз недели', zLeft ? `ждёт ответа: ${zLeft}` : 'отвечено', !!zLeft, 'data-act="game-sheet" data-v="quiz"']);
+  for (const g of DUEL_GAMES) if (duelArt[g]) tiles.push([duelArt[g][0], duelArt[g][1], skip === 'turn' ? 'новая партия' : 'победа +2', false, `data-act="duel-pick" data-v="${g}"`]);
+  if (zs.length && skip !== 'quiz') tiles.push(['quiz', 'Квиз недели', zLeft ? `ждёт ответа: ${zLeft}` : 'отвечено', !!zLeft, 'data-act="game-sheet" data-v="quiz"']);
   if (r) tiles.push(['friends', 'Кто из наших?', r.small ? 'нужно 4 своих' : r.question ? `осталось ${r.question.left} из 3` : 'завтра новые', !!(r.question && !r.question.answered), 'data-act="game-sheet" data-v="guess"']);
   return `<section class="gtiles" aria-label="Игры">${tiles.map(([a, title, sub, hot, attrs], n) => `<button class="gtile ${hot ? 'hot' : ''}" style="--i:${n}" ${attrs}>${hot ? '<i class="gq-dot" aria-label="ждёт тебя"></i>' : ''}${art(a, 60)}<b>${title}</b><span>${sub}</span></button>`).join('')}</section>
     ${S.gHelp ? '<p class="small ghelp">Нажми игру — дальше выбери соперника или «Практику» с компьютером. Можно играть на ставку или на фант: проигравший несёт кофе. <button class="linkbtn small" data-act="g-help">Скрыть</button></p>' : '<button class="linkbtn ghelp-link" data-act="g-help">Как играть?</button>'}`;
