@@ -53,8 +53,12 @@ while read -r f; do
   got=$((got+1))
 done < /tmp/etazh-files.txt
 echo "    скачано файлов: $got из $n"
+# curl создаёт папки с правами 750, а mktemp — 700. Приложение в контейнере работает не от root:
+# с такими правами оно не может прочитать public/js и падает. Выставляем обычные 755/644 до копирования.
+chmod -R u=rwX,go=rX "$STAGE"
 mkdir -p "$D"
 cp -a "$STAGE/." "$D/"
+chmod 755 "$D"
 rm -rf "$STAGE"
 echo "${SHA:-main}" > "$D/VERSION"
 cd "$D"
