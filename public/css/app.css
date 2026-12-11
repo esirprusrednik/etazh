@@ -452,7 +452,7 @@ body { font-weight: 500; }
 .b-shout { position: absolute; left: 50%; top: 52%; transform: translate(-50%, -50%); padding: 10px 16px; border-radius: 14px; font-weight: 900; font-size: 18px; white-space: nowrap; pointer-events: none; z-index: 5; color: #fff; background: rgba(11,30,63,.94); box-shadow: 0 6px 18px rgba(0,0,0,.4); animation: b-shout 1.4s ease both; }
 .b-shout.hit { background: #E5484D; } .b-shout.sunk { background: #8A1C12; } .b-shout.miss { background: #1B6CC4; }
 @keyframes b-shout { 0% { transform: translate(-50%, -50%) scale(.4); opacity: 0; } 15% { transform: translate(-50%, -50%) scale(1.1); opacity: 1; } 25% { transform: translate(-50%, -50%) scale(1); } 80% { opacity: 1; } 100% { transform: translate(-50%, -80%); opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { .bc.fresh, .bc.fresh::before, .bc.fresh::after, .board, .b-shout, .battle-invite.hot, .vs-side.turn .vs-ava, .emo-float, .emo-bubble b { animation: none !important; } }
+/* спокойные эффекты боя (переключатель в профиле) */ body.calm .bc.fresh, body.calm .bc.fresh::before, body.calm .bc.fresh::after, body.calm .board, body.calm .b-shout, body.calm .battle-invite.hot, body.calm .vs-side.turn .vs-ava, body.calm .emo-float, body.calm .emo-bubble b { animation: none !important; }
 
 /* ---- Шапка: подсказки, что аватар и зёрна нажимаются ---- */
 .nick-row { display: flex; align-items: center; gap: 4px; min-width: 0; }
@@ -1847,7 +1847,7 @@ button.chip.ask-chip { cursor: pointer; }
 .boom-art .bm1, .boom-art .bm2 { transform-box: fill-box; transform-origin: 50% 50%; animation: bm-pulse .5s ease-in-out infinite alternate; }
 .boom-art .bm2 { animation-duration: .37s; }
 @keyframes bm-pulse { from { transform: scale(.92) rotate(0); } to { transform: scale(1.05) rotate(6deg); } }
-@media (prefers-reduced-motion: reduce) { .ship-art *, .boom-art *, .ship-slot.sunk { animation: none !important; } }
+/* спокойные эффекты боя (переключатель в профиле) */ body.calm .ship-art *, body.calm .boom-art *, body.calm .ship-slot.sunk { animation: none !important; }
 
 /* ===== Дуэли: шапка с эмоциями, руки, кости, фишки, праздник ===== */
 .duel { position: relative; overflow: hidden; }
@@ -2266,7 +2266,7 @@ h3.has-art { display: inline-flex; align-items: center; gap: 8px; }
 @keyframes fx-shake-l { 0%,100% { transform: none; } 8% { transform: translate(-9px, 4px) rotate(-1.2deg); } 20% { transform: translate(9px, -6px) rotate(1.1deg); } 32% { transform: translate(-8px, -4px) rotate(-.8deg); } 46% { transform: translate(7px, 5px) rotate(.7deg); } 60% { transform: translate(-5px, 2px); } 76% { transform: translate(4px, -2px); } 90% { transform: translate(-2px, 1px); } }
 body.fx-shake-s .board-wrap, body.fx-shake-s .b-vs { animation: fx-shake-s .32s cubic-bezier(.3,.6,.4,1); }
 body.fx-shake-l .board-wrap, body.fx-shake-l .b-vs { animation: fx-shake-l .6s cubic-bezier(.3,.6,.4,1); }
-@media (prefers-reduced-motion: reduce) { body.fx-shake-s .board-wrap, body.fx-shake-l .board-wrap, body.fx-shake-s .b-vs, body.fx-shake-l .b-vs { animation: none; } }
+/* спокойные эффекты боя (переключатель в профиле) */ body.calm.fx-shake-s .board-wrap, body.calm.fx-shake-l .board-wrap, body.calm.fx-shake-s .b-vs, body.calm.fx-shake-l .b-vs { animation: none; }
 
 /* Вода: глубина, блики и бегущая рябь. Экран боя перерисовывается раз в секунду, поэтому анимация продолжается
    с того же места через отрицательную задержку (--sea, --bob), а не начинается заново */
@@ -2300,7 +2300,7 @@ body.fx-shake-l .board-wrap, body.fx-shake-l .b-vs { animation: fx-shake-l .6s c
 .ship-slot.boom .crater { position: absolute; inset: 6%; border-radius: 50%; animation: ember 1.4s ease-in-out infinite alternate; animation-delay: var(--bob, 0s);
   background: radial-gradient(circle, #FFE9A8 0 10%, #FF9A2E 24%, #D2361C 40%, rgba(40,16,10,.85) 60%, transparent 74%); }
 @keyframes ember { from { filter: brightness(.85); transform: scale(.94); } to { filter: brightness(1.25); transform: scale(1.04); } }
-@media (prefers-reduced-motion: reduce) { .board, .ship-slot.spr, .ship-slot.spr.sunk, .ship-slot.boom .crater { animation: none; } }
+/* спокойные эффекты боя (переключатель в профиле) */ body.calm .board, body.calm .ship-slot.spr, body.calm .ship-slot.spr.sunk, body.calm .ship-slot.boom .crater { animation: none; }
 
 /* Конверт лички в шапке */
 .top .who { min-width: 0; flex: 1 1 auto; }
@@ -3151,7 +3151,7 @@ body.in-battle .emo-float.mine { bottom: calc(84px + env(safe-area-inset-bottom)
 .aim-layer.bad .aim-loupe { background: #5A6680; color: #fff; }
 .aim-layer.bad .aim-row, .aim-layer.bad .aim-col { background: rgba(255,255,255,.07); }
 .hap-switch { position: fixed; left: -99px; top: -99px; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
-@media (prefers-reduced-motion: reduce) { .b-stage.hurt::after, .ship-slot.spr.justsunk, .b-stage.play .board.armed { animation: none !important; } .b-stage.hurt::after { display: none; } }
+/* спокойные эффекты боя (переключатель в профиле) */ body.calm .b-stage.hurt::after, body.calm .ship-slot.spr.justsunk, body.calm .b-stage.play .board.armed { animation: none !important; } body.calm .b-stage.hurt::after { display: none; }
 html:has(body.in-battle) { background: #071631; }
 .b-stage .b-banner.lose { color: #FFD3D3; background: rgba(229,72,77,.2); }
 
@@ -3208,7 +3208,7 @@ html:has(body.in-battle) { background: #071631; }
 .turn-ribbon { position: fixed; left: 0; right: 0; top: 40%; z-index: 43; pointer-events: none; display: grid; place-items: center; transform: translateY(-50%); animation: b-ribbon 1.25s cubic-bezier(.2,.8,.2,1) both; }
 .turn-ribbon span { padding: 10px 44px; font-size: 24px; font-weight: 900; letter-spacing: .04em; text-transform: uppercase; color: #3A2A00; background: linear-gradient(90deg, rgba(255,201,60,0), #FFC93C 18%, #FFE38A 50%, #FFC93C 82%, rgba(255,201,60,0)); width: 100%; text-align: center; }
 @keyframes b-ribbon { 0% { opacity: 0; transform: translateY(-50%) scaleX(.3); } 18% { opacity: 1; transform: translateY(-50%) scaleX(1); } 75% { opacity: 1; } 100% { opacity: 0; transform: translateY(-50%) scaleX(1.06); } }
-@media (prefers-reduced-motion: reduce) { .b-stage .b-vs .vs-score b.bump { animation: none; } }
+/* спокойные эффекты боя (переключатель в профиле) */ body.calm .b-stage .b-vs .vs-score b.bump { animation: none; }
 @media (max-height: 540px) { .b-stage .b-vs .vs-sub { display: none; } .b-stage.play .b-sea > .board-wrap { width: min(100%, calc(100dvh - 240px)); } }
 
 /* ====================== Морской бой: итог, подсказка, расстановка руками, темы поля ====================== */
@@ -3261,7 +3261,7 @@ html:has(body.in-battle) { background: #071631; }
     radial-gradient(70% 55% at 88% 96%, rgba(170,220,255,.35), transparent 65%),
     linear-gradient(165deg, #9CC9E8 0%, #5F97C4 45%, #2F5F93 100%); }
 .b-stage.sea-ice .bc { background: rgba(255,255,255,.12); box-shadow: inset 0 0 0 1px rgba(255,255,255,.22); border-radius: 3px; }
-@media (prefers-reduced-motion: reduce) { .b-stage .bc.aim.hint, .bf-art, .b-final.win .bf-art .art { animation: none !important; } .b-stage .bc.aim.hint { box-shadow: inset 0 0 0 2px rgba(255,214,90,.6); } }
+/* спокойные эффекты боя (переключатель в профиле) */ body.calm .b-stage .bc.aim.hint, body.calm .bf-art, body.calm .b-final.win .bf-art .art { animation: none !important; } body.calm .b-stage .bc.aim.hint { box-shadow: inset 0 0 0 2px rgba(255,214,90,.6); }
 
 /* ====================== Морской бой: корабли, погода ====================== */
 /* Пена у борта: корабль стоит на воде, а не лежит на сетке. У своих — заметнее, у чужих потопленных — нет */
@@ -3284,7 +3284,7 @@ html:has(body.in-battle) { background: #071631; }
 @keyframes wx-fog { from { background-position: 0 0, 100% 0, 30% 0, 0 0; } to { background-position: 100% 0, 0 0, 80% 0, 0 0; } }
 .b-log span.wx { background: rgba(255,255,255,.05); color: rgba(255,255,255,.85); }
 @media (max-width: 400px) { .b-log span.wx i { display: none; } }
-@media (prefers-reduced-motion: reduce) { .b-stage .ship-slot.spr.ok::before, .b-stage .ship-slot.spr.ok.hurt, .b-stage[data-wx="fog"] .b-sea > .board-wrap::after { animation: none !important; } }
+/* спокойные эффекты боя (переключатель в профиле) */ body.calm .b-stage .ship-slot.spr.ok::before, body.calm .b-stage .ship-slot.spr.ok.hurt, body.calm .b-stage[data-wx="fog"] .b-sea > .board-wrap::after { animation: none !important; }
 
 /* Реплики в бою: пузырь всегда белый, текст всегда тёмный — в тёмной теме он сливался с фоном */
 .emo-float.say .emo-bubble { background: #fff; color: #0B2A55; }
@@ -3305,7 +3305,7 @@ body.fx-punch .b-stage .b-sea > .board-wrap { transform: scale(1.022); transitio
   background: linear-gradient(115deg, transparent 20%, rgba(255,255,220,.10) 28%, transparent 36%, transparent 52%, rgba(255,255,220,.07) 60%, transparent 70%);
   background-size: 220% 100%; animation: wx-rays 18s ease-in-out infinite alternate; }
 @keyframes wx-rays { from { background-position: 0 0; } to { background-position: 100% 0; } }
-@media (prefers-reduced-motion: reduce) { .cine { display: none; } body.fx-kill .b-stage .b-sea > .board-wrap, body.fx-punch .b-stage .b-sea > .board-wrap { transform: none; } .b-stage[data-wx="clear"] .b-sea > .board-wrap::after { animation: none; } }
+/* спокойные эффекты боя (переключатель в профиле) */ body.calm .cine { display: none; } body.calm.fx-kill .b-stage .b-sea > .board-wrap, body.calm.fx-punch .b-stage .b-sea > .board-wrap { transform: none; } body.calm .b-stage[data-wx="clear"] .b-sea > .board-wrap::after { animation: none; }
 
 .b-log span { flex: 0 1 auto; } .b-log span.wx { flex: none; }
 
@@ -3665,7 +3665,7 @@ button.poll.fold-row { flex-direction: row; align-items: center; gap: 10px; widt
 .bc.sunk { background: rgba(3,10,30,.5) !important; box-shadow: inset 0 0 0 1px rgba(255,255,255,.04); }
 .bc.sunk::after { display: none; }
 .scorch { background: radial-gradient(circle, rgba(6,4,4,.9) 0 22%, rgba(30,16,10,.6) 46%, transparent 72%); }
-@media (prefers-reduced-motion: reduce) { .ship-slot.spr.justsunk { animation: none !important; } }
+/* спокойные эффекты боя (переключатель в профиле) */ body.calm .ship-slot.spr.justsunk { animation: none !important; }
 .b-stage.play .b-mini-board .board-wrap { perspective: 720px; }
 /* Попадание по чужому кораблю, пока он на плаву: обугленная пробоина с тлеющим краем, а не оранжевый шар */
 .ship-slot.boom .crater { inset: 14%; background: radial-gradient(circle, rgba(4,3,3,.95) 0 26%, rgba(120,40,10,.75) 40%, rgba(255,140,40,.35) 52%, transparent 70%); }

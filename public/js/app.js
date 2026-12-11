@@ -1698,7 +1698,7 @@ async function loadCrew() { S.crew = await get('/api/crew'); try { S.battles = (
 const shotKeys = (v) => new Set([...v.myShots.map((t) => `o:${t.x},${t.y}`), ...v.oppShots.map((t) => `m:${t.x},${t.y}`)]);
 // «Твой ход» — лента через поле в момент, когда очередь перешла ко мне. Живёт вне корня: перерисовка её не обрывает
 function turnRibbon() {
-  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  if (calmFx()) return;
   const old = document.querySelector('.turn-ribbon'); if (old) old.remove();
   const el = document.createElement('div'); el.className = 'turn-ribbon'; el.setAttribute('aria-hidden', 'true'); el.innerHTML = '<span>Твой ход</span>';
   const b = document.querySelector('.b-stage.play .b-sea .board'); if (b) { const r = b.getBoundingClientRect(); el.style.top = r.top + r.height / 2 + 'px'; }
@@ -6018,6 +6018,10 @@ function renderCoach() {
 let audioCtx = null, master = null, wetIn = null;
 const soundVol = () => { const v = Number(store.get('soundVol', store.get('sound', true) === false ? 0 : 60)); return Number.isFinite(v) ? Math.max(0, Math.min(100, v)) : 60; };
 const vibroOn = () => store.get('vibro', true) !== false;
+// Спокойные эффекты в морском бою: без тряски, вспышек и замедления. По умолчанию выключено — бой показывается целиком
+const calmFx = () => store.get('calmFx', false) === true;
+const applyCalm = () => document.body.classList.toggle('calm', calmFx());
+applyCalm();
 // Импульс для ревербератора: затухающий стерео-шум — «комната», чтобы игровые звуки не были плоскими
 function impulse(ctx, sec = 1.4, decay = 3.2) {
   const n = Math.floor(ctx.sampleRate * sec), b = ctx.createBuffer(2, n, ctx.sampleRate);
@@ -6901,6 +6905,7 @@ function renderProfile() {
         <label class="check" style="margin:0"><input type="checkbox" data-act="vibro-toggle" ${vibroOn() ? 'checked' : ''}> <span>Вибрация${navigator.vibrate ? '' : ' <span class="small">(этот браузер не умеет)</span>'}</span></label>
         <button class="btn small ghost" data-act="sound-test">Послушать</button>
       </div>
+      <label class="check" style="margin:0"><input type="checkbox" data-act="calm-toggle" ${calmFx() ? 'checked' : ''}> <span>Спокойные эффекты в морском бою <span class="small">— без тряски экрана и вспышек</span></span></label>
     </div>
     ${COFFEE_ON ? `<label class="check"><input type="checkbox" data-act="coffee-toggle" ${p.coffee ? 'checked' : ''}> <span>Участвовать в случайном кофе${p.home ? '' : ' (сначала укажи «Мой офис» в разделе «Работа»)'}</span></label>` : ''}
     ${pushState === 'granted' && !(me.completion.steps.find((x) => x.id === 'push') || {}).done ? `<div class="note warn" style="margin:0">Браузер разрешил уведомления, но этот телефон не подключён к серверу — пуши не придут.</div><button class="btn blue" data-act="push-enable" ${S.vapidKey ? '' : 'disabled'}>Подключить уведомления</button>`
@@ -8513,6 +8518,7 @@ const actions = {
   'name-abroad-toggle': (el) => run(async () => { await post('/api/me/profile', { profile: { nameAbroad: el.checked } }); await loadMe(); toast(el.checked ? 'Имя видно и в других компаниях' : 'В других компаниях видят только ник'); }),
   'findable-toggle': (el) => run(async () => { await post('/api/me/profile', { profile: { findable: el.checked } }); await loadMe(); toast(el.checked ? 'Тебя можно найти' : 'Тебя больше не найти поиском'); }),
   'vibro-toggle'(el) { store.set('vibro', el.checked); if (el.checked) sfx('confirm'); },
+  'calm-toggle'(el) { store.set('calmFx', !!el.checked); applyCalm(); },
   'theme-set'(el) { store.set('theme', el.dataset.v); if (window.etazhTheme) window.etazhTheme.apply(); render(); },
   'sound-test'() { const demo = ['tap', 'open', 'on', 'send', 'vote', 'confirm', 'coin']; demo.forEach((n, i) => setTimeout(() => sfx(n), i * 320)); },
   'open-sec'(el) {
