@@ -1,6 +1,7 @@
 // Адвент-календарь: 1–31 декабря, каждый день — одно окошко с маленьким заданием.
 // Открыть можно только сегодняшнее окошко; задание проверяется по тому, что человек уже сделал в приложении сегодня.
-// В рабочие дни задания про офис и банду, в выходные и праздники — только лёгкие, без офиса.
+// В рабочие дни задания про офис и своих, в выходные и праздники — только лёгкие, без офиса.
+// С 11 декабря 2026 задания другие (WORK2): банд и общего чата больше нет. Открытые раньше окошки остаются как были.
 // За окошко +2 зерна; за 20 окошек — ёлочная гирлянда для аватара.
 
 const GOAL = 20;
@@ -29,10 +30,29 @@ const WORK = [
   { kind: 'ny_look', title: 'Новогодний образ', text: 'Надень новогоднее: шапку Деда Мороза, кокошник, ушанку, новогодний свитер или гирлянду.' },
   { kind: 'meme', title: 'Открытка', text: 'Отправь кому-нибудь мем-открытку.' }
 ];
+// Задания с 11-го числа: только то, что есть в приложении без банд
+const NEW_FROM = 11;
+const WORK2 = [
+  { kind: 'thanks', title: 'Респект', text: 'Скажи кому-нибудь из своих спасибо — плиткой «Респект» на главном экране.' },
+  { kind: 'dm', title: 'Пару тёплых слов', text: 'Напиши кому-нибудь из своих лично — значок переписки в шапке.' },
+  { kind: 'ahead', title: 'Что впереди', text: 'Ответь на событие или проголосуй в опросе. Нет ни того ни другого — заведи своё.' },
+  { kind: 'checkin', title: 'Отметься', text: 'Отметься в офисе или поставь «из дома».' },
+  { kind: 'call', title: 'Позови своих', text: 'Позови своих на кофе или обед — плиткой на главном экране.' },
+  { kind: 'duel', title: 'Дуэль', text: 'Сыграй дуэль — камень-ножницы-бумагу, кости или крестики-нолики.' },
+  { kind: 'ny_look', title: 'Новогодний образ', text: 'Надень новогоднее: шапку Деда Мороза, кокошник, ушанку, новогодний свитер или гирлянду.' },
+  { kind: 'meme', title: 'Открытка', text: 'Отправь кому-нибудь из своих мем-открытку.' }
+];
+// Чистая функция — чтобы расписание можно было проверить тестом без сервера
+function taskOf(day, workday) {
+  const n = Number(day.slice(8, 10));
+  if (workday) return n >= NEW_FROM ? { n, ...WORK2[(n - NEW_FROM) % WORK2.length] } : { n, ...WORK[(n - 1) % WORK.length] };
+  const t = REST[(n - 1) % REST.length];
+  return { n, ...t, text: t.kind === 'open' ? FACTS[(n - 1) % FACTS.length] : t.text };
+}
 const REST = [
   { kind: 'open', title: 'Окошко с сюрпризом', text: '' },
   { kind: 'ny_look', title: 'Новогодний образ', text: 'Надень новогоднее: шапку Деда Мороза, кокошник, ушанку, новогодний свитер или гирлянду.' },
-  { kind: 'meme', title: 'Открытка', text: 'Отправь кому-нибудь мем-открытку — можно праздничную.' },
+  { kind: 'meme', title: 'Открытка', text: 'Отправь кому-нибудь из своих мем-открытку — можно праздничную.' },
   { kind: 'open', title: 'Окошко с сюрпризом', text: '' },
   { kind: 'duel', title: 'Дуэль', text: 'Сыграй дуэль с кем-нибудь — хоть из дома.' }
 ];
@@ -51,12 +71,7 @@ function register(ctx) {
 
   const isDecember = (day) => day.slice(5, 7) === '12';
   const dayStart = (day) => Date.parse(day + 'T00:00:00Z') - config.tzOffsetHours * 3600e3;
-  function taskFor(day) {
-    const n = Number(day.slice(8, 10));
-    if (workdayName(day)) return { n, ...WORK[(n - 1) % WORK.length] };
-    const t = REST[(n - 1) % REST.length];
-    return { n, ...t, text: t.kind === 'open' ? FACTS[(n - 1) % FACTS.length] : t.text };
-  }
+  const taskFor = (day) => taskOf(day, !!workdayName(day));
   function doneToday(uid, kind, day) {
     const ds = dayStart(day);
     const one = (sql, ...a) => !!q(sql).get(...a);
@@ -68,6 +83,8 @@ function register(ctx) {
       case 'call': return one("SELECT 1 FROM messages WHERE user_id = ? AND type = 'call' AND at >= ?", uid, ds) || one("SELECT 1 FROM dms WHERE from_id = ? AND type = 'call' AND at >= ?", uid, ds);
       case 'thanks': return one('SELECT 1 FROM thanks WHERE from_id = ? AND day = ?', uid, day);
       case 'dm': return one("SELECT 1 FROM dms WHERE from_id = ? AND type IN ('text', 'voice') AND at >= ?", uid, ds);
+      case 'ahead': return one('SELECT 1 FROM gang_event_rsvp WHERE user_id = ? AND at >= ?', uid, ds) || one('SELECT 1 FROM poll_votes WHERE user_id = ? AND at >= ?', uid, ds)
+        || one('SELECT 1 FROM gang_events WHERE user_id = ? AND at >= ?', uid, ds) || one('SELECT 1 FROM polls WHERE user_id = ? AND at >= ?', uid, ds);
       case 'meme': return one("SELECT 1 FROM dms WHERE from_id = ? AND type = 'meme' AND at >= ?", uid, ds) || one("SELECT 1 FROM messages WHERE user_id = ? AND type = 'meme' AND at >= ?", uid, ds);
       case 'duel': return one('SELECT 1 FROM duels WHERE (a = ? OR b = ?) AND updated_at >= ?', uid, uid, ds);
       case 'ny_look': {
@@ -122,4 +139,4 @@ function register(ctx) {
   return { view, taskFor };
 }
 
-module.exports = { register, GOAL };
+module.exports = { register, GOAL, taskOf };

@@ -210,5 +210,19 @@ const { b64url, fromB64url, moderationProblem, emailDomainAllowed } = require('.
     }
     console.log('  ✓ объёмные аватары: PNG, сборка, окраска, размеры, защита от мусора, полнота набора');
   }
+  {
+    // Адвент без банд: с 11 декабря нет заданий про чат банды, до 11-го расписание прежнее
+    const { taskOf } = require('../server/advent.js');
+    assert.equal(taskOf('2026-12-03', true).kind, 'gang_msg');
+    assert.equal(taskOf('2026-12-10', true).kind, 'call');
+    assert.equal(taskOf('2026-12-11', true).kind, 'thanks');
+    for (let n = 11; n <= 31; n++) {
+      const t = taskOf(`2026-12-${n}`, true);
+      assert.ok(t.kind !== 'gang_msg' && !/банд/i.test(t.title + t.text), `день ${n}: ${t.title} — ${t.text}`);
+      assert.ok(!/банд/i.test(taskOf(`2026-12-${n}`, false).text));
+    }
+    assert.equal(taskOf('2026-12-19', false).kind, 'open');
+    console.log('  ✓ адвент: с 11 декабря задания без банд, прежние дни не тронуты');
+  }
   console.log('\nВсё прошло');
 })().catch((e) => { console.error('Провал:', e); process.exitCode = 1; });
