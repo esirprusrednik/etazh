@@ -72,4 +72,14 @@ step('морской бой: мой ход, повтор выстрела зап
   const v = P.seaView(P.seaResign(st));
   assert.equal(v.winner, 'opp'); assert.ok(v.oppShips && v.resigned);
 });
+step('морской бой: вид — снимок, а не окно в партию: по разнице двух видов экран находит свежий выстрел', () => {
+  const st = P.newSea(seeded(2)); P.seaStart(st);
+  const before = P.seaView(st);
+  P.seaShoot(st, 3, 3);
+  const after = P.seaView(st);
+  assert.equal(before.myShots.length, 0, 'прошлый вид не должен меняться вместе с партией');
+  assert.equal(after.myShots.length, 1);
+  while (st.status === 'play' && st.turn === 'opp') P.seaBotShot(st, { level: 'easy', rnd: seeded(3) });
+  assert.equal(after.oppShots.length, 0, 'выстрелы бота тоже копией');
+});
 console.log(`practice: ${passed} ok`);

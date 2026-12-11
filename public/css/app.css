@@ -3684,3 +3684,13 @@ button.poll.fold-row { flex-direction: row; align-items: center; gap: 10px; widt
    Картинка больше поля и медленно ходит туда-обратно — швов и повторов нет */
 .board { background-blend-mode: hard-light, normal, normal, normal; }
 .b-stage.sea-ice .board, .sea-ico.sea-ice .board { background-blend-mode: overlay, normal, normal, normal; }
+/* Сетка поверх воды: на снимке моря плитки клеток теряются, поэтому линии рисуем отдельным слоем — светлая с тёмной тенью,
+   чтобы читалась и на пене, и на тёмной воде. Слой лежит под кораблями */
+.board { --gi: 3px; }
+.b-stage .board { --gi: 2px; }
+.board::after { content: ''; position: absolute; inset: var(--gi); pointer-events: none; z-index: 1; border-radius: 5px;
+  background: linear-gradient(90deg, rgba(228,242,255,.42) 0 1px, rgba(2,14,44,.34) 1px 2px, transparent 2px) 0 0 / 10% 100%,
+    linear-gradient(180deg, rgba(228,242,255,.42) 0 1px, rgba(2,14,44,.34) 1px 2px, transparent 2px) 0 0 / 100% 10%;
+  box-shadow: inset -1px -1px 0 rgba(228,242,255,.42); }
+.b-mini-board .board::after { inset: 1.5px; background: linear-gradient(90deg, rgba(228,242,255,.3) 0 1px, transparent 1px) 0 0 / 10% 100%, linear-gradient(180deg, rgba(228,242,255,.3) 0 1px, transparent 1px) 0 0 / 100% 10%; box-shadow: inset -1px -1px 0 rgba(228,242,255,.3); }
+.sea-ico .board::after { display: none; }

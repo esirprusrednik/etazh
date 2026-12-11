@@ -172,7 +172,9 @@ export function seaView(st, score = { me: 0, opp: 0 }) {
   return {
     id: 'bot', practice: true, status: st.status, seq: st.seq, myTurn: st.status === 'play' && st.turn === 'me',
     ready: st.status !== 'setup', oppReady: true, opp: { id: 0, nick: BOT.nick, look: BOT.look },
-    myShips: st.myShips, myShots: st.myShots, oppShots: st.botShots,
+    // Выстрелы — копией: экран сравнивает прошлый вид с новым, чтобы понять, какой выстрел свежий (взрыв, всплеск).
+    // С общим массивом прошлый вид менялся вместе с партией, и свежих выстрелов не находилось никогда
+    myShips: st.myShips, myShots: st.myShots.slice(), oppShots: st.botShots.slice(),
     oppSunk: sunkShips(st.botShips, st.myShots), myLeft: left(st.myShips, st.botShots), oppLeft: left(st.botShips, st.myShots),
     oppShips: st.status === 'done' ? st.botShips : null, winner: st.winner, resigned: st.resigned, timeout: false,
     mode: 'calm', stake: 0, needPay: false, oppPaid: true, clock: null, last: st.last, score: { ...score }, fleet: FLEET, emotes: {}, now: Date.now()
