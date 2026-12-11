@@ -1,7 +1,9 @@
 // Эффекты морского боя: взрывы, всплески, огонь, дым, тряска и вспышки. Всё рисуется частицами, без готовых картинок.
 // Экран боя перерисовывается целиком (innerHTML) каждую секунду, поэтому эффекты живут отдельно — на одном холсте
 // поверх страницы, и перерисовка их не обрывает. Клетки находим по их месту на экране в момент выстрела.
-// Уважает «уменьшить движение»: тогда холст не создаётся вовсе.
+// «Уменьшить движение» в телефоне (его же включает режим энергосбережения на многих андроидах) раньше выключало
+// эффекты целиком — бой становился немым. Теперь остаётся спокойный вариант: огонь, дым, взрыв и всплеск видны,
+// но без тряски экрана, вспышек во весь экран, замедления и «кино», и частиц вдвое меньше.
 
 const still = () => window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const R = Math.random;
@@ -30,11 +32,12 @@ let slowUntil = 0;
 // «Кино»: чёрные полосы сверху и снизу, виньетка и лёгкий наезд на поле — на гибель корабля
 let cine = null;
 function cinema(ms) {
+  if (still()) return;
   if (!cine) { cine = document.createElement('div'); cine.className = 'cine'; cine.setAttribute('aria-hidden', 'true'); cine.innerHTML = '<i></i><i></i><b></b>'; document.body.appendChild(cine); }
   cine.classList.add('on'); document.body.classList.add('fx-kill');
   clearTimeout(cinema.t); cinema.t = setTimeout(() => { cine.classList.remove('on'); document.body.classList.remove('fx-kill'); }, ms);
 }
-function punch() { const b = document.body; b.classList.remove('fx-punch'); void b.offsetWidth; b.classList.add('fx-punch'); clearTimeout(punch.t); punch.t = setTimeout(() => b.classList.remove('fx-punch'), 260); }
+function punch() { if (still()) return; const b = document.body; b.classList.remove('fx-punch'); void b.offsetWidth; b.classList.add('fx-punch'); clearTimeout(punch.t); punch.t = setTimeout(() => b.classList.remove('fx-punch'), 260); }
 
 function ensure() {
   if (cv) return;
@@ -55,6 +58,7 @@ function size() {
 
 // Частица живёт в координатах страницы: прокрутка её не сдвигает относительно поля
 function add(p) {
+  if (p.k === 'veil' && still()) return;
   if (parts.length >= MAX) parts.splice(0, parts.length - MAX + 1);
   p.t = 0; p.x += window.scrollX; p.y += window.scrollY;
   parts.push(p);
@@ -125,8 +129,8 @@ function splash(c) {
   for (let i = 0; i < 5; i++) puff('mist', { x: c.cx + rnd(-0.3, 0.3) * s, y: c.cy + rnd(-0.1, 0.12) * s, vx: rnd(-0.2, 0.2) * s, vy: 0, r: rnd(0.2, 0.3) * s, grow: 0.3 * s, life: rnd(0.9, 1.4), a: 0.4, delay: 0.3 });
 }
 
-function boom(c, power = 1) {
-  const s = c.s * power, k = c.s / 30;
+function boom(c, power0 = 1) {
+  const power = power0 * (still() ? 0.5 : 1), s = c.s * power0, k = c.s / 30;
   add({ k: 'glow', x: c.cx, y: c.cy, r: s * 3, life: 0.2, col: '255,244,214', a: 0.95 });
   add({ k: 'ring', x: c.cx, y: c.cy, r: s * 0.2, vr: s * 4.2, life: 0.4, w: 3, col: '255,214,150' });
   // огненный шар: рвётся в стороны и сразу уходит вверх
@@ -159,6 +163,7 @@ function tracer(c, mine) {
 }
 
 function shake(level, quiet) {
+  if (still()) return;
   const b = document.body;
   b.classList.remove('fx-shake-s', 'fx-shake-l');
   void b.offsetWidth;
@@ -170,6 +175,7 @@ function shake(level, quiet) {
 }
 
 function fireworks() {
+  if (still()) return;
   const W = window.innerWidth; const H = window.innerHeight;
   for (let n = 0; n < 6; n++) later(n * 260, () => {
     const x = rnd(W * 0.15, W * 0.85); const y = rnd(H * 0.15, H * 0.5);
@@ -204,7 +210,8 @@ function impact(pre, x, y) {
       const cells = shipCells(pre, x, y);
       boom(c2, 1.35); shake(2);
       add({ k: 'veil', x: 0, y: 0, life: 0.3, col: '255,236,200', a: 0.34 });
-      slowUntil = performance.now() + 620; cinema(2900);
+      if (!still()) slowUntil = performance.now() + 620;
+      cinema(2900);
       for (let i = 0; i < 3; i++) add({ k: 'ring', x: c2.cx, y: c2.cy, r: c2.s * 0.4, vr: c2.s * (5.5 - i * 1.2), life: 0.9 + i * 0.25, w: 3 - i * 0.7, col: '255,240,220', delay: i * 0.1 });
       cells.forEach(([a, b], i) => later(90 + i * 110, () => { const cc = cellAt(pre, a, b); if (cc) { boom(cc, 1.05); if (i % 2 === 0) shake(1); } }));
       // Когда отгремели взрывы, корабль уходит под воду: над ним кипит пена, идут пузыри, расходятся круги.
@@ -294,7 +301,7 @@ function frame(now) {
   let dt = Math.min(0.05, (now - last) / 1000 || 0.016);
   last = now;
   if (now < slowUntil) dt *= 0.32;
-  if (active && now - ambientAt > 95) { ambientAt = now; ambient(); }
+  if (active && now - ambientAt > 95) { ambientAt = now; try { ambient(); } catch (e) { oops(e); } }
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.clearRect(0, 0, window.innerWidth, window.innerHeight);
   const sx = window.scrollX; const sy = window.scrollY;
@@ -322,7 +329,7 @@ function frame(now) {
       if (p.g) p.vy += p.g * dt;
       p.x += p.vx * dt; p.y += p.vy * dt;
     }
-    switch (p.k) {
+    try { switch (p.k) {
       case 'puff': {
         // мягкое пятно: растёт или сжимается, гаснет к концу жизни; дым в начале проявляется, а не выскакивает
         const r = Math.max(0.5, p.r + (p.grow || 0) * u), ry = r * (p.tall || 1), wx2 = p.sway === undefined ? 0 : Math.sin(p.t * 13 + p.sway) * r * 0.35;
@@ -457,17 +464,19 @@ function frame(now) {
         break;
       }
       default:
-    }
+    } } catch (e) { p.life = 0; ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; oops(e); }
   }
   parts = born.length ? keep.concat(born) : keep; born = [];
   if (active || parts.length) raf = requestAnimationFrame(frame);
 }
+// Ошибка в эффектах не должна останавливать бой. Сообщаем о ней один раз — общий обработчик запишет её в журнал
+let oopsed = false;
+function oops(e) { if (oopsed) return; oopsed = true; setTimeout(() => { throw e; }, 0); }
 const kick = () => { if (!raf) { last = performance.now(); raf = requestAnimationFrame(frame); } };
 
 // Вызывается после каждой перерисовки экрана. on — открыт ли бой; fresh — набор новых выстрелов ('o:3,4' — по чужому полю,
 // 'm:…' — по моему) и срок, до которого они «свежие»; win — id партии, которую я только что выиграл
 export function seaFxSync({ on, fresh, freshUntil, win }) {
-  if (still()) return;
   if (!on) {
     // Ушёл с экрана боя — со сцены уходит всё разом: облака и живность живут по полминуты и иначе доплывали бы поверх других вкладок
     if (active || parts.length) {
