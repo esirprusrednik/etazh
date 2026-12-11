@@ -3594,3 +3594,47 @@ button.poll.fold-row { flex-direction: row; align-items: center; gap: 10px; widt
 .home-in .face { animation: homeRise .4s cubic-bezier(.2, .8, .2, 1) both; animation-delay: calc(.15s + var(--i, 0) * .04s); }
 .home-in .qcall { animation: homeRise .4s cubic-bezier(.2, .8, .2, 1) both; animation-delay: calc(.2s + var(--i, 0) * .06s); }
 @media (prefers-reduced-motion: reduce) { .home-art.bob, .f-in .face-ava::after, .home-in > *, .home-in .face, .home-in .qcall, .home .qcall.sent .art { animation: none !important; } }
+
+/* ===== Игры: игра дня и плитки ===== */
+.ghero { position: relative; display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 6px 12px; padding: 20px 18px 18px; border-radius: 32px; color: var(--ink); overflow: hidden;
+  background: radial-gradient(120% 90% at 100% 0%, rgba(255, 201, 60, .34), transparent 62%), var(--card);
+  box-shadow: inset 0 2px 0 var(--clay-hi), inset 0 -5px 0 var(--clay-lo), var(--clay-drop); }
+.ghero h2 { margin: 2px 0 0; font-family: var(--font-display); font-size: 26px; line-height: 1.1; letter-spacing: -.01em; overflow-wrap: anywhere; }
+.ghero > .art, .ghero > img { animation: artBob 3.4s ease-in-out infinite; filter: drop-shadow(0 8px 10px rgba(4, 16, 46, .3)); }
+.ghero-btn { grid-column: 1 / -1; margin-top: 8px; min-height: 54px; font-size: 17px; }
+.gtiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.gtile { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 136px; padding: 12px 8px; border-radius: 26px; color: var(--ink); background: var(--card);
+  box-shadow: inset 0 2px 0 var(--clay-hi), inset 0 -6px 0 var(--clay-lo), var(--clay-drop); transition: transform .09s ease-out, box-shadow .09s; }
+.gtile b { font-size: 15px; font-weight: 900; margin-top: 6px; text-align: center; }
+.gtile span { font-size: 12px; font-weight: 700; color: var(--muted); text-align: center; }
+.gtile.hot span { color: var(--green); }
+.gtile .gq-dot { position: absolute; top: 14px; right: 14px; }
+.gtile .art, .gtile img { transition: transform .14s; }
+.gtile:active { transform: translateY(4px) scale(.98); box-shadow: inset 0 2px 0 var(--clay-hi), inset 0 -2px 0 var(--clay-lo); }
+.gtile:active .art, .gtile:active img { transform: scale(1.14) rotate(-6deg); }
+.home-in .gtile { animation: homeRise .4s cubic-bezier(.2, .8, .2, 1) both; animation-delay: calc(.12s + var(--i, 0) * .05s); }
+.ghelp { margin: 0; } .ghelp-link { align-self: flex-start; min-height: 44px; display: inline-flex; align-items: center; padding: 0 6px; }
+/* ===== Рядом: кружок «Позвать», кнопка списка, опрос на месте ===== */
+.f-add .face-ava { box-shadow: none; border: 2px dashed color-mix(in srgb, var(--muted) 70%, transparent); color: var(--muted); font: 900 26px/1 system-ui, sans-serif; }
+.f-add small { color: var(--muted); }
+.stage-more { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; min-height: 48px; padding: 0 6px 0 2px; margin-top: -6px; background: none; color: var(--ink); font-size: 14px; font-weight: 800; }
+.stage-more .pm { width: 32px; height: 32px; }
+.stage .alt { min-height: 44px; padding: 0 14px; }
+.life-add, .stage .linkbtn { min-height: 44px; display: inline-flex; align-items: center; padding: 0 8px; }
+.gev-strip .pm, .ltile .pm { width: 34px; height: 34px; }
+.now-poll { display: grid; gap: 8px; padding: 10px 0; }
+.now-poll b { font-size: 15px; }
+.now-opts { display: flex; flex-wrap: wrap; gap: 8px; }
+.now-opt { min-height: 44px; padding: 0 14px; border-radius: 14px; font-size: 14px; font-weight: 800; color: var(--ink); background: color-mix(in srgb, var(--ink) 9%, transparent); }
+.now-opt:active { transform: translateY(2px); }
+/* Заглушки, пока свои не загрузились: экран не прыгает */
+.faces.skel .face-ava, .faces.skel b { background: color-mix(in srgb, var(--ink) 10%, transparent); box-shadow: none; animation: skel 1.2s ease-in-out infinite; }
+.faces.skel b { width: 44px; height: 10px; border-radius: 5px; }
+@keyframes skel { 0%, 100% { opacity: .5; } 50% { opacity: 1; } }
+/* ===== Окна: ручка сверху и главная кнопка у низа ===== */
+.sheet::before { content: ''; flex: none; align-self: center; width: 44px; height: 5px; border-radius: 3px; margin: -8px 0 -4px; background: color-mix(in srgb, var(--muted) 45%, transparent); }
+.sheet-head { min-height: 44px; touch-action: none; }
+.sheet-head .x { min-width: 44px; min-height: 44px; }
+.btn.sticky-cta { position: sticky; bottom: 4px; z-index: 3; min-height: 54px; box-shadow: 0 0 0 8px var(--card), 0 -14px 18px 6px var(--card); }
+@media (prefers-reduced-motion: reduce) { .ghero > .art, .ghero > img, .home-in .gtile, .faces.skel .face-ava, .faces.skel b { animation: none !important; } }
+.gtile:last-child:nth-child(odd) { grid-column: 1 / -1; min-height: 112px; }

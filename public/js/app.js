@@ -2483,7 +2483,8 @@ function faceRow(ps) {
   const cls = (p) => ['f-in', 'f-home', 'f-away', 'f-mute'][rank(p)];
   const tag = (p) => (p.where === 'office' ? 'в офисе' : p.where === 'home' ? 'дома' : p.where === 'vacation' ? 'отпуск' : p.where === 'sick' ? 'болеет' : 'молчит');
   const sorted = [...ps].sort((a, b) => rank(a) - rank(b));
-  return `<div class="faces" role="list">${sorted.map((p, i) => `<button class="face ${cls(p)}" role="listitem" style="--i:${Math.min(i, 10)}" data-act="person" data-id="${p.id}" aria-label="${esc(p.nick)}: ${tag(p)}"><span class="face-ava">${avatar(p.look, 52)}</span><b class="ellipsis">${nk(p)}</b><small>${tag(p)}</small></button>`).join('')}</div>`;
+  const add = S.me.gangs.length ? `data-act="gang-invite" data-id="${S.activeGang || S.me.gangs[0].id}"` : 'data-act="crew-share"';
+  return `<div class="faces" role="list">${sorted.map((p, i) => `<button class="face ${cls(p)}" role="listitem" style="--i:${Math.min(i, 10)}" data-act="person" data-id="${p.id}" aria-label="${esc(p.nick)}: ${tag(p)}"><span class="face-ava">${avatar(p.look, 52)}</span><b class="ellipsis">${nk(p)}</b><small>${tag(p)}</small></button>`).join('')}<button class="face f-add" role="listitem" ${add} aria-label="Позвать своих по ссылке"><span class="face-ava">+</span><b>Позвать</b><small>по ссылке</small></button></div>`;
 }
 // Два крупных выбора вместо списка кнопок: один тап — и ты отметился
 function stageChoices() {
@@ -2536,7 +2537,7 @@ function renderStage() {
     top = `<div class="stage-head"><div><div class="stage-hi">${stageHello()}</div><h2>Где ты сегодня?</h2></div>${homeArt(mskHour() < 12 ? 'sun' : 'wave', 64, 'bob')}</div>${stageChoices()}`;
   }
   let people = '';
-  if (!ps) people = '<p class="stage-sub">Загружаем своих…</p>';
+  if (!ps) people = `<div class="faces skel" aria-label="Загружаем своих">${'<span class="face"><span class="face-ava"></span><b></b></span>'.repeat(5)}</div>`;
   else if (!ps.length) people = `<div class="stage-empty">${art('friends', 72)}<p><b>Своих пока нет.</b> Отправь ссылку тем, с кем обедаешь и пьёшь кофе, — увидишь, кто сегодня в офисе.</p>${invite}</div>`;
   else {
     const nIn = ps.filter((p) => p.where === 'office').length, nHome = ps.filter((p) => p.where === 'home').length;
@@ -2544,7 +2545,7 @@ function renderStage() {
     const open = !!(S.pgOpen || {}).all;
     const showFaces = !(evening && st.tomorrow && !st.tomorrow.noGang);
     people = `${showFaces ? `<div class="stage-count"><span class="${nIn ? 'hot' : ''}"><b>${nIn}</b> в офисе</span><span><b>${nHome}</b> дома</span><span><b>${nMute}</b> ${plural(nMute, 'молчит', 'молчат', 'молчат')}</span></div>${faceRow(ps)}` : ''}
-      <div class="stage-foot"><button class="linkbtn" data-act="pg-toggle" data-v="all" aria-expanded="${open}">${open ? 'Свернуть список' : `Все свои · ${ps.length}`}</button>${invite}</div>
+      <button class="stage-more" data-act="pg-toggle" data-v="all" aria-expanded="${open}"><span>${open ? 'Свернуть список' : `Все свои · ${ps.length}`}</span><span class="pm" aria-hidden="true">${open ? '−' : '+'}</span></button>
       ${open ? `<div class="stage-full">${renderPeopleFull()}</div>` : ''}`;
   }
   const mood = evening || st.night ? 'eve' : mskHour() < 12 ? 'morn' : 'day';
@@ -3296,23 +3297,54 @@ function renderSanta() {
 function renderGames() {
   if (S.daily) return renderSeaDay();
   if (S.practice) return renderPractice();
-  const gangChips = S.me.gangs.length > 1 ? `<div class="chips dark">${S.me.gangs.map((g) => `<button class="chip ${g.id === S.activeGang ? 'on' : ''}" data-act="gang-select" data-v="${g.id}">${esc(g.name)}</button>`).join('')}</div>` : '';
-  const group = (title) => `<div class="g-group">${title}</div>`;
-  const ownQuiz = renderQuiz();
-  const ownGuess = renderGuess();
-  return `${pageHead('Игры')}
-    ${renderAdvent()}
-    
-    ${renderBlitzCard()}
-    ${renderSeaDayCard()}
-    ${group('Один на один')}
-    ${renderDuelsCard()}
-    ${ownQuiz || ownGuess ? group('Про своих') : ''}
-    ${ownQuiz}
-    ${ownGuess ? gangChips : ''}
-    ${ownGuess}
-    `;
+  const first = !S.gamesSeen; S.gamesSeen = true;
+  return `<div class="home ${first ? 'home-in' : ''}">${gameHero()}${gameTiles()}${gamesLive()}${renderAdvent(true)}</div>`;
 }
+const nickOfId = (id) => ((S.people || []).find((p) => p.id === id) || (S.crew && S.crew.list.find((p) => p.id === id)) || {}).nick || 'соперник';
+// Одна игра наверху: то, что ждёт именно сейчас. Порядок — свой ход, идущий блиц, новый блиц, задача дня, квиз
+function gameHero() {
+  const b = S.blitz, d = S.seaDay;
+  const bt = (S.battles || []).find((x) => x.status !== 'done' && x.myTurn);
+  const du = (S.duels || []).find((x) => x.status === 'play' && x.myTurn);
+  const z = (S.quiz || []).find((x) => !x.answered);
+  let h;
+  if (bt) h = ['ship', 'Твой ход', `Морской бой с ${esc(nickOfId(bt.oppId))}`, bt.status === 'setup' ? 'Расставь корабли' : 'Соперник уже выстрелил', 'Ходить', `data-act="battle-go" data-id="${bt.id}" data-opp="${bt.oppId}"`];
+  else if (du) h = ['dice', 'Твой ход', `Дуэль с ${nk(du.opp)}`, du.score ? `Счёт ${du.score.me}:${du.score.opp}` : 'Соперник ждёт', 'Ходить', `data-act="dm-open" data-id="${du.opp.id}"`];
+  else if (b && b.set && b.state === 'play') h = ['stopwatch', 'Блиц идёт', esc(b.set.title), `Осталось ${mmss(b.leftMs)} · верных ${b.score}`, 'Продолжить', 'data-act="blitz-open"'];
+  else if (b && b.set && b.state === 'new') h = ['stopwatch', 'Игра дня', `Блиц: ${esc(b.set.title)}`, `${Math.round(b.set.secs / 60)} мин · ${b.set.count} вопросов · до +${b.set.maxBeans} зёрен`, 'Открыть', 'data-act="game-sheet" data-v="blitz"'];
+  else if (d && !d.done) h = ['ship', 'Игра дня', 'Потопи флот', d.n ? `Выстрелов: ${d.n} · осталось кораблей: ${d.left}` : 'Один флот на всех. Меньше выстрелов — выше место', d.n ? 'Продолжить' : 'Играть', 'data-act="daily-open"'];
+  else if (z) h = ['quiz', 'Квиз недели', esc(z.text), '+3 зерна за верный ответ', 'Ответить', 'data-act="game-sheet" data-v="quiz"'];
+  else h = ['ship', 'Сыграем?', 'Морской бой', 'Со своими или с компьютером · победа +2 зерна', 'Сыграть', 'data-act="duel-pick" data-v="sea"'];
+  const [a, hi, title, sub, btn, attrs] = h;
+  return `<section class="ghero"><div class="ghero-txt"><div class="stage-hi">${hi}</div><h2>${title}</h2><p class="stage-sub">${sub}</p></div>${art(a, 92)}
+    <button class="btn wide ghero-btn" ${attrs}>${btn}</button></section>`;
+}
+// Все игры — плитками, как приложения на телефоне. На плитке — что с ней сейчас
+function gameTiles() {
+  const b = S.blitz, d = S.seaDay, r = GUESS_ON ? S.guess : null;
+  const zs = S.quiz || [], zLeft = zs.filter((x) => !x.answered).length;
+  const waiting = (S.duels || []).filter((x) => x.status === 'play' && x.myTurn).length + (S.battles || []).filter((x) => x.status !== 'done' && x.myTurn).length;
+  const tiles = [];
+  if (b) tiles.push(['stopwatch', 'Блиц', !b.set ? 'скоро новый' : b.state === 'new' ? `до +${b.set.maxBeans} зёрен` : b.state === 'play' ? 'идёт' : 'пройден', !!(b.set && b.state !== 'done'), 'data-act="game-sheet" data-v="blitz"']);
+  if (d) tiles.push(['ship', 'Задача дня', d.done ? `место ${d.place} из ${d.players}` : d.n ? 'продолжить' : 'не пройдена', !d.done, 'data-act="daily-open"']);
+  const duelArt = { rps: ['rps', 'Камень-ножницы'], dice: ['dice', 'Кости'], ttt: ['ttt', 'Крестики-нолики'], sea: ['ship', 'Морской бой'] };
+  for (const g of DUEL_GAMES) if (duelArt[g]) tiles.push([duelArt[g][0], duelArt[g][1], g === 'sea' && waiting ? `твой ход: ${waiting}` : 'победа +2', g === 'sea' && !!waiting, `data-act="duel-pick" data-v="${g}"`]);
+  if (zs.length) tiles.push(['quiz', 'Квиз недели', zLeft ? `ждёт ответа: ${zLeft}` : 'отвечено', !!zLeft, 'data-act="game-sheet" data-v="quiz"']);
+  if (r) tiles.push(['friends', 'Кто из наших?', r.small ? 'нужно 4 своих' : r.question ? `осталось ${r.question.left} из 3` : 'завтра новые', !!(r.question && !r.question.answered), 'data-act="game-sheet" data-v="guess"']);
+  return `<section class="gtiles" aria-label="Игры">${tiles.map(([a, title, sub, hot, attrs], n) => `<button class="gtile ${hot ? 'hot' : ''}" style="--i:${n}" ${attrs}>${hot ? '<i class="gq-dot" aria-label="ждёт тебя"></i>' : ''}${art(a, 60)}<b>${title}</b><span>${sub}</span></button>`).join('')}</section>
+    ${S.gHelp ? '<p class="small ghelp">Нажми игру — дальше выбери соперника или «Практику» с компьютером. Можно играть на ставку или на фант: проигравший несёт кофе. <button class="linkbtn small" data-act="g-help">Скрыть</button></p>' : '<button class="linkbtn ghelp-link" data-act="g-help">Как играть?</button>'}`;
+}
+// Партии, которые идут сейчас, и долги по фантам
+function gamesLive() {
+  const items = (S.duels || []).filter((d) => d.status === 'play');
+  const battles = (S.battles || []).filter((x) => x.status !== 'done');
+  const debts = renderDebts();
+  if (!items.length && !battles.length && !debts) return '';
+  return `<div class="life-grp"><h3>Идут сейчас</h3></div><section class="card duels-card">${debts}
+    ${battles.map((x) => `<button class="chat-row" data-act="battle-go" data-id="${x.id}" data-opp="${x.oppId}"><span class="duel-ico">anchor</span><span class="grow"><span class="chat-title">${esc(nickOfId(x.oppId))}</span><span class="where">Морской бой · ${x.mode === 'fast' ? 'быстрая · ' : ''}${x.status === 'setup' ? 'расстановка' : x.myTurn ? 'твой ход!' : 'ход соперника'}</span></span>${x.myTurn ? '<span class="crew-badge">!</span>' : ''}</button>`).join('')}
+    ${items.map((d) => `<button class="chat-row" data-act="dm-open" data-id="${d.opp.id}">${avatar(d.opp.look, 32)}<span class="grow"><span class="chat-title">${nk(d.opp)}</span><span class="where">${{ rps: 'Камень, ножницы, бумага', dice: 'Кости', ttt: 'Крестики-нолики' }[d.game] || ''}${d.score ? ` · ${d.score.me}:${d.score.opp}` : ''}</span></span>${d.myTurn ? '<span class="crew-badge">!</span>' : ''}</button>`).join('')}</section>`;
+}
+
 // Лига и кубок — соревнования банд. Пока в банде меньше трёх человек (в лигу не берут) — свёрнуты в одну строку:
 // три одинаковые синие кнопки на вкладке спорили с блицем, а лигу почти не открывали
 const compOpen = () => !!S.compOpen;
@@ -3779,7 +3811,7 @@ function renderBetNew() {
       <div class="chips">${m.stakes.map((v) => `<button class="chip ${d.stake === v ? 'on' : ''}" data-act="bd-stake" data-v="${v}">${beansN(v)}</button>`).join('')}</div></div>
     <div class="field">Сколько принимаем ставки
       <div class="chips">${m.hours.map((v) => `<button class="chip ${d.hours === v ? 'on' : ''}" data-act="bd-hours" data-v="${v}">${hn[v] || v + ' ч'}</button>`).join('')}</div></div>
-    <button class="btn" data-act="bet-create">Начать спор</button>
+    <button class="btn sticky-cta" data-act="bet-create">Начать спор</button>
     <p class="small" style="margin:0">Ты — судья: сам не ставишь и отмечаешь, чем кончилось. Банк делят угадавшие. Не рассудишь за неделю — ставки вернутся. Спор про кого-то из своих — только если человек не против.</p>`;
 }
 // ----- События банды: встречи, сабантуи, дни рождения -----
@@ -4392,7 +4424,7 @@ function renderGEventNew() {
     ${d.editId ? '' : `${audField()}<label class="check"><input type="checkbox" id="gev-guests" ${d.guests ? 'checked' : ''}> <span>Остальных позову ссылкой — без регистрации</span></label>`}
     <label class="field">Подробности (необязательно)<textarea id="gev-note" maxlength="300" rows="3" placeholder="Скидываемся по 500, Лена несёт торт">${esc(d.note)}</textarea></label>
     <p class="small" style="margin:0">${d.editId ? 'Если поменяешь дату, время или место — кто идёт или думает, получит пуш.' : 'Кого выберешь, получат пуш. Утром в день события напомним тем, кто идёт. Ссылку для остальных возьмёшь в карточке события.'}</p>
-    <button class="btn" data-act="gev-save">${d.editId ? 'Сохранить' : 'Создать событие'}</button>`;
+    <button class="btn sticky-cta" data-act="gev-save">${d.editId ? 'Сохранить' : 'Создать событие'}</button>`;
 }
 
 function renderPolls() {
@@ -4413,7 +4445,7 @@ function renderPollNew() {
     <div class="field">Сколько идёт опрос
       <div class="chips">${[[1, 'сутки'], [3, '3 дня'], [7, 'неделю']].map(([v, t]) => `<button class="chip ${d.days === v ? 'on' : ''}" data-act="pd-days" data-v="${v}">${t}</button>`).join('')}</div></div>
     ${audField()}
-    <button class="btn" data-act="poll-create">Запустить опрос</button>
+    <button class="btn sticky-cta" data-act="poll-create">Запустить опрос</button>
     <p class="small" style="margin:0">Кого выберешь, получат пуш. Голоса видны по никам.</p>`;
 }
 
@@ -4683,8 +4715,7 @@ function renderGang() {
   const f = S.friday, w = S.wave, cv = S.cv && S.cv.active;
   const life = [];
   if (f && f.canAnswer && !f.done) life.push(['chat', 'Пятиминутка ждёт тебя', 'Три строчки о неделе · +3 зерна', '.friday']);
-  for (const e of (S.gev && S.gev.upcoming) || []) if (!e.my && e.inDays <= 7) life.push(['cal', esc(e.title), `${e.inDays === 0 ? 'сегодня' : e.inDays === 1 ? 'завтра' : `через ${e.inDays} ${plural(e.inDays, 'день', 'дня', 'дней')}`} · ответь, придёшь ли`, '.gevents']);
-  for (const p of S.polls || []) if (!p.closed && !p.voted && !p.mine) life.push(['vote', esc(p.question), 'Опрос ждёт твой голос', '.polls']);
+  const askPolls = (S.polls || []).filter((p) => !p.closed && !p.voted);
   for (const b of S.bets || []) if (b.status === 'open' && (b.judge ? !b.taking : b.taking && b.my == null)) life.push(['vote', esc(b.question), b.judge ? 'Пора рассудить спор' : `Спор: ставка ${beansN(b.stake)}`, '.bets']);
   if (cv && !cv.my && !cv.mine) life.push(['shield', 'Голосуем за новый герб', 'Твой голос решает', '.cv']);
   const reqN = (v.requests || []).length;
@@ -4701,9 +4732,9 @@ function renderGang() {
       <span class="small">Осталось кусков: ${pz.left} из ${pz.slices}${pz.mine ? ' · угощающий не ест' : ' · кусок — +1 зерно'}</span></div>
       ${!pz.mine && !pz.took && pz.left ? '<button class="btn small" data-act="pizza-take">Взять кусок</button>' : pz.took ? '<span class="small">check съедено</span>' : ''}</section>`);
   }
-  if (life.length || reqN) now.push(`<section class="card g-now"><span class="eyebrow">Сейчас важно</span>
-    ${life.slice(0, 4).map(([i, t, d, to]) => `<button class="g-now-row" data-act="gang-go" data-v="life" data-to="${to}">${ico(i, 18)}<span class="grow"><b>${t}</b><span class="small">${d}</span></span><span class="chev" aria-hidden="true">›</span></button>`).join('')}
-    ${reqN && g.isOwner ? `<button class="g-now-row" data-act="life-open" data-v="crew">${ico('hand', 18)}<span class="grow"><b>Хотят в банду: ${reqN}</b><span class="small">Прими или откажи</span></span><span class="chev" aria-hidden="true">›</span></button>` : ''}
+  if (life.length || askPolls.length) now.push(`<section class="card g-now"><span class="eyebrow">Сейчас важно</span>
+    ${askPolls.slice(0, 2).map((p) => `<div class="now-poll"><b>${esc(p.question)}</b><div class="now-opts">${p.options.slice(0, 6).map((o) => `<button class="now-opt" data-act="poll-vote" data-id="${p.id}" data-v="${o.id}">${esc(o.text)}</button>`).join('')}</div></div>`).join('')}
+    ${life.slice(0, 4).map(([i, t, d, to]) => `<button class="g-now-row" ${to === '.bets' ? 'data-act="life-open" data-v="bets"' : `data-act="gang-go" data-v="life" data-to="${to}"`}>${ico(i, 18)}<span class="grow"><b>${t}</b><span class="small">${d}</span></span><span class="chev" aria-hidden="true">›</span></button>`).join('')}
   </section>`);
   // Чата нет: от него остались только зовы — плашками с кнопками ответа, свежие сверху
   const calls = v.messages.filter((m) => m.type === 'call');
@@ -5635,6 +5666,9 @@ function renderSheet() {
     case 'office-req': return sheetWrap('Заявка на офис', renderOfficeReq());
     case 'blitz': return sheetWrap(S.blitz && S.blitz.set ? S.blitz.set.title : 'Блиц', renderBlitzPlay());
     case 'poll-new': return sheetWrap('Новый опрос', renderPollNew());
+    case 'g-blitz': return sheetWrap('Блиц', renderBlitzCard() || '<p class="sub">Сейчас блица нет — следующий скоро.</p>');
+    case 'g-quiz': return sheetWrap('Квиз недели', renderQuiz() || '<p class="sub">Квизов пока нет.</p>');
+    case 'g-guess': return sheetWrap('Кто из наших?', renderGuess() || '<p class="sub">Игра пока недоступна.</p>');
     case 'life-bets': case 'life-polls': case 'life-crew': { const k = S.sheet.slice(5); return sheetWrap(LIFE_SHEETS[k][0], LIFE_SHEETS[k][1]()); }
     case 'bet-new': return sheetWrap('Новый спор', renderBetNew());
     case 'gev-new': return sheetWrap(S.gevDraft && S.gevDraft.editId ? 'Изменить событие' : 'Новое событие', renderGEventNew());
@@ -5956,7 +5990,7 @@ function shopDot() {
 // Подсказки при первом запуске: профиль, зёрна и все нижние вкладки. Один раз
 const COACH = [
   null,
-  { cls: 'left', title: 'Это твой профиль', text: 'Нажми на аватар или ник: внешность, имя, план недели, ачивки. Зелёное кольцо — насколько профиль заполнен.' },
+  { cls: 'left', title: 'Это твой профиль', text: 'Нажми на аватар или ник: внешность, имя, ачивки. Зелёное кольцо — насколько профиль заполнен.' },
   { cls: 'right', title: 'Это твои зёрна', text: 'Их дают за отметки, ответы и квизы. Нажми — откроется Лавка с рамками и вещами для аватара.' },
   { tab: 'near', i: 0, title: 'Рядом', text: 'Главный экран. Отметься, где работаешь сегодня, — и увидишь своих: кто в офисе, кто дома. Позвать на кофе или обед — одна кнопка. Ниже — события, опросы и споры.' },
   { tab: 'games', i: 1, title: 'Игры', text: 'Блиц недели и морской бой. За всё дают зёрна — их тратят в Лавке.' }
@@ -7181,6 +7215,7 @@ const actions = {
     } catch (e) { S.onb.error = e.message; render(); }
   },
 
+  'game-sheet'(el) { S.sheet = 'g-' + el.dataset.v; S.error = ''; render(); },
   async tab(el) {
     const again = S.tab === el.dataset.v;
     if (!again) tabSound(el.dataset.v);
@@ -9271,3 +9306,23 @@ hintLayer.addEventListener('click', (e) => {
 document.addEventListener('scroll', scheduleHints, true);
 window.addEventListener('resize', scheduleHints);
 new MutationObserver((list) => { if (list.some((m) => m.target !== hintLayer && !hintLayer.contains(m.target))) scheduleHints(); }).observe(document.body, { childList: true, subtree: true });
+
+// Жесты. Окно закрывается, если потянуть вниз за его шапку. Экран листается вбок между «Рядом» и «Играми».
+// Внутри полей, досок и прокручиваемых рядов жесты не работают — там палец занят другим.
+(() => {
+  let t0 = null;
+  document.addEventListener('touchstart', (e) => {
+    if (e.touches.length !== 1) { t0 = null; return; }
+    const el = e.target, c = (q) => !!(el.closest && el.closest(q));
+    t0 = { x: e.touches[0].clientX, y: e.touches[0].clientY, at: Date.now(), head: c('.sheet-head'), inSheet: c('.sheet-bg'),
+      block: c('input, textarea, select, canvas, .faces, .chips, .gev-icons, .b-wrap, .sea, [data-hold], [data-noswipe]') };
+  }, { passive: true });
+  document.addEventListener('touchend', (e) => {
+    const s0 = t0; t0 = null;
+    if (!s0 || Date.now() - s0.at > 700) return;
+    const c = e.changedTouches[0], dx = c.clientX - s0.x, dy = c.clientY - s0.y;
+    if (s0.inSheet) { if (s0.head && dy > 70 && Math.abs(dx) < 60 && S.sheet !== 'blitz') actions.close(); return; }
+    if (S.sheet || s0.block || S.daily || S.practice || !['near', 'games'].includes(S.tab)) return;
+    if (Math.abs(dx) > 90 && Math.abs(dy) < 45) { const to = dx < 0 ? 'games' : 'near'; if (to !== S.tab) actions.tab({ dataset: { v: to } }); }
+  }, { passive: true });
+})();
