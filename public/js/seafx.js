@@ -328,7 +328,7 @@ function frame(now) {
   let dt = Math.min(0.05, (now - last) / 1000 || 0.016);
   last = now;
   if (now < slowUntil) dt *= 0.32;
-  if (active && now - ambientAt > 95) { ambientAt = now; try { ambient(); } catch (e) { oops(e); } }
+  if (active && now - ambientAt > 95) { ambientAt = now; try { ambient(); } catch (e) { oops(e, 'такт'); } }
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.clearRect(0, 0, window.innerWidth, window.innerHeight);
   const sx = window.scrollX; const sy = window.scrollY;
@@ -496,14 +496,19 @@ function frame(now) {
         break;
       }
       default:
-    } } catch (e) { p.life = 0; ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; oops(e); }
+    } } catch (e) { p.life = 0; ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; oops(e, p.k + (p.kind ? ':' + p.kind : '')); }
   }
   parts = born.length ? keep.concat(born) : keep; born = [];
   if (active || parts.length) raf = requestAnimationFrame(frame);
 }
 // Ошибка в эффектах не должна останавливать бой. Сообщаем о ней один раз — общий обработчик запишет её в журнал
 let oopsed = false;
-function oops(e) { if (oopsed) return; oopsed = true; setTimeout(() => { throw e; }, 0); }
+function oops(e, what) {
+  if (oopsed) return; oopsed = true;
+  // В журнал уходит, что рисовали и где упало: без этого по одной строке «throw» причину не найти
+  const where = String((e && e.stack) || '').split('\n').slice(1, 3).map((l) => l.trim().replace(/^at /, '').replace(/https?:\/\/[^/]+\//, '')).join(' < ');
+  setTimeout(() => { throw new Error(`эффекты боя (${what || '?'}): ${(e && e.message) || e} @ ${where}`); }, 0);
+}
 const kick = () => { if (!raf) { last = performance.now(); raf = requestAnimationFrame(frame); } };
 
 // Вызывается после каждой перерисовки экрана. on — открыт ли бой; fresh — набор новых выстрелов ('o:3,4' — по чужому полю,
