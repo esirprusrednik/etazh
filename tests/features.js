@@ -624,6 +624,21 @@ const mskToday = () => new Date(Date.now() + SHIFT_H * 3600e3).toISOString().sli
     assert.ok((await c.get('/api/inbox')).json.items.every((x) => !String(x.id).startsWith('bet')), 'закрытые споры в сводке не висят');
   });
 
+  await step('споры своих без банды в адресе: видят свои автора, чужой не видит и не ставит', async () => {
+    // a, b, c — в одной банде, значит свои друг другу; z — чужой
+    const z = await new Client().login('zoya2@mts.ru', 'дальний_гусь');
+    const mine = (await a.post('/api/my/bets', { question: 'Релиз уедет в пятницу?', options: ['Да', 'Нет'], stake: 1, hours: 4 }));
+    assert.equal(mine.status, 200, JSON.stringify(mine.json));
+    const bet = mine.json.bet;
+    assert.ok((await b.get('/api/my/bets')).json.items.some((x) => x.id === bet.id), 'свой видит спор');
+    assert.ok(!(await z.get('/api/my/bets')).json.items.some((x) => x.id === bet.id), 'чужой не видит');
+    assert.equal((await z.post(`/api/bets/${bet.id}/put`, { option: bet.options[0].id })).status, 404, 'чужой не ставит');
+    assert.equal((await b.post(`/api/bets/${bet.id}/put`, { option: bet.options[0].id })).json.bet.my, bet.options[0].id);
+    assert.ok((await c.get('/api/inbox')).json.items.some((x) => String(x.id).startsWith('bets-my-')), 'в сводке — спор, где ещё нет ставки');
+    assert.equal((await a.post(`/api/bets/${bet.id}/cancel`)).json.bet.status, 'void');
+    assert.equal((await z.post('/api/my/bets', { question: 'Спорить не с кем?', options: ['Да', 'Нет'] })).status, 400, 'без своих спор не завести');
+  });
+
   await step('Горыныч: стадия по уровню банды, сытость — из очков Лиги за рабочие дни, чужим не виден', async () => {
     const z = await new Client().login('zina@mts.ru', 'быстрый_стриж');
     assert.equal((await z.get(`/api/gangs/${g.id}/pet`)).status, 404);

@@ -1982,7 +1982,7 @@ function createApi(db) {
     return s ? s.id : Number(q("INSERT INTO gangs (name, color, code, hidden, created_at) VALUES ('·свои·', '#2563C9', 'SVOIBOX0', 1, ?)").run(U.now()).lastInsertRowid);
   };
   polls = require('./polls').register({ circle, boxGang, myGangs, db, q, route, requireUser, bad, U, isMember, gangMembers, notify, fireAndForget, HttpError, rateLimit, onEvent: (t, uid, d) => features && features.onEvent(t, uid, d) });
-  bets = require('./bets').register({ db, q, route, requireUser, bad, U, isMember, gangMembers, notify, fireAndForget, HttpError, rateLimit, addBeans, spendBeans });
+  bets = require('./bets').register({ circle, boxGang, db, q, route, requireUser, bad, U, isMember, gangMembers, notify, fireAndForget, HttpError, rateLimit, addBeans, spendBeans });
   gevents = require('./gevents').register({ circle, boxGang, myGangs, db, q, route, requireUser, bad, U, isMember, gangMembers, notify, fireAndForget, HttpError, rateLimit, config, readProfile, onEvent: (t, uid, d) => features && features.onEvent(t, uid, d) });
   treasury = require('./treasury').register({ db, q, route, requireUser, bad, U, isMember, gangMembers, notify, fireAndForget, HttpError });
   crestvote = require('./crestvote').register({ db, q, route, requireUser, bad, U, isMember, gangMembers, notify, fireAndForget, HttpError, crestClean });

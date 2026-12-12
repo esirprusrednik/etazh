@@ -105,6 +105,9 @@ function register(ctx) {
     }
     // Споры: где ещё не поставил и свои, которые пора рассудить
     if (ctx.bets) {
+      const wm = ctx.bets.waiting(uid, null);
+      for (const b of wm.judge) out.push({ id: `bet-judge-${b.id}`, kind: 'poll', icon: 'scales', push: true, title: 'Пора рассудить спор', text: b.question, go: { act: 'life-open', v: 'bets' } });
+      if (wm.put.length) out.push({ id: `bets-my-${wm.put.map((b) => b.id).join('.')}`, kind: 'poll', icon: 'scales', push: false, title: wm.put.length === 1 ? `Спор: ${wm.put[0].question}` : 'Свои спорят — ставки ещё принимают', go: { act: 'life-open', v: 'bets' } });
       for (const g of myGangs(uid)) {
         const w = ctx.bets.waiting(uid, g.id);
         for (const b of w.judge) out.push({ id: `bet-judge-${b.id}`, kind: 'poll', icon: 'scales', push: true, title: 'Пора рассудить спор', text: b.question, go: { act: 'gang-open', id: g.id, to: '.bets' } });

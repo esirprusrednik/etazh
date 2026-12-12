@@ -119,20 +119,6 @@ async function flushBatch() {
 const post = (u, b = {}) => api('POST', u, b);
 
 let toastTimer;
-// top — показать сверху: для «нажми ещё раз», чтобы плашка не закрыла ту самую кнопку внизу экрана
-// Плашка «уйдёт через 4 с · Отменить»: действие выполняется, только если не отменили
-function undoBar(text, go, sec = 4) {
-  document.querySelectorAll('.undo-bar').forEach((x) => x.remove());
-  const el = document.createElement('div');
-  el.className = 'undo-bar';
-  el.setAttribute('role', 'status');
-  let left = sec;
-  const draw = () => { el.innerHTML = `<span class="grow">${esc(text)} ${left} с</span><button class="btn small ghost" type="button">Отменить</button>`; el.querySelector('button').onclick = () => { clearInterval(iv); el.remove(); toast('Не отправили'); }; };
-  draw();
-  document.body.appendChild(el);
-  const iv = setInterval(() => { left--; if (left <= 0) { clearInterval(iv); el.remove(); go(); } else draw(); }, 1000);
-}
-
 function toast(text, { top = false } = {}) {
   let el = $('.toast');
   if (!el) { el = document.createElement('div'); el.className = 'toast'; el.setAttribute('role', 'status'); document.body.appendChild(el); }
@@ -184,7 +170,6 @@ const locks = (h, y = 62, w = 4) => `<path d="M31.5 36 Q26.6 47 28.6 ${y} Q30.4 
   + `<path d="M30.8 42 Q29.4 50 30.2 ${y - 3} M69.2 42 Q70.6 50 69.8 ${y - 3}" fill="none" stroke="${hd(h)}" stroke-width=".8" stroke-linecap="round" opacity=".7"/>`;
 const strands = (h, d) => `<path d="${d}" fill="none" stroke="${hd(h)}" stroke-width=".9" stroke-linecap="round" opacity=".75"/>`;
 const shineOn = (h, d) => `<path d="${d}" fill="none" stroke="${hl(h)}" stroke-width="1.8" stroke-linecap="round" opacity=".55"/>`;
-const CROWN = 'M30.5 42 Q29.6 22 50 20.5 Q70.4 22 69.5 42';
 const HAIR_BACK = {
   long: (h) => `<path d="M27.4 46 Q25.4 19.6 50 18.6 Q74.6 19.6 72.6 46 L75.4 88 Q50 95 24.6 88 Z" fill="${h}"/>${strands(h, 'M30 60 L28.6 84 M70 60 L71.4 84')}`,
   waves: (h) => `<path d="M27 46 Q24.6 19.4 50 18.4 Q75.4 19.4 73 46 Q77.4 56 73.2 64 Q78 72 74.4 82 L76 92 Q50 99 24 92 L25.6 82 Q22 72 26.8 64 Q22.6 56 27 46 Z" fill="${h}"/>${strands(h, 'M27 64 Q30 70 27 78 M73 64 Q70 70 73 78')}`,
@@ -1241,7 +1226,6 @@ const hyWord = (w) => { const v = (c) => !!c && HV.includes(c); const lt = (c) =
     if (brk) o += '\u00AD'; }
   return o; };
 const hy = (t) => String(t).replace(/[А-Яа-яЁё]{8,}/g, hyWord);
-const ICON_TOKEN = /\uE000(\w+)\uE001/g;
 // Род: в текстах интерфейса токен \uE002мужская|женская\uE003 — разворачивается по полу из профиля при отрисовке и в тостах
 const genderize = (s) => String(s).replace(/\uE002([^|\uE003]*)\|([^\uE003]*)\uE003/g, (_, m, f) => meG(m, f));
 const iconize = (html) => genderize(html).replace(/(<[^>]*>)|\uE000(\w+)\uE001/g, (m, tag, n) => tag ? tag.replace(/\uE000\w+\uE001\s?/g, '') : ART_ICON[n] ? `<img class="ei ei-art" src="/art/${ART_ICON[n]}.webp" alt="">` : ICONS[n] ? `<svg class="ei ei-${n}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${ICONS[n]}"/></svg>` : '');
@@ -1288,7 +1272,7 @@ async function loadState() {
   if (S.me) S.me.beans = S.state.beans;
 }
 async function loadGang() {
-  if (!S.activeGang) { S.gang = null; await Promise.all([loadPolls(), loadGEvents()]); return; }
+  if (!S.activeGang) { S.gang = null; await Promise.all([loadPolls(), loadBets(), loadGEvents()]); return; }
   // Сбой сети — не повод забыть своих: оставляем, что было, следующий заход перечитает. Сбрасываем, только если сервер сказал «нет такой» или «не твоя»
   try { S.gang = await get(`/api/gangs/${S.activeGang}`); }
   catch (e) { if (e && (e.status === 403 || e.status === 404)) { S.gang = null; S.activeGang = null; } else if (S.gang && S.gang.gang.id !== S.activeGang) S.gang = null; }
@@ -1319,7 +1303,6 @@ async function loadSanta() {
 async function loadInbox() { try { const r = await get('/api/inbox'); S.inbox = r.items; S.inboxRecent = r.recent || []; } catch { S.inbox = S.inbox || []; } }
 const inboxIds = () => [...(S.inbox || []).map((x) => x.id), ...(S.inboxRecent || []).map((x) => 'n' + x.id)];
 const inboxSeen = () => { try { return new Set(store.get('inboxSeen', [])); } catch { return new Set(); } };
-const inboxNew = () => { const seen = inboxSeen(); return inboxIds().filter((id) => !seen.has(id)).length; };
 function markInboxSeen() { try { store.set('inboxSeen', inboxIds()); } catch {} }
 // «сегодня 14:05», «вчера 18:20», «21.11»
 function notifWhen(at) {
@@ -1341,69 +1324,6 @@ async function loadFriday() {
 }
 // ----- «Дела дня»: до трёх дел, сроки — сегодня, завтра или следующий офисный день -----
 async function loadTodos() { try { S.todos = await get('/api/todos'); } catch { S.todos = null; } }
-const TODO_TPL = ['Позвать на кофе', 'Вернуть', 'Поздравить', 'Обед с', 'Занести'];
-const TODO_DONE = ['Галочка!', 'Одним меньше', 'Так держать', 'Сделано — и забыто', 'Вычеркнуто'];
-const dayLabel = (d, office) => (S.todos && d === S.todos.tomorrow ? 'завтра' : `${ddmmW(d)}${office && d === office ? ' · офис' : ''}`);
-// «Дела дня» — своя карточка на «Рядом». Запись в одно касание: строка ввода всегда на виду, Enter — дело на сегодня.
-// Когда, во сколько напомнить и с кем связано — по кнопке «Ещё» рядом со строкой. Сделанные сворачиваются вниз.
-const TODO_TIMES = () => {
-  const n = new Date(Date.now() + 3 * 3600e3), h = n.getUTCHours(), m = n.getUTCMinutes();
-  const inH = `${String((h + 1) % 24).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
-  return [['', 'Без напоминания'], [inH, 'Через час'], ...['12:00', '14:00', '17:00'].filter((x) => x > `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`).map((x) => [x, x])];
-};
-function renderTodos() {
-  const t = S.todos;
-  if (!t) return '';
-  const more = !!S.todoAdd;
-  const when = S.todoWhen || 'today';
-  const row = (x) => `<div class="todo ${x.done ? 'done' : ''}">
-    <button class="todo-check" data-act="todo-done" data-id="${x.id}" data-v="${x.done ? 0 : 1}" aria-label="${x.done ? 'Вернуть' : 'Сделано'}: ${esc(x.text)}">${x.done ? ico('check', 16) : ''}</button>
-    <span class="grow"><span class="todo-t">${esc(x.text)}</span>
-      ${x.time || x.person || x.tail ? `<span class="todo-meta">${x.tail ? `<i class="todo-tail">хвост с ${ddmmW(x.tail)}</i>` : ''}${x.time ? `<i>${ico('wait', 12)} ${esc(x.time)}</i>` : ''}${x.person ? `<button class="todo-who" data-act="dm-open" data-id="${x.person.id}">${avatar(x.person.look, 18)} ${nk(x.person)}</button>` : ''}</span>` : ''}</span>
-    ${x.done ? '' : `<button class="icon-btn" data-act="todo-move" data-id="${x.id}" aria-label="Перенести на завтра" title="На завтра">${ico('swap', 15)}</button>`}
-    <button class="icon-btn" data-act="todo-remove" data-id="${x.id}" aria-label="Удалить" title="Удалить">${ico('x', 15)}</button></div>`;
-  const open = t.today.filter((x) => !x.done), done = t.today.filter((x) => x.done);
-  const total = t.today.length;
-  const person = S.todoPerson ? (t.people.find((p) => p.id === S.todoPerson) || S.todoPersonObj) : null;
-  const people = person && !t.people.some((p) => p.id === person.id) ? [person, ...t.people] : t.people;
-  const times = TODO_TIMES();
-  const opts = more ? `<div class="todo-opts">
-      <div class="chips">${TODO_TPL.map((x) => `<button class="chip" data-act="todo-tpl" data-v="${esc(x)}">${esc(x)}…</button>`).join('')}</div>
-      <div class="field">Когда<div class="chips todo-when">${[['today', 'Сегодня'], ['tomorrow', 'Завтра'], ['office', t.officeDay ? `В офисный день · ${ddmmW(t.officeDay)}` : 'В офисный день']].map(([k, l]) => `<button class="chip ${when === k ? 'on' : ''}" data-act="todo-when" data-v="${k}" ${k === 'office' && !t.officeDay ? 'disabled title="Заполни план недели в профиле"' : ''}>${l}</button>`).join('')}</div></div>
-      <div class="field">Напомнить пушем<div class="chips">${(when === 'today' ? times : [['', 'Без напоминания'], ['10:00', '10:00'], ['13:00', '13:00'], ['17:00', '17:00']]).map(([v, l]) => `<button class="chip ${(S.todoTime || '') === v ? 'on' : ''}" data-act="todo-tm" data-v="${v}">${l}</button>`).join('')}
-        <label class="todo-time">${ico('wait', 14)}<input id="todo-time" type="time" value="${esc(S.todoTime || '')}" aria-label="Своё время"></label></div></div>
-      ${people.length ? `<div class="field">С кем связано<div class="todo-people">${people.map((p) => `<button class="todo-pp ${S.todoPerson === p.id ? 'on' : ''}" data-act="todo-person" data-id="${p.id}" title="${esc(p.nick)}" aria-label="${esc(p.nick)}">${avatar(p.look, 30)}</button>`).join('')}</div></div>` : ''}
-    </div>` : '';
-  const sum = more ? [when !== 'today' ? (when === 'tomorrow' ? 'завтра' : 'в офисный день') : '', S.todoTime ? `напомню в ${S.todoTime}` : '', person ? `с ${person.nick}` : ''].filter(Boolean).join(' · ') : '';
-  const input = t.left ? `<div class="todo-add">
-      <div class="row todo-add-row"><label class="grow" style="display:flex"><span class="hidden">Новое дело</span><input id="todo-text" maxlength="80" placeholder="＋ Что не забыть?" value="${esc(S.todoDraft || '')}" autocomplete="off" enterkeyhint="done"></label>
-        <button class="icon-btn todo-more ${more ? 'on' : ''}" data-act="todo-more" aria-expanded="${more}" aria-label="Когда, напоминание, с кем">${ico(more ? 'x' : 'wait', 17)}</button>
-        <button class="btn small" data-act="todo-add" aria-label="Добавить">→</button></div>
-      ${sum ? `<span class="small todo-sum">${esc(sum)}</span>` : ''}${opts}</div>` : `<p class="small" style="margin:0">На сегодня ${t.max} дел — максимум. Закрой или перенеси одно, чтобы добавить новое.</p>`;
-  // Пока дел нет — одна строка: личный список не должен занимать треть экрана выше людей
-  if (!total && !more && !S.todoOpen && !t.later.length && !(S.todoDraft || '').trim()) return `<button class="find-bar todo-bar" data-act="todo-open"><b aria-hidden="true">＋</b><span>Дело на сегодня</span><span class="small" style="margin-left:auto">видишь только ты</span></button>`;
-  return `<section class="card todos">
-    <div class="row" style="justify-content:space-between;align-items:center">
-      <span class="card-title has-art">${art('tasks', 30)}Дела дня</span>
-      <span class="row" style="gap:6px">${total ? `<span class="todo-prog" aria-label="Сделано ${done.length} из ${total}"><i style="--p:${Math.round(done.length / total * 100)}%"></i>${done.length}/${total}</span>` : ''}${t.streak ? `<span class="todo-streak" title="Дней без хвостов подряд">${ico('flame', 14)} ${t.streak}</span>` : ''}</span>
-    </div>
-    ${t.cleanToday && total ? `<div class="todo-clean">${ico('party', 18)} Чистый день — ни одного хвоста</div>` : ''}
-    ${!total && !more ? `<p class="sub" style="margin:0">Позвать на кофе, вернуть зонт, поздравить. Закроешь все — +2 зерна.</p>` : ''}
-    ${open.map(row).join('')}
-    ${input}
-    ${done.length ? `<details class="todo-later" ${S.todoDoneOpen ? 'open' : ''}><summary data-act="todo-done-toggle">Сделано · ${done.length}</summary>${done.map(row).join('')}</details>` : ''}
-    ${t.later.length ? `<details class="todo-later"><summary>Потом · ${t.later.length}</summary>${t.later.map((x) => `<div class="todo later"><span class="todo-due">${dayLabel(x.due, t.officeDay)}</span><span class="grow"><span class="todo-t">${esc(x.text)}</span>${x.time ? `<span class="todo-meta"><i>${esc(x.time)}</i></span>` : ''}</span><button class="chip" data-act="todo-today" data-id="${x.id}" ${t.left ? '' : 'disabled'}>Сегодня</button><button class="icon-btn" data-act="todo-remove" data-id="${x.id}" aria-label="Удалить" title="Удалить">${ico('x', 15)}</button></div>`).join('')}</details>` : ''}
-  </section>`;
-}
-// Праздник «Чистый день»: галочка и звёзды через экран
-function todoParty(text) {
-  const el = document.createElement('div');
-  el.className = 'todo-party'; el.setAttribute('aria-hidden', 'true');
-  el.innerHTML = `<div class="tp-check">${ico('check', 60)}</div><div class="tp-text">${esc(text)}</div>${Array.from({ length: 14 }, (_, i) => `<i style="--i:${i};--x:${Math.round(Math.cos(i / 14 * 6.28) * 160)}px;--y:${Math.round(Math.sin(i / 14 * 6.28) * 160)}px"></i>`).join('')}`;
-  document.body.appendChild(el);
-  setTimeout(() => el.remove(), 2200);
-}
-
 // ----- «Батарейка недели»: самотест на усталость — результат видит только сам человек -----
 function batterySvg(level, color, { size = 1, boosts = 0, anim = false } = {}) {
   const w = 150 * size, h = 70 * size, pad = 8 * size, inner = (w - 18 * size) - pad * 2;
@@ -1503,8 +1423,6 @@ function renderStyle() {
   </div>`;
 }
 
-// ----- «Волна» по банде: клич раз в неделю, у банды 10 минут, чтобы встать -----
-const WAVE_JOINED = () => [`${meG('Встал', 'Встала')} — значит, ${meG('свой', 'своя')}`, 'Банда видит', 'Красиво пошла!', 'Банда в сборе', 'Руки выше, банда в силе'];
 // Волна — это море: у каждого свой спасательный круг, по рядам бежит волна. Кто встал — качается высоко и машет руками,
 // кто ещё нет — серый, осел в воду. Бомбочка плавает слева только в окне запуска; cap — кому надеть капитанскую фуражку
 function waveSea(fans, { bomb = false, cap = null } = {}) {
@@ -1514,55 +1432,7 @@ function waveSea(fans, { bomb = false, cap = null } = {}) {
     <div class="ws-row">${bomb ? '<span class="ws-b ws-bomb" style="--i:-1"><img src="/art/bomb.webp" alt=""><b class="wb-tip"></b></span>' : ''}${fans.map(buoy).join('')}</div>
     <i class="sh-w w3"></i><img class="ws-crest" src="/art/wave/crest.webp" alt=""><img class="ws-boom" src="/art/wave/boom.webp" alt=""></div>`;
 }
-const fanHtml = (f, size = 36) => `<span class="fan ${f.up ? 'up' : ''} ${f.me ? 'me' : ''}" style="--i:${f.i ?? 0}" title="${esc(f.nick)}"><span class="fan-arms" aria-hidden="true"></span>${avatar(f.look, size)}</span>`;
 const waveLeft = (a) => Math.max(0, Math.round((a.endsAt - (Date.now() + (S.waveOff || 0))) / 1000));
-function renderWave() {
-  const w = S.wave;
-  if (!w) return '';
-  if (S.waveScroll) { S.waveScroll = false; setTimeout(() => { const c = findInGangTabs('.wave'); if (c) c.scrollIntoView({ block: 'center', behavior: 'smooth' }); }, 300); }
-  const a = w.active;
-  if (a) {
-    const pct = Math.round((a.joined / a.size) * 100), need = Math.ceil(a.size / 2);
-    return `<section class="card wave live">
-      <div class="row" style="justify-content:space-between"><span class="card-title">hand Волна!</span><span class="wave-timer" id="wave-left">${mmss(waveLeft(a) * 1000)}</span></div>
-      <p class="sub" style="margin:0">${a.by.auto ? 'Середина недели — Этаж сам запустил волну.' : `<b>${nk(a.by)}</b> ${a.by.fem ? 'запустила' : 'запустил'} волну.`} ${a.joined >= a.size ? 'Встала вся банда!' : a.joined >= need ? 'Банда в силе — дожимайте до всех!' : `Нужно, чтобы встали ${need} из ${a.size}.`}</p>
-      ${waveSea(a.fans, { cap: a.joined >= a.size && !a.by.auto ? a.by.nick : null })}
-      <div class="wave-bar"><i style="width:${pct}%"></i><span>встали ${a.joined} из ${a.size}</span></div>
-      ${a.mine ? `<p class="small" style="margin:0;text-align:center">Ты стоишь. Свистни тем, кто ещё сидит, — пуш им уже ушёл.</p>` : `<button class="btn wave-go" data-act="wave-join" data-id="${a.id}">Встать за своих!</button>`}
-    </section>`;
-  }
-  const last = w.last;
-  if (!last) return '';
-  return `<section class="card wave idle">
-    ${last ? `<div class="wave-last ${last.kind}">hand <span>${esc(last.text)}${last.mine ? '' : ` · ты ${meG('пропустил', 'пропустила')}`}</span></div>` : ''}
-  </section>`;
-}
-// Бомбочка волны: круглая, с искрящим и дымящим фитилём. Лежит отдельной строкой на «Своих», пока волну на этой неделе
-// ещё можно поднять. Нажал — вспышка, искры во все стороны, и открывается запуск
-function waveBanner() {
-  const w = S.wave;
-  if (!w || !w.canLaunch || w.active) return '';
-  const spark = (x, y, d, c) => `<i class="wb-sp" style="--x:${x}px;--y:${y}px;--d:${d}s;--c:${c}"></i>`;
-  const puff = (d, x) => `<i class="wb-smoke" style="--d:${d}s;--x:${x}px"></i>`;
-  return `<button class="wave-call" data-act="wave-banner"><span class="wave-banner" aria-hidden="true">
-    <img src="/art/bomb.webp" width="58" height="58" alt=""><b class="wb-tip"></b>${spark(10, -9, 0, '#FFD23F')}${spark(-9, -10, .18, '#F97316')}${spark(12, 3, .36, '#E5484D')}${spark(-3, -15, .5, '#FFF3C4')}${spark(14, -5, .64, '#FFD23F')}${puff(0, -5)}${puff(.7, 4)}${puff(1.4, -1)}</span><span class="grow"><b>Подними банду волной</b><span class="small">Перекличка своих: один клич — и видно, кто на связи и встанет за банду</span></span><span class="chev" aria-hidden="true">›</span></button>`;
-}
-const WAVE_PREVIEW = ['{nick} запустил волну. Встань, подними руки — у банды 10 минут', 'Это волна, а не спам. Ну почти. Зайди и нажми «Встать» — банда считает', 'Срочно: ничего срочного. Просто {nick} запустил волну', 'Даже кофемашина уже встала. Твоя очередь'];
-function renderWaveLaunch() {
-  const g = S.gang && S.gang.gang;
-  // В окне запуска — сама банда в кругах (до семи лиц) и бомбочка слева: поджёг — волна подняла всех
-  const mem = ((S.gang && S.gang.members) || []).slice(0, 7).map((m, i) => ({ nick: m.nick, look: m.look, up: true, me: m.me, i }));
-  const crowd = mem.length >= 3 ? mem : Array.from({ length: 6 }, (_, i) => ({ up: true, i, c: ['#FFC93C', '#4FA6EA', '#3ED6A0', '#FF6B6B', '#7CC8F5'][i % 5] }));
-  const txt = WAVE_PREVIEW[Math.floor(Math.random() * WAVE_PREVIEW.length)].replace('{nick}', S.me.nick).replace('{gang}', g ? g.name : 'банда').replace('запустил', meG('запустил', 'запустила'));
-  return `<div class="wave-launch">
-    ${waveSea(crowd, { bomb: true })}
-    <div class="push-preview"><span class="pp-ico">Э.</span><div class="grow"><b>Этаж</b><span>${esc(txt)}</span></div></div>
-    <p class="sub" style="margin:0"><b>Зачем это.</b> Волна — перекличка банды: один клич, и сразу видно, кто на связи и готов встать за своих. Повод всем заглянуть в Этаж в одно время, а не поодиночке.</p>
-    <ol class="ol"><li>Своим придёт смешной клич — повод заглянуть в Этаж.</li><li>У всех ${S.wave ? S.wave.windowMin : 10} минут, чтобы нажать «Встать за своих».</li><li>Встанут больше половины — банда в силе. Встанут все — ты капитан <img class="ws-cap-in" src="/art/wave/cap.webp" alt="">.</li></ol>
-    <p class="small" style="margin:0">Одна волна на банду в неделю: кто первый, тот и запускает. Сам Этаж волну не поднимает — только кто-то из своих. Тем, кто в отпуске или в тихих часах, пуш не придёт.</p>
-    <button class="btn wave-go" data-act="wave-launch">Запустить волну!</button>
-  </div>`;
-}
 // Волна через весь экран: банда прыгает слева направо, «ПОДЪЁМ!» по центру
 function waveSweep(meLook) {
   const el = document.createElement('div');
@@ -1625,58 +1495,11 @@ function findInGangTabs(sel) {
   for (const k of ['crew', 'life', 'chat']) { if (t) break; S.gangTab = k; render(); t = document.querySelector(sel); }
   return t;
 }
-// Свёрнутая пятиминутка: после своих ответов — полоска с фразой, кто ответил и сколько новых чужих ответов
-const FR_DONE = ['Неделя отрефлексирована. Психолог доволен', 'Сдано. Можно официально уходить в выходные', 'Отчёт о неделе принят без согласования с руководством',
-  'Три строчки честности — и ты свободен|свободна', 'Пятиминутка закрыта за 30 секунд. Рекорд офиса'];
-const frSeenKey = (f) => `${S.activeGang}:${f.week}`;
-function renderFridayStrip(f) {
-  const seen = (store.get('frSeen', {}) || {})[frSeenKey(f)] || 0;
-  const fresh = Math.max(0, f.othersCount - seen);
-  const alone = f.people <= 1, all = f.people >= f.members;
-  const line = all ? 'Вся банда отчиталась. Можно открывать пятничное'
-    : alone ? `Пока ты один такой честный|одна такая честная, остальные ${f.members - 1} стесняются`
-    : FR_DONE[(f.week.charCodeAt(9) + S.activeGang) % FR_DONE.length];
-  return `<section class="card friday fr-strip">
-    <button class="fr-strip-btn" data-act="friday-open">
-      <span class="fr-ok">check</span>
-      <span class="grow"><b>Пятиминутка сдана</b><span class="small">${esc(line)}</span>
-        <span class="fr-who">${f.answered.slice(0, 8).map((p) => avatar(p.look, 22)).join('')}<em>ответили ${f.people} из ${f.members}</em></span></span>
-      ${fresh ? `<span class="fr-new">+${fresh} ${plural(fresh, 'новый', 'новых', 'новых')}</span>` : '<span class="chev" aria-hidden="true">›</span>'}
-    </button>
-    ${f.canAnswer && !all && !f.poked ? `<button class="btn small ghost fr-poke" data-act="friday-poke">megaphone Пнуть банду</button>` : ''}
-  </section>`;
-}
-function renderFriday() {
-  const f = S.friday;
-  if (!f) return '';
-  const any = f.questions.some((qd) => qd.answers.length);
-  if (!f.canAnswer && !any) return '';
-  if (f.done && !S.fridayOpen && !S.fridayEdit) return renderFridayStrip(f);
-  const qBlock = (qd) => {
-    const editing = f.canAnswer && (!qd.mine || S.fridayEdit === qd.id);
-    const others = qd.answers.filter((a) => !a.me);
-    return `<div class="fr-q"><b>${esc(qd.text)}</b>
-      ${editing ? `<div class="row"><label class="field grow" style="gap:0"><span class="hidden">${esc(qd.text)}</span><input id="fr-${qd.id}" maxlength="${f.max}" value="${esc(qd.mine || '')}" placeholder="${esc(qd.ph)}"></label><button class="btn small" data-act="friday-send" data-q="${qd.id}">${qd.mine ? 'OK' : '→'}</button></div>`
-        : qd.mine ? `<div class="fr-a me"><span class="grow">${esc(qd.mine)}</span>${f.canAnswer ? `<button class="linkbtn" data-act="friday-edit" data-q="${qd.id}" aria-label="Изменить">pencil</button>` : ''}</div>` : ''}
-      ${(qd.mine || !f.canAnswer) ? others.map((a) => `<div class="fr-a"><span class="fr-ava">${avatar(a.look, 26)}</span><span class="grow"><span class="small">${nk(a)}</span><span class="fr-t">${esc(a.text)}</span>
-        <span class="fr-r">${f.reactions.map((e) => `<button class="${a.my === e ? 'on' : ''}" data-act="friday-react" data-id="${a.id}" data-v="${e}" aria-label="Реакция ${e}">${e}${a.counts[e] ? `<i>${a.counts[e]}</i>` : ''}</button>`).join('')}</span></span></div>`).join('') : (others.length ? `<div class="small">Ответили ${others.length} — ответь, чтобы увидеть</div>` : '')}
-    </div>`;
-  };
-  return `<section class="card friday"><div class="row" style="justify-content:space-between"><span class="card-title">chat Пятничная пятиминутка</span>${f.done ? '<button class="linkbtn small" data-act="friday-close">Свернуть</button>' : ''}<span class="small">${f.canAnswer ? `ответили ${f.people} из ${f.members}` : 'неделя закрыта'}</span></div>
-    ${f.canAnswer && !f.done ? '<p class="small" style="margin:0">Три вопроса о неделе — ответ в одну строку. Ответы банды откроются, когда ответишь сам|сама. +3 зерна.</p>' : ''}
-    ${f.questions.map(qBlock).join('')}
-  </section>`;
-}
 async function loadGEvents() {
   try { S.gev = await get('/api/my/gevents'); } catch { S.gev = null; }
 }
-async function loadPet() {
-  if (!S.activeGang) { S.pet = null; return; }
-  try { S.pet = await get(`/api/gangs/${S.activeGang}/pet`); } catch { S.pet = null; }
-}
 async function loadBets() {
-  if (!S.activeGang) { S.bets = null; return; }
-  try { const r = await get(`/api/gangs/${S.activeGang}/bets`); S.bets = r.items; S.betMeta = { stakes: r.stakes, hours: r.hours }; } catch { S.bets = []; }
+  try { const r = await get('/api/my/bets'); S.bets = r.items; S.betMeta = { stakes: r.stakes, hours: r.hours }; } catch { S.bets = []; }
 }
 async function loadPolls() {
   try { S.polls = (await get('/api/my/polls')).items; } catch { S.polls = []; }
@@ -2349,17 +2172,6 @@ function primaryOffice() {
   const home = S.me && S.me.profile && S.me.profile.home;
   return offs.find((o) => o.id === home) || offs.find((o) => o.id === recentOffices()[0]) || offs[0];
 }
-function officePicker() {
-  const o = primaryOffice();
-  if (!o) return '';
-  const others = S.cat.offices.length - 1;
-  const isHome = S.me.profile && S.me.profile.home === o.id;
-  const sub = isHome ? 'мой офис · отметиться в одно касание' : recentOffices()[0] === o.id ? 'был здесь в прошлый раз' : 'свой офис отметь ★ в «Другой офис»';
-  return `<button class="office-btn" style="background:${officeColor(o)}" data-act="checkin" data-v="${esc(o.id)}">
-      <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" aria-hidden="true"><path d="M4 21V5l8-3 8 3v16z"/><path d="M9 21v-5h6v5M8 8h2M14 8h2M8 12h2M14 12h2"/></svg>
-      <span class="grow"><span class="ob-name">${esc(o.name)}</span><span class="ob-sub">${sub}</span></span></button>
-    ${others > 0 ? `<button class="linkbtn office-other" data-act="open" data-v="office">Другой офис · ещё ${others}</button>` : ''}`;
-}
 function renderOfficeList() {
   const all = S.cat.offices;
   const cur = S.state && S.state.checkin && S.state.checkin.office;
@@ -2406,53 +2218,6 @@ function renderOfficeReq() {
     <button class="btn wide" data-act="office-req-send" ${S.busy ? 'disabled' : ''}>Отправить заявку</button>
     <p class="small">Когда офис появится, придёт пуш. До тех пор отмечайся в ближайшем из списка.</p>
     ${items.length ? `<div class="eyebrow" style="margin-top:8px">Мои заявки</div>${items.map((r) => `<div class="orq-row"><span class="grow"><b>${esc(r.name)}</b><span class="small">${esc(r.city)}</span></span><span class="orq-st ${r.status}">${st[r.status] || ''}</span></div>`).join('')}` : ''}`;
-}
-
-// Вечером: кто из банд в офисе в следующий рабочий день (по плану недели)
-function renderTomorrow() {
-  const t = S.state && S.state.tomorrow;
-  if (!t || t.noGang) return '';
-  const cap = t.label.charAt(0).toUpperCase() + t.label.slice(1);
-  const ask = `<div class="row tmr-ask"><button class="btn small grow ${t.mine === 'office' ? '' : 'ghost'}" data-act="tmr-set" data-v="office">Буду в офисе</button><button class="btn small grow ${t.mine === 'home' ? '' : 'ghost'}" data-act="tmr-set" data-v="home">Буду дома</button></div>`;
-  if (t.locked) {
-    return `<div class="mine-now"><div class="eyebrow">${esc(cap)} в офисе</div>
-      <p class="sub" style="margin:0">Ответь — и увидишь, кто из своих будет ${esc(t.label)}.</p>${ask}</div>`;
-  }
-  const n = t.office.length + (t.mine === 'office' ? 1 : 0);
-  const offices = new Set(t.office.map((p) => p.office).filter(Boolean));
-  const list = t.office.length
-    ? `<div class="tmr-list">${t.office.map((p) => `<button class="tmr-p" data-act="person" data-id="${p.id}">${avatar(p.look, 40)}<span class="ellipsis">${nk(p)}</span>${offices.size > 1 && p.office ? `<small class="ellipsis">${esc(p.office)}</small>` : ''}</button>`).join('')}</div>`
-    : `<p class="sub" style="margin:0">Из своих ${esc(t.label)} в офис пока никто не собирается.${t.unknown ? ` Ещё не ответили: ${t.unknown}.` : ''}</p>`;
-  const mine = { office: 'ты — в офисе', home: 'ты — дома', vacation: 'ты — в отпуске', sick: 'ты — на больничном', off: 'выходной' }[t.mine] || '';
-  const canEdit = t.mine === 'office' || t.mine === 'home';
-  return `<div class="mine-now"><div class="eyebrow">${esc(cap)} в офисе · ${n}</div>${list}
-    ${S.tmrEdit && canEdit ? ask : `<p class="small" style="margin:0">${esc(mine)}${t.unknown && t.office.length ? ` · ещё не ответили: ${t.unknown}` : ''}${canEdit ? ' · <button class="linkbtn small" data-act="tmr-edit">изменить</button>' : ''}</p>`}</div>`;
-}
-function renderStatusBlock() {
-  const st = S.state;
-  if (st.night) return `${renderToday()}<div class="card"><h2>Офисы засыпают</h2><p class="sub">После 19:00 отметки сбрасываются. Утром отметься снова — увидишь, кто из твоих рядом.</p></div>`;
-  if (!st.checkin) {
-    return `${renderToday()}<div class="card">
-      <h2>${['home', 'vacation', 'sick', 'slack'].includes(st.presence.where) ? 'Всё-таки в офисе?' : 'Где ты сегодня?'}</h2>
-      ${st.presence.where === 'idle' ? `<p class="sub st-joke">Пока свои видят про тебя: <b>«${esc((S.cat.idleJokes || [])[st.presence.joke] || 'в астрале')}»</b></p>` : ''}
-      ${officePicker()}
-      ${['home', 'vacation', 'sick', 'slack'].includes(st.presence.where) ? '' : `<button class="office-more away-btn" data-act="away-toggle" aria-expanded="${!!S.awayOpen}"><span class="grow">Не в офисе</span><span class="small">дом, отпуск, болею</span><span class="pm" aria-hidden="true">${S.awayOpen ? '−' : '+'}</span></button>
-      ${S.awayOpen ? `<div class="today-grid">
-        <button class="btn ghost" data-act="today" data-v="home">home Из дома</button>
-        <button class="btn ghost" data-act="open" data-v="sick">thermo Болею</button>
-        <button class="btn ghost" data-act="open" data-v="vacation">sun В отпуске</button>
-        <button class="btn ghost" data-act="today" data-v="slack">Отлыниваю</button></div>` : ''}`}
-      <details class="st-info"><summary>Как работает отметка</summary><p class="small">Отметка в офисе действует до 19:00. Зёрна за неё растут с серией дней: от +3 до +8. Где ты, видят только твои люди.</p></details>
-    </div>`;
-  }
-  const here = (S.people || []).filter((r) => r.where === 'office' && r.office === st.checkin.office).length;
-  // На «Рядом» отметка — одной строкой: картинка офиса живёт на вкладке «Офис», здесь важнее зовы и люди
-  return `<section class="st-strip st-office">
-    <span class="st-ico">${ico('office', 20)}</span>
-    <span class="grow"><b>${esc(st.checkin.name)}</b><span class="small">с ${st.checkin.since || ''} · твоих здесь <b>${here}</b></span></span>
-    <button class="icon-btn" data-act="open" data-v="office" aria-label="Сменить офис">${ico('swap', 16)}</button>
-    <button class="btn small ghost" data-act="checkout">${meG('Ушёл', 'Ушла')}</button>
-  </section>`;
 }
 
 function personRow(p) {
@@ -2563,27 +2328,6 @@ function renderStage() {
   return `${renderToday()}<section class="stage stage-${mood}" aria-label="Свои сегодня">${top}${people}</section>`;
 }
 function mskHour() { return Number(String((S.state && S.state.msk) || '12:00').slice(0, 2)); }
-// Свои — сжато: до 18:00 — кто сейчас в офисе, после — кто будет завтра. Полный список раскрывается кнопкой
-function renderPeople() {
-  const ps = S.people;
-  const invite = S.me.gangs.length ? `<button class="linkbtn" data-act="gang-invite" data-id="${S.activeGang || S.me.gangs[0].id}">+ Позвать своих</button>` : '<button class="linkbtn" data-act="crew-share">+ Позвать своих по ссылке</button>';
-  if (!ps) return '<div class="card"><p class="sub">Загружаем своих…</p></div>';
-  if (!ps.length) {
-    return `<section class="card empty">${art('friends', 96)}<h2>Своих пока нет</h2>
-      <p class="sub">Отправь ссылку тем, с кем обедаешь и пьёшь кофе, — и здесь будет видно, кто сегодня в офисе, а кто придёт завтра.</p>
-      <div class="row">${invite}</div></section>`;
-  }
-  const evening = mskHour() >= 18;
-  const tmr = evening ? renderTomorrow() : '';
-  const inOffice = ps.filter((p) => p.where === 'office');
-  const now = `<div class="mine-now"><div class="eyebrow">Свои в офисе · ${inOffice.length}</div>
-    ${inOffice.length ? `<div class="tmr-list">${inOffice.map((p) => `<button class="tmr-p" data-act="person" data-id="${p.id}">${avatar(p.look, 40)}<span class="ellipsis">${nk(p)}</span>${new Set(inOffice.map((x) => x.office)).size > 1 ? `<small class="ellipsis">${esc(whereText0(p)[0])}</small>` : ''}</button>`).join('')}</div>` : '<p class="sub" style="margin:0">Из своих в офисе сейчас никого.</p>'}</div>`;
-  const open = !!(S.pgOpen || {}).all;
-  return `<section class="card people">${tmr || now}
-    <button class="pg-more" data-act="pg-toggle" data-v="all" aria-expanded="${open}"><span>${open ? 'Свернуть список' : `Все свои · ${ps.length}`}</span><span class="pm" aria-hidden="true">${open ? '−' : '+'}</span></button>
-    ${open ? renderPeopleFull() : ''}
-    <div class="row">${invite}</div></section>`;
-}
 function renderPeopleFull() {
   const ps = S.people;
   const st = S.state;
@@ -2622,13 +2366,6 @@ function renderPeopleFull() {
   return `${html}${hint}${nameStrip}`;
 }
 
-// Главный экран — один: отметка, свои люди, зовы, что впереди и разделы банды. Раньше это были две вкладки («Рядом» и «Банда»)
-// и три подвкладки. Всё взаимодействие — только внутри банды и с своими: на офис и на весь Этаж писать нельзя.
-function invitesCard() {
-  return (S.invites || []).length ? `<section class="card chats-inv"><h3>Тебя зовут в банду</h3>${S.invites.map((i) => `<div class="person2">${gangBadge(i.gang, 38)}
-      <div class="grow" style="min-width:0"><div style="font-weight:900">${esc(i.gang.name)}</div><div class="where">${i.gang.members} ${plural(i.gang.members, 'человек', 'человека', 'человек')} · зовёт ${esc(i.from)}</div></div>
-      <button class="btn small" data-act="invite-accept" data-id="${i.id}">Вступить</button><button class="btn small ghost" data-act="invite-decline" data-id="${i.id}" aria-label="Отказаться">Нет</button></div>`).join('')}</section>` : '';
-}
 // Данные своих не пришли (сеть моргнула) — тихо пробуем ещё раз, не чаще раза в 8 секунд. Экран при этом не ждёт
 let gangRetryAt = 0;
 function gangRetry() {
@@ -2642,34 +2379,22 @@ function renderNear() {
   const prankStrip = pr ? `<div class="prank-strip">${avatar(S.me.look, 34)}<span class="grow"><b>${esc(pr.from)} тебя ${pr.f ? 'разыграла' : 'разыграл'}</b><span class="small">${{ coffee: 'Кофе на одежде', sticker: 'Стикер на спине', mustache: 'Усы маркером' }[pr.k] || 'Розыгрыш'} — до конца дня</span></span></div>` : '';
   const first = !S.homeSeen; S.homeSeen = true;
   const wrap = (html) => `<div class="home ${first ? 'home-in' : ''}">${html}</div>`;
-  const G = S.me.gangs.length ? renderGang() : null;
-  if (S.me.gangs.length && (!G || G.loading)) gangRetry();
-  if (!G || G.loading) {
-    const ev = renderGEvents().trim();
-    return wrap(`${prankStrip}${renderStage()}${aboutCard}${renderPushNudge()}
-      ${renderQuickCalls()}
-      ${lifeGroup('Впереди', '<button class="linkbtn life-add" data-act="gev-new">+ Событие</button>')}<section class="card ahead gevents">${ev || '<p class="small ahead-empty">Пока ничего не запланировано. Встреча, день рождения, поход в бар — заведи событие, соберём, кто идёт.</p>'}</section>
-      ${lifeGroup('Общее')}${renderLifeTiles(null, null)}${renderAdvent(true)}`);
-  }
+  // Экран один для всех: банда на него больше не влияет. Что ждёт ответа — опросы без голоса и споры без ставки или судьи
+  if (S.me.gangs.length && !S.gang) gangRetry();
+  const askPolls = (S.polls || []).filter((p) => !p.closed && !p.voted);
+  const askBets = (S.bets || []).filter((b) => b.status === 'open' && (b.judge ? !b.taking : b.taking && b.my == null));
+  const now = askPolls.length || askBets.length ? `<section class="card g-now"><span class="eyebrow">Сейчас важно</span>
+    ${askPolls.slice(0, 2).map((p) => `<div class="now-poll"><b>${esc(p.question)}</b><div class="now-opts">${p.options.slice(0, 6).map((o) => `<button class="now-opt" data-act="poll-vote" data-id="${p.id}" data-v="${o.id}">${esc(o.text)}</button>`).join('')}</div></div>`).join('')}
+    ${askBets.slice(0, 4).map((b) => `<button class="g-now-row" data-act="life-open" data-v="bets">${ico('vote', 18)}<span class="grow"><b>${esc(b.question)}</b><span class="small">${b.judge ? 'Пора рассудить спор' : `Спор: ставка ${beansN(b.stake)}`}</span></span><span class="chev" aria-hidden="true">›</span></button>`).join('')}
+  </section>` : '';
+  const ahead = `${renderGEvents()}${renderSanta()}${renderGangBirthdays()}`.trim();
   return wrap(`${prankStrip}
     ${renderStage()}${aboutCard}${renderPushNudge()}
     ${renderQuickCalls()}
-    ${G.now}
-    ${lifeGroup('Впереди', '<button class="linkbtn life-add" data-act="gev-new">+ Событие</button>')}${G.ahead}
-    ${lifeGroup('Общее')}${G.tiles}
+    ${now}
+    ${lifeGroup('Впереди', '<button class="linkbtn life-add" data-act="gev-new">+ Событие</button>')}<section class="card ahead gevents">${ahead || '<p class="small ahead-empty">Пока ничего не запланировано. Встреча, день рождения, поход в бар — заведи событие, соберём, кто идёт.</p>'}</section>
+    ${lifeGroup('Общее')}${renderLifeTiles()}
     ${renderAdvent(true)}`);
-}
-// Доска делится по тому, кому объявление: всем (офис, весь Этаж) — на «Рядом», пока оно живое; своим — в «Жизни» банды
-const boardItems = (gangId) => ((S.board && S.board.items) || [])
-  .filter((x) => x.kind !== 'lunch' && (!x.expiresAt || x.expiresAt > Date.now()) && (gangId ? x.gang && x.gang.id === gangId : !x.gang))
-  .sort((p, q) => (!!q.expiresAt - !!p.expiresAt) || q.at - p.at);
-function renderFloorBoard() {
-  const items = boardItems();
-  if (!items.length) return '';
-  return `<section class="card bboard"><div class="chats-head"><h3 class="has-art">${art('megaphone', 28)}Объявления</h3><button class="linkbtn" data-act="board-new" data-v="other">＋ Объявить</button></div>
-    ${items.slice(0, S.boardAll ? 100 : 3).map(boardRow).join('')}
-    ${items.length > 3 && !S.boardAll ? `<button class="linkbtn" data-act="board-all">Ещё ${items.length - 3}</button>` : ''}
-  </section>`;
 }
 // Полка: у записи тип (книга или экран), состояние (сейчас или закончил) и оценка. Из этого складывается фраза:
 // «читает — не оторваться», «прочитал и рекомендует», «посмотрела, не советует»
@@ -2682,48 +2407,6 @@ function shelfPhrase(x, look) {
   return x.m === 'fire' ? `${did} и рекомендует` : x.m === 'no' ? `${did}, не советует` : x.m === 'ok' ? `${did} — нормально` : did;
 }
 const shelfTag = (x) => `<span class="sh-kind ${x.k === 'screen' ? 'scr' : ''}">${x.k === 'screen' ? 'Кино' : 'Книга'}</span>`;
-// Ссылки под записью: статья в Википедии (точная, если название выбрано из подсказки, иначе поиск по Википедии)
-// и обычный поиск — «где посмотреть или купить». Каталоги онлайн-кинотеатров не используем: в них многого нет
-const shelfLinks = (x) => `<span class="sh-links"><a href="${x.w ? 'https://ru.wikipedia.org/wiki/' + encodeURIComponent(x.w.replace(/ /g, '_')) : 'https://ru.wikipedia.org/w/index.php?search=' + encodeURIComponent(x.t)}" target="_blank" rel="noopener noreferrer">Википедия</a><a href="https://yandex.ru/search/?text=${encodeURIComponent(x.t + (x.k === 'screen' ? ' смотреть' : ' книга'))}" target="_blank" rel="noopener noreferrer">Найти</a></span>`;
-const shelfKey = (x) => x.k + '|' + x.t.toLocaleLowerCase('ru').replace(/ё/g, 'е').replace(/[«»"'.,:;!?()—–-]/g, ' ').replace(/\s+/g, ' ').trim();
-// Полка банды — по произведениям, а не по людям: одна строка на книгу или фильм, в ней видно, кто советует, кто читает
-// и кто хочет. Свежее наверху. Нажал — раскрылись подробности и ссылки. Полка одного человека — в его досье
-// Сколько разных книг и фильмов на полке банды — для плитки раздела
-function gangShelfCount() {
-  const keys = new Set();
-  for (const m of (S.gang && S.gang.members) || []) for (const x of m.shelf || []) keys.add(shelfKey(x));
-  return keys.size;
-}
-function renderGangShelf() {
-  const all = [];
-  for (const m of (S.gang && S.gang.members) || []) for (const x of m.shelf || []) all.push({ ...x, who: m });
-  const mineBtn = `<button class="btn wide" data-act="shelf-open">${myShelf().length ? 'Моя полка' : 'Поставить на полку первое'}</button>`;
-  if (!all.length) return `<p class="sub" style="margin:0">Что читаем, смотрим и советуем — видят только свои. Пока на полке пусто.</p>${mineBtn}`;
-  const works = new Map();
-  for (const x of all) { const k = shelfKey(x); if (!works.has(k)) works.set(k, { key: k, k: x.k, t: x.t, list: [], at: 0 }); const w = works.get(k); w.list.push(x); if (x.w && !w.w) w.w = x.w; w.at = Math.max(w.at, x.at || 0); }
-  const n = (w, f) => w.list.filter(f).length;
-  for (const w of works.values()) { w.rec = n(w, (x) => x.s === 'done' && x.m === 'fire'); w.now = n(w, (x) => x.s === 'now'); w.want = n(w, (x) => x.s === 'want'); w.no = n(w, (x) => x.s === 'done' && x.m === 'no'); w.ok = n(w, (x) => x.s === 'done' && x.m !== 'fire' && x.m !== 'no'); }
-  const f = S.shelfF || 'all';
-  const list = [...works.values()].filter((w) => f === 'all' || (f === 'rec' ? w.rec > 0 : w.k === f)).sort((a, b) => b.at - a.at);
-  const mineKeys = new Set(myShelf().map(shelfKey));
-  const sum = (w) => [w.rec && `${plural(w.rec, 'советует', 'советуют', 'советуют')} ${w.rec}`, w.now && `${w.k === 'screen' ? plural(w.now, 'смотрит', 'смотрят', 'смотрят') : plural(w.now, 'читает', 'читают', 'читают')} ${w.now}`,
-    w.want && `${plural(w.want, 'хочет', 'хотят', 'хотят')} ${w.want}`, w.ok && `нормально ${w.ok}`, w.no && `не зашло ${w.no}`].filter(Boolean).join(' · ');
-  const row = (w) => {
-    const open = S.shelfOpen === w.key;
-    const src = w.list.find((x) => !x.who.me && x.s !== 'want' && x.m !== 'no');
-    const body = open ? `<div class="shw-body${unfold('shelf')}">${w.list.map((x) => `<div class="shw-p">${tap(x.who.id, avatar(x.who.look, 26))}<span class="grow"><span class="small"><span class="sh-who">${nk(x.who)}</span> ${shelfPhrase(x, x.who.look)}</span>${x.n ? `<span class="sh-note">«${esc(x.n)}»</span>` : ''}</span></div>`).join('')}
-        <div class="shw-foot">${shelfLinks(w)}${src && !mineKeys.has(w.key) ? `<button class="chip small" data-act="shelf-want" data-user="${src.who.id}" data-id="${src.id}">＋ Хочу тоже</button>` : ''}</div></div>` : '';
-    return `<div class="shw ${open ? 'open' : ''} ${w.rec ? 'rec' : ''}"><button class="shw-head" data-act="shelf-row" data-v="${esc(w.key)}" aria-expanded="${open}">
-        <span class="grow"><span class="sh-t">${shelfTag(w)}<b>${esc(w.t)}</b></span><span class="small shw-sum">${w.list.length === 1 ? `${esc(w.list[0].who.nick)} ${shelfPhrase(w.list[0], w.list[0].who.look)}` : sum(w)}</span></span>
-        <span class="shw-avas">${w.list.slice(0, 3).map((x) => avatar(x.who.look, 24)).join('')}</span></button>${body}</div>`;
-  };
-  const lim = S.shelfAll ? 100 : 6;
-  const chip = (v, t) => `<button class="chip small ${f === v ? 'on' : ''}" data-act="shelf-f" data-v="${v}">${t}</button>`;
-  return `<div class="shelf life-sheet">
-    ${works.size > 3 ? `<div class="chips shw-filter">${chip('all', 'Все')}${chip('rec', 'Советуют')}${chip('book', 'Книги')}${chip('screen', 'Кино')}</div>` : ''}
-    ${list.length ? list.slice(0, lim).map(row).join('') : '<p class="small" style="margin:8px 0 0">Здесь пока пусто.</p>'}
-    ${list.length > lim ? `<button class="linkbtn" data-act="shelf-all">Ещё ${list.length - lim}</button>` : ''}</div>${mineBtn}`;
-}
 // Моя полка: список и одна форма. Вопросы в форме идут в том порядке, в каком человек думает: что → сейчас или уже → как оно
 function renderShelfSheet() {
   const items = myShelf(), d = S.shelfDraft || (S.shelfDraft = { kind: 'book', state: 'now', mark: 'fire', title: '', note: '' });
@@ -2746,90 +2429,15 @@ function renderShelfSheet() {
       ${S.error ? `<div class="err">${esc(S.error)}</div>` : ''}
       <button class="btn wide" data-act="shelf-add" ${S.busy ? 'disabled' : ''}>Поставить на полку</button></div>`;
 }
-function renderGangBoard(g) {
-  const items = boardItems(g.id);
-  const add = `<button class="btn wide" data-act="board-new" data-v="other" data-scope="gang">Новое объявление</button>`;
-  if (!items.length) return `<p class="sub" style="margin:0">«Скинемся на торт», «Отдам монитор» — объявления только для своих. Пока ни одного.</p>${add}`;
-  return `<div class="bboard life-sheet">${items.map(boardRow).join('')}</div>${add}`;
-}
-// Человек без банды: одно дело на экране — позвать своих или найти банду
-function renderNoGang() {
-  return `<section class="card nogang">${art('friends', 84)}
-    <h2>Этаж оживает, когда тут твои люди</h2>
-    <p class="sub">Собери банду — команду, друзей по обеду, соседей по этажу. Увидишь, кто сегодня в офисе, и позовёшь на кофе одной кнопкой.</p>
-    <button class="btn wide" data-act="open" data-v="gang-new">Сколотить банду и позвать своих</button>
-    <button class="btn ghost wide" data-act="open" data-v="gang-find">Найти банду</button>
-    ${findBar()}
-  </section>`;
-}
 // Установил, но уведомления не включил — зовы и сводки не дойдут. Особенно важно на iPhone: там пуши только так
 function renderPushNudge() {
   if (!isStandalone() || !('Notification' in window) || Notification.permission !== 'default' || !S.vapidKey) return '';
   if (store.get('pushNudgeHidden', 0) > Date.now()) return '';
   return `<section class="st-strip"><span class="st-ico">${ico('alert', 20)}</span><span class="grow"><b>Уведомления выключены</b><span class="small">Без них не дойдут зовы своих и «Завтра в офисе»</span></span><button class="btn small blue" data-act="push-enable">Включить</button><button class="icon-btn" data-act="push-nudge-hide" aria-label="Скрыть на неделю">${ico('x', 15)}</button></section>`;
 }
-// Погода на завтра: строка под отметкой вечером накануне офисного дня. Дублирует пуш для тех, у кого пушей нет
-function renderWeatherStrip() {
-  const w = S.me && S.me.weather;
-  if (!w || store.get('weatherHidden', '') === w.day) return '';
-  return `<div class="wx-strip wx-${esc(w.icon)}">${ico(w.icon, 22)}<span class="grow"><b>Завтра в офис</b><span class="small">${esc(w.text.replace(/^Завтра:?\s*/, '').replace(/^./, (c) => c.toUpperCase()))}</span></span><button class="icon-btn" data-act="weather-hide" data-v="${esc(w.day)}" aria-label="Скрыть">${ico('x', 15)}</button></div>`;
-}
-// «Ещё полезное» на «Рядом»: дела дня, случайный кофе и «Совпадаем» свёрнуты в одну строку.
-// Дела с открытыми пунктами на сегодня стоят на виду — их человек завёл сам.
-// «Ещё полезное» на «Рядом»: случайный кофе и «Совпадаем» (сейчас выключены). «Дела дня» — своя карточка выше
-function renderNearMore() {
-  const c = COFFEE_ON && S.fx && S.fx.coffee, p = c && c.pair;
-  const coffeeHot = !!(p && (p.canReply || !p.ping));
-  const open = !!S.nearMore;
-  const bits = [c ? (p ? `Кофе с ${esc(p.partner.nick)}` : 'Случайный кофе') : '', MATCH_ON && S.match && !S.match.off ? 'Совпадаем' : ''].filter(Boolean);
-  if (!bits.length) return '';
-  return `<section class="near-more ${open ? 'on' : ''}">
-      <button class="near-more-head" data-act="near-more" aria-expanded="${open}"><span class="grow"><b>Ещё полезное</b><span class="small">${bits.join(' · ')}</span></span>${coffeeHot && !open ? '<i class="gq-dot" aria-label="ждёт ответа"></i>' : ''}<span class="pm" aria-hidden="true">${open ? '−' : '+'}</span></button>
-      ${open ? `<div class="near-more-body">${renderCoffeeStrip()}${renderMatch()}</div>` : ''}
-    </section>`;
-}
-
-// Заблокированный график: «заполни свой план — увидишь чужой». filled/total — сколько бандитов уже заполнили
-function planLockMsg(lock, compact = false) {
-  const f = lock.filled, t = lock.total;
-  const who = t ? (f ? `${f} из ${t} ${plural(t, 'бандита', 'бандитов', 'бандитов')} уже ${plural(f, 'заполнил', 'заполнили', 'заполнили')} свой план и ${f > 1 ? 'видят друг друга' : 'видит график'}, а ты — нет.` : 'Пока никто в банде не заполнил план — будь первым.') : '';
-  if (compact) return `<button class="week-lock-strip" data-act="open-sec" data-v="work">${ico('lock', 16)}<span>График банды скрыт: ${f ? `${f} из ${t} уже видят друг друга` : 'заполни план первым'}. <b>Заполнить →</b></span></button>`;
-  return `<div class="week-lock"><span class="wl-ico">${ico('lock', 20)}</span><div class="grow"><b>Заполни свой план — увидишь график банды</b><p>${who} Отметь, в какие дни ты обычно в офисе, а в какие — дома. Это 30 секунд.</p>
-    <button class="btn small" data-act="open-sec" data-v="work">Заполнить план недели</button></div></div>`;
-}
 // ----- «Совпадаем»: кто из коллег (не только банды) где на неделе -----
 // «Совпадаем» и «Случайный кофе» выключены (MATCH_ON / COFFEE_ON): пока людей мало, пары и совпадения повторяются
 const MATCH_ON = false, COFFEE_ON = false;
-function renderMatch() {
-  const m = S.match;
-  if (!MATCH_ON || !m || m.off) return '';
-  if (!m.on) {
-    return `<section class="card match"><div class="card-title">where Совпадаем</div>
-      <p class="sub" style="margin:0">Кто из коллег — не только из банды — в какие дни в офисе, а кто дома. Можно позвать на обед, кофе или созвониться.</p>
-      <p class="small" style="margin:0">Видят только те, кто сам открыл свои дни. ${m.count ? `Уже открыли: <b>${m.count}</b>.` : 'Будь первым|первой.'} Показываем ник, имя, аватар, офис на день и общие интересы.</p>
-      <button class="btn" data-act="match-on">Открыть свои дни и посмотреть</button></section>`;
-  }
-  if (m.locked) {
-    return `<section class="card match"><div class="card-title">where Совпадаем</div>
-      <div class="week-lock"><span class="wl-ico">${ico('lock', 20)}</span><div class="grow"><b>Заполни свой план — увидишь, с кем совпадаешь</b><p>${m.count ? `${m.count} ${plural(m.count, 'коллега уже открыл', 'коллеги уже открыли', 'коллег уже открыли')} свои дни и видят друг друга.` : ''} Твой план недели пока пустой — отметь офисные и домашние дни.</p>
-      <button class="btn small" data-act="open-sec" data-v="work">Заполнить план недели</button></div></div></section>`;
-  }
-  const i = Math.min(S.matchDay || 0, m.days.length - 1);
-  const d = m.days[i];
-  const chips = `<div class="match-days">${m.days.map((x, k) => `<button class="mday ${k === i ? 'on' : ''} ${x.holiday ? 'off' : ''}" data-act="match-day" data-v="${k}"><b>${esc(x.label.split(' ')[0])}</b><span>${esc(x.label.split(' ')[1] || '')}</span><i>${x.holiday ? '—' : (x.offices ? `${ICONS.office ? ico('office', 11) : ''}${x.offices.reduce((a, o) => a + o.n, 0)}` : '')}</i></button>`).join('')}</div>`;
-  if (d.holiday) return `<section class="card match"><div class="card-title">where Совпадаем</div>${chips}<p class="sub" style="margin:0">${esc(d.holiday)} — выходной.</p></section>`;
-  const meLine = d.me === 'office' ? 'ты в офисе' : d.me === 'home' ? 'ты из дома' : d.me === 'vacation' ? 'ты в отпуске' : 'твой план не указан';
-  const strip = (ps) => `<div class="match-strip">${ps.slice(0, 14).map((p) => `<span class="mp ${p.mate ? 'mate' : ''} ${p.common.length ? 'common' : ''}" title="${esc(p.name || p.nick)}">${tap(p.id, avatar(p.look, 38))}<span>${esc(p.name ? p.name.split(' ')[0] : p.nick)}</span></span>`).join('')}${ps.length > 14 ? `<span class="mp more">+${ps.length - 14}</span>` : ''}</div>`;
-  const commons = (ps) => { const c = ps.filter((p) => p.common.length && !p.mate).slice(0, 3); return c.length ? `<div class="match-common">star ${c.map((p) => `<button class="linkbtn" data-act="person" data-id="${p.id}">${nk(p)}</button> — ${esc(p.common.slice(0, 2).join(', '))}`).join('; ')}</div>` : ''; };
-  const group = (title, n, ps, mine) => `<div class="match-group ${mine ? 'mine' : ''}"><div class="row" style="justify-content:space-between"><b>${title}</b><span class="small">${n} ${plural(n, 'человек', 'человека', 'человек')}</span></div>${strip(ps)}${commons(ps)}</div>`;
-  const body = (d.offices.length || d.home.n)
-    ? d.offices.map((o) => group(`office ${esc(o.name)}`, o.n, o.people, o.mine)).join('') + (d.home.n ? group('home Из дома', d.home.n, d.home.people) : '')
-    : '<p class="sub" style="margin:0">На этот день пока никто не отметил план.</p>';
-  return `<section class="card match"><div class="row" style="justify-content:space-between"><span class="card-title">where Совпадаем</span><span class="small">${meLine}</span></div>
-    ${chips}${body}
-    <p class="small" style="margin:0">Нажми на человека — откроется карточка: написать, позвать на кофе или обед. Жёлтая обводка — общие интересы, синяя — твоя банда.${d.me === 'unknown' ? ' <button class="linkbtn" data-act="open-sec" data-v="work">Заполни свой план</button>' : ''}</p>
-  </section>`;
-}
 // ----- «Кто знает?»: поиск коллег по темам «Спроси меня про» и «Чем занимаюсь» -----
 // «Респект» коллеге из его карточки, лички или чата банды — любому, не только из своей банды.
 // Кто кому и за что — видит только получатель; остальным видно одно число на карточке человека
@@ -2882,119 +2490,6 @@ function changesHtml() {
     <a class="linkbtn" href="/changelog.html" target="_blank" rel="noopener">Открыть отдельной страницей</a></div>`;
 }
 async function loadExperts(qs = '') { try { S.experts = { ...(await get('/api/experts?q=' + encodeURIComponent(qs))), q: qs }; } catch { S.experts = S.experts || null; } }
-function renderExperts() {
-  const x = S.experts;
-  if (!x) return '';
-  const res = x.q && x.q.length >= 2 ? (x.items.length ? x.items.map((p) => `<div class="expert">
-      ${tap(p.id, avatar(p.look, 40))}
-      <div class="grow" style="min-width:0"><div class="ex-head"><b>${esc(p.name || p.nick)}</b>${p.name ? `<span class="small">${nk(p)}</span>` : ''}</div>
-        ${p.role ? `<div class="small ex-role">${esc(p.role)}</div>` : ''}
-        <div class="chips">${p.allTags.map((t) => `<span class="chip ask-chip ${p.tags.includes(t) ? 'on' : ''}">${esc(t)}</span>`).join('')}</div>
-        <div class="small">${p.office ? esc(p.office) : 'офис не указан'}${p.officeDay ? ` · в офисе ${esc(p.officeDay)}` : ''}</div></div>
-      <button class="btn small ghost" data-act="dm-open" data-id="${p.id}" aria-label="Написать ${esc(p.nick)}">chat</button></div>`).join('') : `<p class="small" style="margin:0">Пока никто не указал «${esc(x.q)}» в своих темах. Спроси на доске — вопрос увидят те, у кого такая тема.</p>`) : '';
-  const mp = (S.me && S.me.profile) || {};
-  const mineEmpty = !((mp.askMe && mp.askMe.length) || mp.role);
-  return `<section class="card experts"><div class="chats-head"><h3>help Кто знает?</h3><span class="small">кто за что отвечает</span></div>
-    <div class="row"><label class="field grow" style="gap:0"><span class="hidden">Тема</span><input id="ex-q" maxlength="40" value="${esc(x.q || '')}" placeholder="парковка, Jira, тарифы B2B…" enterkeyhint="search"></label><button class="btn" data-act="ex-find" aria-label="Найти">search</button></div>
-    ${!x.q && x.popular.length ? `<div class="chips">${x.popular.map((t) => `<button class="chip ask-chip" data-act="ex-tag" data-v="${esc(t)}">${esc(t)}</button>`).join('')}</div>` : ''}
-    ${res}
-    ${mineEmpty ? '<button class="week-lock-strip" data-act="open-sec" data-v="work">'+ico('help', 16)+'<span>Тебя тоже могут искать: заполни «Чем занимаюсь» и «Спроси меня про». <b>Заполнить →</b></span></button>' : ''}
-  </section>`;
-}
-// ----- Доска объявлений -----
-// В «Офисе» — «На кухне» (угощение, висит час) и обычные объявления. Обед живёт в «Рядом»: renderLunchCard
-const BOARD_CATS = [['all', 'Всё'], ['kitchen', 'Кухня'], ['other', 'Объявления']];
-const minsLeft = (ts) => Math.max(1, Math.round((ts - Date.now()) / 60e3));
-function renderBoardCard() {
-  const b = S.board;
-  if (!b) return '';
-  const home = S.me.profile && S.me.profile.home;
-  const gang = (S.me.gangs || [])[0] || null;
-  const scope = S.boardScope === 'office' && !b.myOffice ? 'all' : S.boardScope === 'gang' && !gang ? 'all' : S.boardScope || 'all';
-  const cat = S.boardCat === 'kitchen' || S.boardCat === 'other' ? S.boardCat : 'all';
-  const live = b.items.filter((x) => x.kind !== 'lunch' && (!x.expiresAt || x.expiresAt > Date.now()));
-  const inScope = live.filter((x) => scope === 'all' || (scope === 'office' ? !x.gang && x.scope === 'office' : x.gang && x.gang.id === gang.id));
-  const inCat = (x, c) => c === 'all' || (c === 'other' ? x.kind !== 'lunch' && x.kind !== 'kitchen' : x.kind === c);
-  // Угощение — наверх: оно живёт час
-  const items = inScope.filter((x) => inCat(x, cat)).sort((p, q) => (!!q.expiresAt - !!p.expiresAt) || q.at - p.at);
-  const chips = [['all', 'Всё'], b.myOffice && ['office', 'Мой офис'], gang && ['gang', 'Банда']].filter(Boolean);
-  const cnt = (c) => inScope.filter((x) => inCat(x, c)).length;
-  const empty = {
-    kitchen: 'На кухне яблоки, мармелад или торт после дня рождения? Напиши — объявление провисит час: обычно за это время всё разбирают.',
-    gang: 'Здесь объявления только для своих: «Скинемся на торт», «Кто завтра в офисе?», «Отдам монитор». Видит только банда.',
-    all: '«На кухне яблоки», «Отдам билеты», «Кто едет на конференцию», «Нашёл зонт на 5-м» — сюда. Объявление само исчезнет в срок. Позвать на обед — во вкладке «Рядом».'
-  };
-  const emptyText = cat === 'kitchen' ? empty.kitchen : scope === 'gang' ? empty.gang : empty.all;
-  const newAct = `data-act="board-new" data-v="${cat === 'kitchen' ? 'kitchen' : 'other'}"`;
-  return `<section class="card bboard"><div class="chats-head"><h3 class="has-art">${art('megaphone', 28)}Доска</h3><button class="linkbtn" ${newAct}>＋ ${cat === 'kitchen' ? 'Что на кухне' : 'Объявление'}</button></div>
-    ${!live.length ? '<p class="small" style="margin:0">Пока пусто. «Отдам билеты», «На кухне яблоки», «Нашёл зонт» — сюда; объявление само исчезнет в срок.</p>' : `${chips.length > 1 ? `<div class="chips">${chips.map(([v, t]) => `<button class="chip ${scope === v ? 'on' : ''}" data-act="board-filter" data-v="${v}">${t}</button>`).join('')}</div>` : ''}
-    <div class="chips bp-cats">${BOARD_CATS.map(([v, t]) => { const n = v === 'all' ? 0 : cnt(v); return `<button class="chip small ${cat === v ? 'on' : ''}" data-act="board-cat" data-v="${v}">${v === 'kitchen' ? ico('gift', 14) + ' ' : ''}${t}${n ? ` <b>${n}</b>` : ''}</button>`; }).join('')}</div>
-    ${items.length ? items.slice(0, S.boardAll ? 100 : 5).map(boardRow).join('') : `<p class="small" style="margin:0">${emptyText}</p>`}
-    ${items.length > 5 && !S.boardAll ? `<button class="linkbtn" data-act="board-all">Ещё ${items.length - 5}</button>` : ''}`}
-    ${b.myOffice ? '' : '<button class="linkbtn" data-act="open" data-v="office" style="text-align:left">Выбери свой офис — появятся объявления офиса и города: кухня, находки, «отдам»</button>'}
-  </section>`;
-}
-// Повод недели: один вопрос в один тап. Ответ — он же шуточный статус: свои видят, кто что выбрал
-const occPic = (o, size = 40) => (/^game/.test(o.id) ? sect('pad', size) : /^blackfriday/.test(o.id) ? sect('bag', size) : /^winter/.test(o.id) ? `<img src="/art/ny/flakes.webp" width="${size}" height="${size}" alt="">` : '');
-function renderOccasion() {
-  const o = S.occ;
-  if (!o) return '';
-  const ach = o.ach.got ? `<p class="small occ-ach got">\uE000medal\uE001 Ачивка «${esc(o.ach.name)}» твоя</p>`
-    : `<p class="small occ-ach">\uE000medal\uE001 ${o.last ? 'Только сегодня' : 'Сегодня и завтра'}: отметься в офисе — получишь ачивку «${esc(o.ach.name)}». Потом её не взять.</p>`;
-  if (!o.mine) {
-    return `<section class="card occ"><div class="occ-top">${occPic(o, 54)}<div class="grow"><div class="eyebrow">Повод недели</div><h3>${esc(o.title)}</h3></div></div><p class="sub" style="margin:0">${esc(o.text)}</p>
-      <div class="chips">${o.options.map((x) => `<button class="chip" data-act="occ-vote" data-v="${x.id}">${esc(x.label)}</button>`).join('')}</div>
-      <p class="small" style="margin:0">Ответ один, передумать нельзя.</p>${ach}</section>`;
-  }
-  // Ответил: шутка в ответ и свёрнутая карточка. Итоги — по нажатию, менять ответ нельзя
-  const max = Math.max(1, ...o.options.map((x) => x.n || 0));
-  const res = S.occOpen ? `<div class="occ-res${unfold('occ')}">${o.options.map((x) => `<div class="occ-bar ${x.id === o.mine ? 'on' : ''}"><i style="width:${Math.round(((x.n || 0) / max) * 100)}%"></i><span class="grow">${esc(x.label)}</span><b>${x.n || 0}</b></div>`).join('')}</div>
-      ${o.picks.length ? `<p class="small occ-picks">Из твоих: ${o.picks.slice(0, 6).map((p) => `<button class="linkbtn" data-act="person" data-id="${p.id}">${esc(p.nick)}</button> — ${esc(p.text)}`).join(', ')}${o.picks.length > 6 ? ` и ещё ${o.picks.length - 6}` : ''}</p>` : '<p class="small occ-picks">Из твоих пока никто не признался.</p>'}` : '';
-  return `<section class="card occ done"><div class="occ-top">${occPic(o)}<div class="grow"><div class="eyebrow">${esc(o.title)}</div><b class="occ-mine">${esc(o.mineLabel || '')}</b></div>
-      <button class="chip small" data-act="occ-toggle" aria-expanded="${!!S.occOpen}">${S.occOpen ? 'Свернуть' : `Как у всех · ${o.total}`}</button></div>
-    ${o.joke ? `<p class="occ-joke">${esc(o.joke)}</p>` : ''}${res}${o.ach.got && !S.occOpen ? '' : ach}</section>`;
-}
-// Одно объявление Доски: обед (время, кто идёт), угощение на кухне (таймер) или обычное
-function boardRow(x) {
-  const where = (x) => x.gang ? `только банда «${esc(x.gang.name)}»` : !x.office || x.scope === 'all' ? 'весь Этаж' : x.scope === 'city' ? `весь город · ${esc(x.office.city)}` : `офис «${esc(x.office.name)}»`;
-  const people = (x) => x.fans && x.fans.length ? x.fans.map((f) => `<button class="linkbtn" data-act="dm-open" data-id="${f.id}">${nk(f)}</button>`).join(', ') : '';
-  {
-    const head = `<div class="row" style="gap:10px;align-items:flex-start">${tap(x.author.id, avatar(x.author.look, 36))}
-      <div class="grow" style="min-width:0"><div class="bp-head"><b>${nk(x.author)}</b>${x.author.name ? `<span class="small">${esc(x.author.name)}</span>` : ''}<span class="bp-kind">${ico(x.icon, 14)} ${esc(x.kindName)}</span></div>`;
-    const rep = `<button class="linkbtn bp-rep" data-act="report" data-type="board" data-id="${x.id}" aria-label="Пожаловаться">⚑</button>`;
-    if (x.kind === 'lunch') {
-      const going = people(x);
-      return `<div class="bpost k-lunch">${head}
-        <div class="bp-lunch"><span class="lunch-time">${esc(x.time)}</span><span class="grow">${x.place ? `<b>${esc(x.place)}</b>` : '<b>Обед</b>'}${x.text ? `<span class="bp-text">${esc(x.text)}</span>` : ''}</span></div>
-        <div class="small">${going ? `идут: ${going}` : 'пока никто не присоединился'} · ${where(x)}</div></div></div>
-      <div class="row bp-acts">${x.mine ? `<button class="btn small ghost" data-act="board-remove" data-id="${x.id}">Отменить сбор</button><span class="small">снимется сам, когда нажмёшь «Поел»</span>`
-        : `<button class="btn small ${x.iMetoo ? 'ghost' : ''}" data-act="board-metoo" data-id="${x.id}">${x.iMetoo ? 'Не иду' : 'Я с вами'}</button><button class="chip" data-act="dm-open" data-id="${x.author.id}">Написать</button>${rep}`}</div></div>`;
-    }
-    if (x.kind === 'kitchen') {
-      return `<div class="bpost k-kitchen">${head}
-        <div class="bp-text">${esc(x.text)}</div>
-        <div class="small">ещё ${minsLeft(x.expiresAt)} мин · ${where(x)}${x.mine && x.metoo ? ` · спасибо: ${x.metoo}` : ''}</div></div></div>
-      <div class="row bp-acts">${x.mine ? `<button class="linkbtn" data-act="board-remove" data-id="${x.id}">Всё разобрали — снять</button>`
-        : `<button class="chip ${x.iMetoo ? 'on' : ''}" data-act="board-metoo" data-id="${x.id}">${x.iMetoo ? 'check ' : ''}Спасибо!${x.metoo ? ' · ' + x.metoo : ''}</button>${rep}`}</div></div>`;
-    }
-    return `<div class="bpost k-${x.kind}">${head}
-        <div class="bp-text">${esc(x.text)}</div>
-        <div class="small">до ${ddmm(x.until)} · ${where(x)}${x.mine && x.fans && x.fans.length ? ` · откликнулись: ${people(x)}` : ''}</div></div></div>
-    <div class="row bp-acts">${x.mine ? `<button class="linkbtn" data-act="board-remove" data-id="${x.id}">Снять</button>` : `<button class="chip ${x.iMetoo ? 'on' : ''}" data-act="board-metoo" data-id="${x.id}">${x.iMetoo ? 'check ' : ''}Я тоже${x.metoo ? ' · ' + x.metoo : ''}</button><button class="chip" data-act="dm-open" data-id="${x.author.id}">Написать</button>${rep}`}${x.mine && x.metoo ? `<span class="small">«я тоже» · ${x.metoo}</span>` : ''}</div></div>`;
-  }
-}
-// «Кто на обед?» во вкладке «Рядом»: сборы на обед (это объявления Доски вида lunch) и кнопка «Позвать»
-function renderLunchCard() {
-  const b = S.board;
-  if (!b) return '';
-  const items = b.items.filter((x) => x.kind === 'lunch' && (!x.expiresAt || x.expiresAt > Date.now())).sort((p, q) => String(p.time).localeCompare(String(q.time)));
-  const can = (b.lunchTimes || []).length > 0;
-  if (!items.length) return ''; // пока никто не собирает компанию, карточки нет: позвать можно кнопкой «На обед» выше
-  return `<section class="card bboard lunch-card"><div class="chats-head"><h3 class="has-art">${art('lunch', 28)}Кто на обед?</h3>${can ? '<button class="linkbtn" data-act="board-new" data-v="lunch">＋ Позвать</button>' : ''}</div>
-    ${items.length ? items.slice(0, S.lunchAll ? 50 : 3).map(boardRow).join('') : '<p class="small" style="margin:0">Позови на обед: выбери время и где встречаетесь. Кто нажмёт «Я с вами» — тебе придёт пуш. Сбор снимется сам, когда отметишь в столовой «Поел».</p>'}
-    ${items.length > 3 && !S.lunchAll ? `<button class="linkbtn" data-act="lunch-all">Ещё ${items.length - 3}</button>` : ''}
-  </section>`;
-}
 function renderBoardNew() {
   const d = S.boardDraft;
   const kinds = (S.board && S.board.kinds) || [];
@@ -3031,7 +2526,6 @@ function renderBoardNew() {
     <p class="small" style="margin:0">${audience} ${life}</p>
     <button class="btn" data-act="board-save" ${(lunch && !times.length) || needOffice ? 'disabled' : ''}>${lunch ? 'Позвать на обед' : 'Повесить'}</button>`;
 }
-const findBar = () => `<button class="find-bar" data-act="find-open">${ico('search', 18)}<span>Найти: ник, имя или тема</span></button>`;
 const expertRow = (p) => `<div class="expert">
       ${tap(p.id, avatar(p.look, 40))}
       <div class="grow" style="min-width:0"><div class="ex-head"><b>${esc(p.name || p.nick)}</b>${p.name ? `<span class="small">${nk(p)}</span>` : ''}</div>
@@ -3069,74 +2563,6 @@ const LONER_LINES = [
   'Одинокий воин бродит по этажам. Говорят, у костра банды теплее — и обед там вкуснее.',
   'Кто ты, воин? Самурай без господина. Найди своих или собери дружину сам|сама.'
 ];
-function renderMyGang(gangs, seenG) {
-  if (!gangs.length) {
-    const line = LONER_LINES[(new Date().getUTCDate()) % LONER_LINES.length];
-    return `<section class="card loner"><div class="loner-ico" aria-hidden="true">swords</div>
-      <h3 style="margin:0">Моя банда</h3>
-      <p class="sub" style="margin:0">${meG(line, line.replace('герой-одиночка', 'героиня-одиночка').replace('Одинокий воин бродит', 'Одинокая воительница бродит').replace('Кто ты, воин? Самурай без господина.', 'Кто ты, воительница? Ронин без господина.'))} Банда — это общий чат, зовы на кофе, события, Лига и герб на знамени.</p>
-      <div class="row"><button class="btn grow" data-act="gang-find">search Найти</button><button class="btn violet grow" data-act="open" data-v="gang-new">＋ Сколотить</button></div>
-      <button class="linkbtn" data-act="open" data-v="gang-new" style="align-self:center">Есть ссылка-приглашение? Вставь её здесь</button></section>`;
-  }
-  const card = (x) => {
-    const unread = x.last && !x.last.mine && x.lastAt > (seenG[x.id] || 0);
-    const lg = x.league;
-    const facts = [
-      `room ${x.members} ${plural(x.members, 'человек', 'человека', 'человек')}${x.inOffice ? ` · office ${x.inOffice} в офисе` : ''}`,
-      lg && lg.place ? `trophy ${lg.place} место в Лиге недели` : '',
-      x.next ? `cal ${esc(x.next.title)} — ${x.next.day === new Date(Date.now() + 3 * 3600e3).toISOString().slice(0, 10) ? 'сегодня' : `${x.next.day.slice(8)}.${x.next.day.slice(5, 7)}`}${x.next.time ? ' ' + x.next.time : ''}` : ''
-    ].filter(Boolean);
-    const flags = [
-      x.crestVote && !x.crestVote.voted ? '<span class="mg-flag">shield голосуем за герб</span>' : '',
-      x.wars && x.wars.incoming ? '<span class="mg-flag hot">swords вас вызывают на битву</span>' : '',
-      x.wars && x.wars.myTurn ? '<span class="mg-flag hot">swords твой выход в битве</span>' : x.wars && x.wars.active ? `<span class="mg-flag">swords битв идёт: ${x.wars.active}</span>` : '',
-      x.owner && S.state && S.state.badges && S.state.badges.gangRequests ? `<span class="mg-flag hot">hand хотят в банду: ${S.state.badges.gangRequests}</span>` : '',
-      x.polls ? `<span class="mg-flag">chart ${x.polls} ${plural(x.polls, 'опрос', 'опроса', 'опросов')} без тебя</span>` : ''
-    ].join('');
-    return `<button class="my-gang" data-act="gang-open" data-id="${x.id}">
-      <span class="mg-crest ${auraCls(x)}">${crestSvg(crestOf(x), { size: 64, full: true })}</span>
-      <span class="grow" style="min-width:0;display:flex;flex-direction:column;gap:3px">
-        <span class="mg-name">${gangName(x)}</span>
-        ${x.motto ? `<span class="small" style="font-style:italic">«${esc(x.motto)}»</span>` : ''}
-        ${facts.map((f) => `<span class="small">${f}</span>`).join('')}
-        ${flags ? `<span class="mg-flags">${flags}</span>` : ''}
-        <span class="where ellipsis ${unread ? 'unread' : ''}">${x.last ? `chat ${x.last.mine ? 'Ты' : esc(x.last.who || '')}: ${esc(x.last.text || '')}` : 'chat Сообщений пока нет — начни первым|первой'}</span>
-      </span><span class="chev" aria-hidden="true">›</span></button>`;
-  };
-  return `<section class="card chats"><div class="chats-head"><h3>${gangs.length > 1 ? 'Мои банды' : 'Моя банда'}</h3></div>
-    ${gangs.length > 1 ? `<div class="note warn" style="margin:0">Теперь банда может быть только одна — выйди из лишних. Очки Лиги идут в «${esc(gangs[0].name)}».</div>` : ''}
-    ${gangs.map(card).join('')}</section>`;
-}
-
-// Что именно новое в «Чатах». Красная цифра на вкладке — ровно сумма этих пунктов, и каждый виден строкой
-// вверху «Чатов» с переходом туда, где это лежит. Раньше в цифру попадали «дела Этажа», которых в чатах уже нет
-function chatNews() {
-  const b = (S.state && S.state.badges) || {};
-  const g = (S.me && S.me.gangs && S.me.gangs[0]) || null;
-  return [
-    { n: b.chat || 0, t: (n) => `${n} ${plural(n, 'сообщение', 'сообщения', 'сообщений')} в банде`, act: g ? `data-act="gang-open" data-id="${g.id}"` : '' },
-    { dm: true, n: b.crew || 0, t: (n) => `${n} ${plural(n, 'сообщение', 'сообщения', 'сообщений')} в личке`, act: 'data-act="chats-jump" data-v=".chats-dm"' },
-    { n: b.invites || 0, t: (n) => n === 1 ? 'Тебя зовут в банду' : `${n} приглашения в банды`, act: 'data-act="chats-jump" data-v=".chats-inv"' },
-    { n: b.gangRequests || 0, t: (n) => `${n} ${plural(n, 'заявка', 'заявки', 'заявок')} в банду`, act: g ? `data-act="gang-reqs" data-id="${g.id}"` : '' },
-    { n: b.polls || 0, t: (n) => `${n} ${plural(n, 'опрос', 'опроса', 'опросов')} без твоего голоса`, act: g ? `data-act="gang-open" data-id="${g.id}"` : '' }
-  ].filter((x) => x.n > 0);
-}
-function renderChatNews() {
-  const items = chatNews();
-  if (!items.length) return '';
-  return `<section class="chat-news" aria-label="Что нового">${items.map((x) => `<button class="cn-item" ${x.act}><span class="cn-n">${x.n > 9 ? '9+' : x.n}</span><span class="grow">${esc(x.t(x.n))}</span><span aria-hidden="true">›</span></button>`).join('')}</section>`;
-}
-
-// Строка «Этаж» первой в чатах: что ждёт тебя сейчас
-function renderInboxRow() {
-  const items = S.inbox || [];
-  const n = inboxNew();
-  const rec = S.inboxRecent || [], seen = inboxSeen(), fresh = rec.find((x) => !seen.has('n' + x.id));
-  const line = fresh ? `${fresh.title}${fresh.body ? ': ' + fresh.body : ''}` : items.length ? items[0].title + (items.length > 1 ? ` и ещё ${items.length - 1}` : '') : 'Всё сделано. Можно и поработать';
-  return `<button class="chat-row inbox-row" data-act="inbox-open"><img class="inbox-ava" src="/icons/icon-192.png" alt="" width="42" height="42">
-    <span class="grow" style="min-width:0"><span class="chat-title">Этаж <span class="small">· что ждёт тебя</span></span><span class="where ellipsis ${n ? 'unread' : ''}">${esc(line)}</span></span>
-    <span class="crew-side">${n ? `<span class="crew-badge">${n > 9 ? '9+' : n}</span>` : items.length ? `<span class="small">${items.length}</span>` : ''}</span></button>`;
-}
 function renderInbox() {
   const items = S.inbox || [];
   const h = S.state && S.state.msk ? Number(S.state.msk.slice(0, 2)) : new Date().getHours();
@@ -3201,23 +2627,6 @@ function renderChats() {
     ${invite}`;
 }
 
-// ===== Вкладка «Офис»: столовая, Доска, сигналы и лента =====
-function renderOfficeTab() {
-  const st = S.state;
-  if (!st) return '<div class="card"><p class="sub">Загружаем…</p></div>';
-  return `${pageHead('Офис')}
-    ${st.checkin && st.canteen ? renderCanteen() : officeGate()}
-    ${renderBoardCard()}
-    ${renderExperts()}
-    ${renderFeed()}`;
-}
-// До отметки — одна строка вместо трёх пустых карточек. Вечером не зовём отмечаться: отметки откроются утром
-function officeGate() {
-  const st = S.state;
-  if (st.night) return `<section class="st-strip"><span class="st-ico">${ico('moon', 20)}</span><span class="grow"><b>Офисы спят до утра</b><span class="small">Столовая, обед компанией и сигналы откроются после утренней отметки</span></span></section>`;
-  return `<section class="st-strip"><span class="st-ico">${ico('lunch', 20)}</span><span class="grow"><b>Столовая и сигналы</b><span class="small">Появятся здесь, когда отметишься в офисе на «Рядом»</span></span></section>`;
-}
-
 // ===== Вкладка «Игры»: задания, квизы, морской бой, кофе, ачивки, Лавка =====
 // ----- Праздники: адвент-календарь и Тайный Санта -----
 const MONTHS_GEN = ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'];
@@ -3261,8 +2670,6 @@ function renderAdvent(compact = false) {
     </div>
   </section>`;
 }
-// Новогоднее оформление карточки: гирлянда сверху, хвойные ветки по углам, сугроб снизу. Текст — на чистом поле посередине
-const nyDeco = () => '<div class="ny-deco" aria-hidden="true"><img class="ny-fir l" src="/art/ny/fir.webp" alt=""><img class="ny-fir r" src="/art/ny/fir.webp" alt=""><div class="ny-garland" style="--ny:-' + (Date.now() % 12000) + 'ms"><img src="/art/ny/garland.webp" alt=""><i style="left:5.8%;top:56%"></i><i style="left:18.1%;top:69%"></i><i style="left:31.3%;top:73%"></i><i style="left:44.2%;top:63%"></i><i style="left:56.3%;top:63%"></i><i style="left:69%;top:73%"></i><i style="left:82.3%;top:69%"></i><i style="left:94.2%;top:54%"></i></div><img class="ny-snow" src="/art/ny/snow.webp" alt=""><img class="ny-balls" src="/art/ny/balls.webp" alt=""></div>';
 // Позвать в Санту: личная ссылка-приглашение в банду. Гостем без аккаунта в Санте быть нельзя —
 // Санта должен вернуться, узнать подопечного и отметить подарок, а без входа это держится на одном браузере
 function santaShare(s) {
@@ -3377,89 +2784,6 @@ function collapseAll() {
   S.boardAll = false; S.feedAll = false; S.membersAll = false; S.thxAll = false; S.lunchAll = false; S.pgOpen = {}; S.canteenOpen = false; S.santaOpen = false; S.shelfCard = false; S.foldOpen = {}; S.secOpen = {}; S.gevOpen = {};
   S.sec.clear();
 }
-function renderComp() {
-  const t = S.tour;
-  if (!compOpen()) return `<button class="st-strip comp-strip" data-act="comp-toggle" aria-expanded="false"><span class="st-ico">${art('trophy', 26)}</span><span class="grow"><b>Соревнования банд</b><span class="small">Лига${t ? ' · ' + esc(t.title) : ''}</span></span><span class="chev" aria-hidden="true">›</span></button>`;
-  return `<button class="g-group comp-head" data-act="comp-toggle" aria-expanded="true"><span class="grow">Соревнования банд</span><span class="pm" aria-hidden="true">−</span></button>
-    ${renderLeagueCard()}
-    ${renderTourCard()}`;
-}
-// Случайный кофе — это знакомства, а не игра: живёт во вкладке «Рядом», рядом с «Совпадаем»
-function renderCoffeeStrip() {
-  const f = S.fx, c = f && f.coffee;
-  if (!COFFEE_ON || !c) return '';
-  const p = c.pair;
-  const hot = !!(p && (p.canReply || !p.ping));
-  const sub = !c.optIn ? 'Раз в неделю — пара на кофе с коллегой из другой банды' : !p ? 'Пару подберём в понедельник' : `Пара этой недели — ${esc(p.partner.nick)}`;
-  return `<button class="coffee-strip ${hot ? 'hot' : ''}" data-act="open" data-v="coffee"><span class="gq-ico">${p ? avatar(p.partner.look, 40) : ico('coffee', 22)}${hot ? '<i class="gq-dot" aria-label="ждёт ответа"></i>' : ''}</span><span class="grow"><b>Случайный кофе</b><span class="small">${sub}</span></span><span class="chev" aria-hidden="true">›</span></button>`;
-}
-// Старые быстрые иконки «Игр» — больше не показываются (ачивки — в профиле, Лавка — в шапке)
-function renderGamesQuick() {
-  const f = S.fx;
-  const c = f && f.coffee;
-  const p = c && c.pair;
-  const coffeeSub = !c ? '' : !c.optIn ? 'знакомства' : !p ? 'пара в пн' : esc(p.partner.nick);
-  const coffeeHot = !!(c && ((p && p.canReply) || (p && !p.ping)));
-  const got = f ? f.achievements.filter((a) => a.got).length : 0;
-  const tile = (act, v, icon, title, sub, hot, cls) => `<button class="gq ${cls}" data-act="${act}" data-v="${v}">
-    <span class="gq-ico">${p && cls === 'coffee' ? avatar(p.partner.look, 40) : ico(icon, 22)}${hot ? '<i class="gq-dot" aria-label="ждёт ответа"></i>' : ''}</span>
-    <b>${title}</b><span>${sub}</span></button>`;
-  return `<div class="g-quick">
-    ${tile('open', 'coffee', 'coffee', 'Случайный кофе', coffeeSub, coffeeHot, 'coffee')}
-    ${tile('open-sec', 'ach', 'medal', 'Ачивки', f ? `${got} из ${f.achievements.length}` : '', false, 'ach')}
-    ${tile('open', 'shop', 'cart', 'Лавка', `${S.me.beans} зёрен`, false, 'shop')}
-  </div>`;
-}
-
-function renderOffice() {
-  const st = S.state;
-  if (!st) return '<div class="card"><p class="sub">Загружаем…</p></div>';
-  if (st.night) {
-    return `${renderToday()}${renderBirthdays()}<div class="card"><h2>Офисы засыпают</h2><p class="sub">После 19:00 отметки сбрасываются. Утром отметься снова — увидишь, кто из банды рядом и есть ли очередь в столовой.</p></div>${renderTomorrow()}${renderCoffee()}${renderGangNow()}`;
-  }
-  if (!st.checkin) {
-    return `${renderToday()}<div class="card">
-      <h2>${['home', 'vacation', 'sick', 'slack'].includes(st.presence.where) ? 'Всё-таки в офисе?' : 'Где ты сегодня?'}</h2>
-      <p class="sub">Отметься — и увидишь свой офис: кто из банды рядом и есть ли очередь в столовой. Зёрна растут с серией дней: от +3 до +8.</p>
-      ${officePicker()}
-      <p class="small">Отметка действует до 19:00 или пока не нажмёшь «${meG('Ушёл', 'Ушла')}». Видно только офис, где ты ${meG('отметился', 'отметилась')}.</p>
-      ${['home', 'vacation', 'sick', 'slack'].includes(st.presence.where) ? '' : `<div class="today-grid">
-        <button class="btn ghost" data-act="today" data-v="home">home Из дома</button>
-        <button class="btn ghost" data-act="open" data-v="sick">thermo Болею</button>
-        <button class="btn ghost" data-act="open" data-v="vacation">sun В отпуске</button>
-        <button class="btn ghost" data-act="today" data-v="slack">Отлыниваю</button></div>
-        <p class="small">Не отметишься и ничего не выберешь — после 11:00 банда увидит шуточный статус вроде «в астрале».</p>`}
-    </div>${renderBirthdays()}${renderCompletion()}${renderQuiz()}${renderCoffee()}${renderGangNow()}`;
-  }
-  const here = st.gangNow.rows.filter((r) => r.where === 'office' && r.office === st.checkin.office).length;
-  const hour = Number(st.msk.slice(0, 2));
-  const since = st.checkin.since || '';
-  return `
-  <section class="office-card">
-    <div class="office-pic">${officeSvg({ office: st.checkin.office, crowd: here, hour, flag: S.gang && S.gang.gang.flag ? S.gang.gang.color : null, label: esc('Офис ' + st.checkin.name + (here ? ', из банды здесь: ' + here : '')) })}</div>
-    <div class="office-info">
-      <div class="row" style="align-items:flex-start;justify-content:space-between;gap:8px">
-        <div style="display:flex;flex-direction:column;gap:2px">
-          <span class="eyebrow">Ты в офисе</span>
-          <span class="office-name">${esc(st.checkin.name)}</span>
-        </div>
-        <button class="icon-btn" data-act="open" data-v="office" aria-label="Сменить офис">${ico('swap', 16)}</button>
-      </div>
-      <span class="small">с ${since} · из банды здесь <b style="color:var(--tint-g-fg)">${here}</b> · до 19:00</span>
-      <button class="btn small ghost" style="align-self:flex-start" data-act="checkout">${meG('Ушёл домой', 'Ушла домой')}</button>
-    </div>
-  </section>
-  ${renderBirthdays()}
-  
-  ${renderCompletion()}
-  ${renderQuiz()}
-  ${renderQuickCalls()}
-  ${renderCanteen()}
-  ${renderCoffee()}
-  ${renderGangNow()}
-  ${renderSignalsMini()}`;
-}
-
 function renderQuickCalls() {
   // Зовы — всем своим, и из бывшей банды, и добавленным по ссылке. Своих нет — звать некого
   if (!(S.people || []).length) return '';
@@ -3468,109 +2792,6 @@ function renderQuickCalls() {
   return `<section class="qcalls" aria-label="Быстрые зовы своим">
     ${items.map(([k, label, bg], n) => `<button class="qcall ${sent === k ? 'sent' : ''}" style="--c:${bg};--i:${n}" data-act="call-open" data-kind="${k}">${art({ coffee: 'coffee', lunch: 'lunch', where: 'pin' }[k], 40)}<span>${sent === k ? 'Зов ушёл' : label}</span></button>`).join('')}
     <button class="qcall" style="--c:#B45309;--i:3" data-act="respect-pick">hand<span>Респект</span></button>
-  </section>`;
-}
-
-// Шаблоны зовов и «В фокусе» — под быстрыми зовами
-function tplLabel(t) {
-  const def = S.cat.calls[t.kind] || { label: t.kind };
-  return [def.label, t.opt, t.text, t.to ? t.toNick : null].filter(Boolean).join(' · ');
-}
-function renderCallsMore() {
-  const gang = S.activeGang || (S.me.gangs[0] || {}).id;
-  const row = (act, icon, title, sub) => `<button class="st-strip" ${act}><span class="st-ico">${ico(icon, 18)}</span><span class="grow"><b>${title}</b><span class="small">${sub}</span></span><span class="chev" aria-hidden="true">›</span></button>`;
-  return row(`data-act="gang-open" data-id="${gang}"`, 'megaphone', 'Все зовы банде', 'Совещание, «домой», «перезвони», «жду» — в чате банды')
-    + row('data-act="open" data-v="focus"', 'focus', 'В фокус', 'Пуши на паузу на полчаса, час или до вечера')
-    + row('data-act="open" data-v="signal"', 'alert', 'Сигнал офиса', 'Холодно, сломалось, кончился кофе — сообщить всем');
-}
-function renderQuickExtra(gang) {
-  const p = S.me.profile || {};
-  const tpls = (p.callTpl || []).filter((t) => S.me.gangs.some((g) => g.id === t.gang));
-  const f = p.focus && p.focus > Date.now() ? p.focus : null;
-  // Одна аккуратная строка: шаблоны (листаются вбок), карандаш и «В фокус». Подсказка про шаблоны — в окне зова
-  const focusBtn = f
-    ? `<button class="qx-pill qx-focus on" data-act="focus-off" aria-label="Выйти из фокуса">${ico('focus', 16)}<span>${tpls.length ? '' : 'В фокусе '}до ${hhmm(f)}</span>${ico('x', 13)}</button>`
-    : `<button class="qx-pill qx-focus" data-act="open" data-v="focus">${ico('focus', 16)}<span>В фокус</span>${tpls.length ? '' : '<span class="qx-sub">· пуши на паузу</span>'}</button>`;
-  const chips = tpls.map((t, i) => `<button class="qx-pill qx-tpl${S.tplEdit ? ' edit' : ''}" data-act="${S.tplEdit ? 'tpl-del' : 'tpl-send'}" data-i="${i}" aria-label="${S.tplEdit ? 'Удалить шаблон' : 'Отправить'}: ${esc(tplLabel(t))}">${ico(S.tplEdit ? 'x' : 'star', 14)}<span>${esc(tplLabel(t))}</span></button>`).join('');
-  if (!tpls.length && !f) return '';
-  return `<div class="qx${tpls.length ? '' : ' solo'}">
-    ${tpls.length ? `<div class="qx-tpls">${chips}</div><button class="qx-pill qx-edit${S.tplEdit ? ' on' : ''}" data-act="tpl-edit" aria-label="${S.tplEdit ? 'Готово' : 'Изменить шаблоны'}">${ico(S.tplEdit ? 'check' : 'pencil', 15)}</button>` : ''}
-    ${focusBtn}
-  </div>`;
-}
-
-// Неделя своих: в первый рабочий день недели — отпуска, больничные и дни рождения
-function renderWeekNote() {
-  const w = S.state && S.state.weekNote;
-  if (!w || store.get('weekNoteHidden', '') === w.week) return '';
-  const row = (icon, title, list) => list.length ? `<div class="wn-row">${icon === 'cake' ? art('popper', 22) : ico(icon, 16)}<span><b>${title}</b> ${list.map((x) => `${esc(x.nick)}${x.text ? ` <span class="small">${esc(x.text)}</span>` : ''}`).join(', ')}</span></div>` : '';
-  return `<section class="card wn">
-    <div class="row" style="justify-content:space-between"><span class="card-title">${ico('cal', 18)}Неделя своих</span><button class="icon-btn" data-act="weeknote-hide" data-v="${esc(w.week)}" aria-label="Скрыть">${ico('x', 15)}</button></div>
-    ${row('sun', 'В отпуске:', w.vac)}${row('thermo', 'Болеет:', w.sick)}${row('cake', 'День рождения:', w.bday)}
-  </section>`;
-}
-
-function renderCanteen() {
-  const st = S.state;
-  const c = st.canteen;
-  const tone = { good: '#1F7A3A', ok: '#1D5BBF', warn: '#B45309', bad: '#C81E1E' }[c.tone];
-  const trend = c.trend === 'up' ? ['↑ набирается', 'up'] : c.trend === 'down' ? ['↓ пустеет', 'down'] : ['→ ровно', 'flat'];
-  const f = c.forecast;
-  const color = (v) => (v >= 0.85 ? '#E5484D' : v >= 0.7 ? '#F59E0B' : v >= 0.4 ? '#2563C9' : '#7BC79A');
-  const bars = f && f.enough ? `
-    <div class="fc" role="img" aria-label="Прогноз загрузки с 12:00 до 14:30, пик около ${f.peak}">
-      ${f.slots.map((s, i) => `<span style="height:${Math.max(8, Math.min(100, Math.round(s.load * 100)))}%;background:${color(s.load)}${i === f.current ? ';outline:2px solid #1A2547;outline-offset:2px' : ''}"></span>`).join('')}
-    </div>
-    <div class="fc-axis"><span>12:00</span>${f.current >= 0 ? '<span>сейчас</span>' : ''}<span>${f.peak} пик</span><span>14:30</span></div>` : '';
-  // Свёрнуто — одна строка: как там сейчас и одна кнопка. Прогноз, совет и оценки — по нажатию на строку
-  const f2 = S.fx && S.fx.food;
-  const line = `${c.wait ? `очередь ≈ ${c.wait} мин` : 'очереди нет'}${f2 && f2.n ? ` · thumbUp ${f2.upPct}%` : ''}`;
-  const btn = st.inCanteen ? '<button class="btn small green" data-act="canteen-out">Поел</button>' : '<button class="btn small" style="white-space:nowrap" data-act="canteen-in">Я тут · +2</button>';
-  const more = `${bars}${c.tone === 'good' && !c.wait && !bars ? '' : `<p class="note ${c.advice.tone}" style="margin:0">${esc(c.advice.text)}</p>`}${c.lowData ? '<p class="small" style="margin:0">Оценка примерная: мало отметок за 15 минут. Жми «Я тут» в столовой — станет точнее.</p>' : ''}`;
-  const food = renderFood(!!S.canteenOpen);
-  return `<section class="card cant">
-    <div class="cant-row"><button class="cant-main" data-act="canteen-toggle" aria-expanded="${!!S.canteenOpen}">${ico('lunch', 20)}<span class="grow"><b>Столовая</b><span class="small"><span style="color:${tone};font-weight:800">${esc(c.label)}</span> · ${line}</span></span><span class="pm" aria-hidden="true">${S.canteenOpen ? '−' : '+'}</span></button>${btn}</div>
-    ${S.canteenOpen ? more : ''}
-    ${food}
-  </section>`;
-}
-
-// Оценка обеда: thumbUp/thumbDown, метки и комментарий для модератора. Коллеги видят только сводку
-function renderFood(open = true) {
-  const f = S.fx && S.fx.food;
-  if (!f) return '';
-  const sum = f.n ? `<div class="food-sum"><span class="food-pct ${f.upPct >= 60 ? 'good' : f.upPct >= 40 ? 'mid' : 'bad'}">thumbUp ${f.upPct}%</span><span>${f.n} ${plural(f.n, 'оценка', 'оценки', 'оценок')} сегодня${f.top.length ? ' · ' + f.top.map((t) => `«${esc(t.toLowerCase())}»`).join(', ') : ''}</span></div>` : '';
-  // Оценку можно поставить один раз: поменять нельзя, иначе сводка для столовой ничего не стоит
-  if (!f.canRate || f.mine) return open && sum ? `<div class="food">${sum}</div>` : '';
-  const d = S.foodDraft;
-  if (!d) {
-    return `<div class="food">${open ? sum : ''}<div class="food-q">Как обед? <span class="small">оценка одна, поменять нельзя</span></div><div class="row"><button class="btn grow food-up" data-act="food-pick" data-v="1">thumbUp Понравилось</button><button class="btn ghost grow" data-act="food-pick" data-v="0">thumbDown Не очень</button></div></div>`;
-  }
-  const tags = d.up ? f.tagsUp : f.tagsDown;
-  return `<div class="food">${sum}<div class="food-q">${d.up ? 'thumbUp Что понравилось?' : 'thumbDown Что не так?'} <span class="small">до 3</span></div>
-    <div class="chips">${tags.map((t) => `<button class="chip ${d.tags.includes(t) ? 'on' : ''}" data-act="food-tag" data-v="${esc(t)}">${esc(t)}</button>`).join('')}</div>
-    <label class="field" style="gap:4px"><span class="small">Пару слов для столовой — увидит только модератор, без имени</span><input id="food-comment" maxlength="140" value="${esc(d.comment || '')}" placeholder="${d.up ? 'Например: отличный борщ' : 'Например: суп был холодный'}"></label>
-    <div class="row"><button class="btn grow" data-act="food-send">Отправить · +1</button><button class="btn ghost" data-act="food-cancel">Отмена</button></div></div>`;
-}
-
-function renderSignalsMini() {
-  const ev = S.events;
-  if (!ev || !ev.office) return '';
-  const list = ev.signals.slice(0, 2);
-  // Тихо — ничего не показываем: сообщить о поломке можно из «Ещё» под быстрыми зовами
-  if (!list.length) return '';
-  return `<section class="card">
-    <div class="row" style="justify-content:space-between">
-      <span class="card-title">Сигналы офиса</span>
-      <button class="btn small green" data-act="open" data-v="signal">+ Сообщить</button>
-    </div>
-    ${list.length ? list.map((s) => `<div class="sig">
-      <span class="sig-ico ${s.type === 'food' ? 'food' : 'other'}">${ico(s.type === 'food' ? 'food' : 'alert', 20)}</span>
-      <div class="grow"><div style="font-weight:700">${esc(s.label)}${s.confirmed ? ' ✓' : ''}</div>
-        <div class="small">${[s.zone, s.time, s.up ? 'подтвердили ' + s.up : ''].filter(Boolean).map(esc).join(' · ')}</div></div>
-      ${s.mine || s.myVote === 1 ? '' : `<button class="btn small ghost" data-act="vote" data-id="${s.id}" data-v="1">Есть</button>`}
-    </div>`).join('') : '<p class="small" style="margin:0">Пока тихо. Холодно, на кухне еда или кофе закончился — сообщи всем на этаже.</p>'}
-    ${ev.signals.length > 2 ? `<button class="linkbtn" style="align-self:flex-start" data-act="tab" data-v="office">Все сигналы (${ev.signals.length})</button>` : ''}
   </section>`;
 }
 
@@ -3679,37 +2900,6 @@ function renderVacSoon() {
 }
 const officeName = (id) => (S.cat.offices.find((o) => o.id === id) || {}).name || '';
 
-function renderGangNow() {
-  const g = S.state.gangNow;
-  if (!g.hasGang) {
-    return `<section class="card"><h3>Моя банда сейчас</h3><p class="sub">Ты пока ни в одной банде. Сколоти свою или вступи по ссылке от своих.</p>
-      <button class="btn blue" data-act="open" data-v="gang-new">Создать банду</button></section>`;
-  }
-  const dnd = (meG(S.cat.moods, S.cat.moodsF || S.cat.moods)).dnd;
-  const rows = g.rows.map((r) => {
-    const [w, color] = whereText(r);
-    const sameOffice = S.state.checkin && r.where === 'office' && r.office === S.state.checkin.office;
-    const away = r.where === 'vacation' || r.where === 'sick';
-    const quiet = r.mood === dnd;
-    const action = r.where === 'vacation' ? '<span class="small">отдыхает</span>'
-      : r.where === 'sick' ? '<span class="small">не беспокоим</span>'
-      : quiet ? '<span class="small">тихо</span>'
-      : `<button class="btn small ${sameOffice ? '' : 'ghost'}" data-act="call-open" data-kind="${sameOffice ? 'coffee' : r.where === 'home' ? 'call' : 'where'}" data-to="${r.id}" data-gang="${r.gangId}">${sameOffice ? 'На кофе' : r.where === 'home' ? 'Созвонимся?' : 'Ты где?'}</button>`;
-    return `<div class="person2">
-      ${tap(r.id, `<span class="ava-wrap" style="opacity:${away ? 0.6 : 1}"><span class="ava-ring" style="border-color:${color}">${avatar(r.look, 32)}</span><span class="ava-dot" style="background:${color}"></span></span>`)}
-      <div class="grow"><div style="font-weight:700;font-size:15px" class="tapname" data-act="person" data-id="${r.id}">${nk(r)}</div>${r.name ? `<div class="realname">${esc(r.name)}</div>` : ''}
-      <div class="where ellipsis">${esc(w)}${r.mood && r.where === 'office' ? ' · ' + esc(r.mood) : ''}</div></div>
-      ${action}</div>`;
-  }).join('');
-  const gangName = (S.me.gangs.find((x) => x.id === (S.activeGang || S.me.gangs[0].id)) || {}).name || '';
-  return `<section class="card"><div class="row" style="justify-content:space-between"><span class="card-title">Моя банда сейчас</span><button class="linkbtn" data-act="gang-open" data-id="${S.activeGang || S.me.gangs[0].id}">${esc(gangName)} ›</button></div>
-    ${rows || '<p class="sub">В банде пока только ты. Позови своих по ссылке из банды.</p>'}
-    ${g.more ? `<p class="small">и ещё ${g.more} — все во вкладке «Моя банда»</p>` : ''}
-    ${S.fx && S.fx.weekHint ? `<div class="week-hint">${ico('where', 16)}<span>${S.fx.weekHint.today ? 'Сегодня' : esc(S.fx.weekHint.label)} в офисе будут <b>${S.fx.weekHint.office} из ${S.fx.weekHint.total}</b>${S.fx.weekHint.today ? '' : ' — хороший день, чтобы собраться'}</span></div>` : ''}
-    ${!S.me.shareOffice ? '<div class="note warn">Банда не видит, где ты: офис, дома или в отпуске. <button class="linkbtn" data-act="share-on">Показывать банде</button></div>' : ''}
-  </section>`;
-}
-
 // ----- Банда -----
 // ----- Опросы банды -----
 const pollLeft = (ts) => {
@@ -3740,50 +2930,6 @@ function renderPoll(p) {
     ${need ? '' : foldX(key)}
   </div>`;
 }
-// ----- Горыныч: талисман банды. Растёт с уровнем, сыт, когда банда живёт -----
-const PET_STAGE = ['Яйцо Горыныча', 'Змеёныш', 'Двухголовый Горыныч', 'Горыныч'];
-const WD2 = ['вс', 'пн', 'вт', 'ср', 'чт', 'пт', 'сб'];
-function renderPet() {
-  const p = S.pet;
-  if (!p) return '';
-  const open = S.petOpen;
-  const sad = p.mood !== 'happy';
-  // Заголовок говорит главное сразу: «Змеёныш голоден», подпись — что с этим делать
-  const egg = p.stage === 0, name = egg ? 'Яйцо' : PET_STAGE[p.stage];
-  const title = p.mood === 'happy' ? (egg ? 'Яйцо в тепле' : `${name} сыт`) : p.mood === 'asleep' ? (egg ? 'Яйцо остыло' : `${name} спит`) : (egg ? 'Яйцо мёрзнет' : `${name} голоден`);
-  const line = p.mood === 'happy' ? (p.workday ? (egg ? 'банда сегодня при деле' : 'и доволен: банда сегодня при деле') : 'отдыхает до понедельника')
-    : p.mood === 'asleep' ? 'его давно никто не кормил'
-    : !p.workday ? 'ушёл на выходные голодным' : (p.left === 1 ? 'нужен ещё один кормилец' : `нужно ещё ${p.left} ${plural(p.left, 'кормилец', 'кормильца', 'кормильцев')}`);
-  // Младшие стадии в атласе мелкие (масштаб общий, чтобы трёхглавый был больше яйца), поэтому в карточке их приближаем:
-  // окно 96 px смотрит в увеличенную клетку, прижатую к низу
-  const PW = 96, Z = [1.5, 1.6, 1.25, 1][p.stage] || 1, cell = PW * Z;
-  const pic = `<i class="pet-pic ${p.mood}" style="background-size:${cell * 4}px ${cell * 2}px;background-position:-${(p.stage * cell + (cell - PW) / 2).toFixed(1)}px -${((sad ? 1 : 0) * cell + (cell - PW)).toFixed(1)}px" aria-hidden="true"></i>`;
-  return `<section class="card pet ${p.mood}">
-    <button class="pet-head" data-act="pet-toggle" aria-expanded="${!!open}">${pic}
-      <span class="grow"><b>${title}</b><span class="small">${line}</span>
-        <span class="pet-days">${p.days.map((d) => `<i class="${d.ok ? 'ok' : ''} ${d.today ? 'today' : ''}" title="${d.n}">${WD2[new Date(d.day + 'T00:00:00Z').getUTCDay()]}</i>`).join('')}${p.streak > 1 ? `<span class="pet-streak">${p.streak} ${plural(p.streak, 'день', 'дня', 'дней')} подряд</span>` : ''}</span></span>
-      <span class="hint-q ${open ? 'on' : ''}" aria-hidden="true">${open ? '×' : '?'}</span></button>
-    ${cupLine()}
-    ${open ? `<div class="pet-body${unfold('pet')}">
-      <p class="small" style="margin:0"><b>Кто это.</b> Талисман банды. По нему видно, жива ли банда сегодня.</p>
-      <p class="small" style="margin:0"><b>Чем кормить.</b> Отдельной кнопки нет. Порцию даёт любое твоё дело, за которое банде идут очки: отметка в офисе или «из дома», столовая, ответ на зов, респект, викторина, блиц, «Кто из наших?», победа в морском бою.
-        ${p.workday ? (p.fed.length ? ` Сегодня кормили: <b>${esc(p.fed.join(', '))}</b>.` : ' Сегодня его ещё никто не кормил.') : ' В выходные кормить не нужно.'}${p.workday && !p.meFed ? ' Твоей порции пока нет.' : ''}</p>
-      <p class="small" style="margin:0"><b>Когда сыт.</b> Если за рабочий день его покормили хотя бы ${p.need} из ${p.members}. Полоска под именем — последние пять рабочих дней: зелёный — был сыт, обведён сегодняшний.</p>
-      <p class="small" style="margin:0"><b>Как растёт.</b> Вместе с уровнем банды: на 2-м вылупляется, на 4-м вторая голова, на 7-м третья. Сейчас ${p.level}-й уровень${p.nextAt ? `, следующая перемена — на ${p.nextAt}-м` : ' — все три головы на месте'}.</p>
-      ${cupHelp()}
-    </div>` : ''}
-  </section>`;
-}
-// Кубок недели — вторая строка в карточке Горыныча: переходящий, у того, кто принёс банде больше всех очков за прошлую неделю
-function cupLine() {
-  const c = S.pet && S.pet.cup;
-  if (!c) return '';
-  const pts = (n) => `${n} ${plural(n, 'очко', 'очка', 'очков')}`;
-  const title = c.holder ? (c.holder.me ? 'Кубок недели у тебя' : `Кубок недели у ${esc(c.holder.nick)}`) : 'Кубок недели пока ничей';
-  const now = c.leader ? `впереди ${c.leader.me ? 'ты' : esc(c.leader.nick)} — ${pts(c.leader.points)}` : 'на этой неделе очков ещё нет';
-  return `<div class="pet-cup ${c.holder && c.holder.me ? 'mine' : ''}"><span class="cup-chip">${art('trophy', 18)}${title}</span><span class="small">${now}</span></div>`;
-}
-const cupHelp = () => (S.pet && S.pet.cup ? `<p class="small" style="margin:0"><b>Кубок недели.</b> Переходящий: каждый понедельник уходит тому, кто за прошлую неделю принёс банде больше всех очков. Очки — за то же, чем кормят Горыныча, плюс победы в битвах банд; в день с человека считается не больше 40. Если поровну — кубок у того, кто начал набирать раньше. Зёрен за него нет, только слава.</p>` : '');
 // ----- Споры банды: ставки зёрнами на то, чем кончится -----
 const beansN = (n) => `${n} ${plural(n, 'зерно', 'зерна', 'зёрен')}`;
 function renderBet(b) {
@@ -3886,8 +3032,6 @@ function renderGEvents() {
 // Объёмные значки разделов: атлас /art/sect.webp 3×3 — календарь, урна, книги, булавка, колокольчик, приглашение, офис, геймпад, пакет
 const SECT = ['cal', 'vote', 'books', 'pin', 'bell', 'invite', 'office', 'pad', 'bag'];
 const sect = (name, size = 44) => { const n = SECT.indexOf(name); return `<i class="sect-art" style="width:${size}px;height:${size}px;background-position:${(n % 3) * 50}% ${Math.floor(n / 3) * 50}%" aria-hidden="true"></i>`; };
-// «＋ Что-то» в заголовке раздела: одна и та же пилюля везде
-const addPill = (act, label, attrs = '') => `<button class="addpill" data-act="${act}" ${attrs}><i aria-hidden="true">+</i>${label}</button>`;
 // Пустой раздел не занимает треть экрана: одна строка — картинка, название, зачем это, плюс. Нажал — создаёшь первое
 // «Жизнь» банды — три полки: «Сегодня» (что с бандой), «Впереди» (всё, у чего есть дата), «У банды» (разделы).
 // Разделы — плитки всегда, пустые и полные: на плитке сколько внутри и ждут ли тебя; сам раздел открывается окном снизу.
@@ -3895,14 +3039,14 @@ const lifeGroup = (title, right = '') => `<div class="g-group life-grp"><span cl
 function lifeTile(key, cls, pic, title, n, sub, hot) {
   return `<button class="ltile ${cls} ${hot ? 'hot' : ''}" data-act="life-open" data-v="${key}">${n ? `<i class="lt-n ${hot ? 'hot' : ''}">${n}</i>` : ''}${pic}<span>${title}</span><small>${sub}</small></button>`;
 }
-function renderLifeTiles(g, v) {
+function renderLifeTiles() {
   const bets = S.bets || [], polls = S.polls || [];
   const betsOpen = bets.filter((b) => b.status === 'open').length, betsNeed = bets.filter((b) => b.status === 'open' && (b.judge ? !b.taking : b.taking && b.my == null)).length;
   const pollsOpen = polls.filter((p) => !p.closed).length, pollsNeed = polls.filter((p) => !p.closed && !p.voted && !p.mine).length;
   const cnt = (n, a, b, c) => (n ? `${n} ${plural(n, a, b, c)}` : 'пусто');
   return `<div class="ltiles n2">
     ${lifeTile('polls', 'polls', sect('vote', 42), 'Опросы', pollsNeed || pollsOpen, pollsNeed ? 'ждёт голос' : pollsOpen ? cnt(pollsOpen, 'идёт', 'идут', 'идут') : polls.length ? 'завершены' : 'пусто', pollsNeed > 0)}
-    ${g ? `${lifeTile('bets', 'bets', art('dice', 42), 'Споры', betsNeed || betsOpen, betsNeed ? (bets.some((b) => b.status === 'open' && b.judge && !b.taking) ? 'ждёт судью' : 'ждёт ставку') : betsOpen ? cnt(betsOpen, 'идёт', 'идут', 'идут') : bets.length ? 'все решены' : 'пусто', betsNeed > 0)}` : ''}
+    ${lifeTile('bets', 'bets', art('dice', 42), 'Споры', betsNeed || betsOpen, betsNeed ? (bets.some((b) => b.status === 'open' && b.judge && !b.taking) ? 'ждёт судью' : 'ждёт ставку') : betsOpen ? cnt(betsOpen, 'идёт', 'идут', 'идут') : bets.length ? 'все решены' : 'пусто', betsNeed > 0)}
   </div>`;
 }
 const LIFE_SHEETS = { bets: ['Споры', () => renderBets()], polls: ['Опросы', () => renderPolls()], crew: ['Свои и неделя', () => renderCrewWeek(S.gang, S.gang.gang)] };
@@ -3993,37 +3137,6 @@ function renderTreasury() {
 
 // ===== Турнир банд =====
 async function loadTour() { try { S.tour = await get('/api/tourney'); if (S.tour && S.tour.off) S.tour = null; } catch { S.tour = null; } }
-const TOUR_RULES = (r) => `<ol class="ol">
-  <li><b>Запись</b> — с 15-го числа до старта. Записывает владелец, в банде — от 3 человек.</li>
-  <li><b>Старт</b> — за 6 рабочих дней до конца месяца. До ${r.maxTeams} банд, сетка — по очкам Лиги месяца: сильные получают слабых, лишним — проход без боя.</li>
-  <li><b>Матч</b> — блиц героев на 3 минуты по теме раунда, на матч — ${r.roundDays} рабочих дня. Героя назначает владелец, ротация действует. Ничья — проходит банда выше в Лиге.</li>
-  <li><b>Призы:</b> чемпиону — Кубок в профиль банды и по ${r.prizeChamp} зёрен каждому, финалисту — по ${r.prizeFinal}.</li></ol>`;
-const ddmmT = (d) => `${d.slice(8)}.${d.slice(5, 7)}`;
-function renderTourCard() {
-  const t = S.tour;
-  if (!t) return '';
-  const line = t.status === 'reg' ? (t.regOpen ? `запись открыта до ${ddmmT(t.startDay)}` : `запись с ${ddmmT(t.regFrom)}, старт ${ddmmT(t.startDay)}`)
-    : t.status === 'running' ? `идёт ${t.rounds.length ? t.rounds[t.rounds.length - 1].name : ''}` : t.status === 'done' ? `чемпион — «${t.champion ? esc(t.champion.name) : '—'}»` : 'перенесён: банд не хватило';
-  return `<section class="card tour-card"><div class="row" style="justify-content:space-between"><span class="card-title has-art">${art('cup', 30)}${esc(t.title)}</span><span class="small">${line}</span></div>
-    <p class="small" style="margin:0">Турнир банд на выбывание: блиц героев, сетка до 8 банд.${t.teams.length ? ` Записались: ${t.teams.length}.` : ''}${t.registered ? ' <b>Твоя банда в деле.</b>' : ''}</p>
-    ${t.last && t.last.champion ? `<p class="small" style="margin:0">Прошлый кубок — «${esc(t.last.champion.name)}»</p>` : ''}
-    <button class="btn small ghost" data-act="tourney-open">Сетка и правила</button></section>`;
-}
-function renderTourney() {
-  const t = S.tour;
-  if (!t) return '<p class="sub">Загружаем…</p>';
-  const team = (g, win) => (g ? `<span class="tm ${win ? 'win' : ''} ${g.mine ? 'mine' : ''}">${crestSvg(crestOf(g), { size: 22 })}<span class="ellipsis">${esc(g.name)}</span></span>` : '<span class="tm bye">проход без боя</span>');
-  const bracket = t.rounds.length ? `<div class="bracket">${t.rounds.map((r) => `<div class="br-round"><div class="br-name">${esc(r.name)}<span class="small"> · ${esc(r.topic)}</span></div>
-      ${r.matches.map((m) => `<div class="br-match">${team(m.a, m.winner && m.winner === (m.a || {}).id)}${team(m.b, m.winner && m.b && m.winner === m.b.id)}</div>`).join('')}</div>`).join('')}</div>` : '';
-  const reg = t.status === 'reg' ? (t.canRegister ? `<button class="btn ${t.registered ? 'ghost' : 'war-call'}" data-act="tourney-reg" data-v="${t.registered ? 'off' : 'on'}">${t.registered ? 'Сняться с турнира' : 'trophy Записать банду'}</button>`
-    : `<p class="small" style="margin:0">${t.regOpen ? (t.myGangSmall ? 'В турнире — банды от 3 человек.' : t.registered ? 'Твоя банда записана.' : 'Записывает владелец банды.') : `Запись откроется ${ddmmT(t.regFrom)}.`}</p>`) : '';
-  return `${t.status === 'done' && t.champion ? `<div class="tour-champ">${crestSvg(crestOf(t.champion), { size: 90, full: true, motto: t.champion.name })}<b>Чемпион: «${esc(t.champion.name)}»</b>${t.runnerUp ? `<span class="small">финалист — «${esc(t.runnerUp.name)}»</span>` : ''}</div>` : ''}
-    <div class="tour-dates"><div><b>${ddmmT(t.regFrom)}</b><span>запись</span></div><div><b>${ddmmT(t.startDay)}</b><span>старт</span></div><div><b>${t.teams.length}</b><span>${plural(t.teams.length, 'банда', 'банды', 'банд')}</span></div></div>
-    ${reg}
-    ${bracket || (t.teams.length ? `<div class="g-tags big">${t.teams.map((g) => `<i>${esc(g.name)}</i>`).join('')}</div>` : '')}
-    ${hint('tour-rules', 'Регламент турнира', TOUR_RULES(t.rules))}`;
-}
-
 // ===== Битвы банд =====
 const fmtLeft = (ms) => { if (ms <= 0) return 'время вышло'; const h = Math.floor(ms / 3600e3); return h >= 24 ? `${Math.floor(h / 24)} дн ${h % 24} ч` : `${h} ч ${Math.floor((ms % 3600e3) / 60e3)} мин`; };
 async function loadWars() {
@@ -4227,8 +3340,6 @@ const RPS_EMO = { rock: 'rock', scissors: 'scissors', paper: 'pap
 // Плитка «Камень, ножницы, бумага»: кулак сжимает ножницы — лезвие слева, кольца справа
 const rpsDuo = () => `<svg class="rps-duo" viewBox="0 0 44 28" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 9.4 3 11.1l12 1.5"/><path d="M33.6 9.6l2.4-.5M33.6 12.2l2.3 1"/><circle cx="39" cy="8.2" r="3"/><circle cx="39.4" cy="15.3" r="3"/><path d="M15 13.6V7.4a2.3 2.3 0 0 1 4.6 0v6.2"/><path d="M19.6 13.6V6.1a2.3 2.3 0 0 1 4.6 0v7.5"/><path d="M24.2 13.6V6.6a2.3 2.3 0 0 1 4.6 0v7"/><path d="M28.8 11.2V8.2a2.3 2.3 0 0 1 4.6 0v6.6a7 7 0 0 1-3.4 6V25H18.6v-4.4a6.4 6.4 0 0 1-3.6-5.7v-1.3"/><path d="M15 13.6h10.6a2.2 2.2 0 0 1 0 4.4H20"/></svg>`;
 const RPS_NAME = { rock: 'Камень', scissors: 'Ножницы', paper: 'Бумага' };
-const PIPS = { 1: [4], 2: [0, 8], 3: [0, 4, 8], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8] };
-const dieFace = (n, cls = '') => `<span class="die ${cls}" aria-label="${n}">${Array.from({ length: 9 }, (_, i) => `<i class="${PIPS[n] && PIPS[n].includes(i) ? 'on' : ''}"></i>`).join('')}</span>`;
 async function loadDuels(withId) {
   try { const r = await get(`/api/duels${withId ? '?with=' + withId : ''}`); if (withId) S.duelsWith = r.items; else S.duels = r.items; S.forfeits = r.forfeits || S.forfeits; S.duelDebts = r.debts || []; } catch {}
 }
@@ -4365,22 +3476,6 @@ function renderDuelsBox(f) {
     ${items.map(renderDuel).join('')}
   </section>`;
 }
-function renderDuelsCard() {
-  const items = (S.duels || []).filter((d) => d.status === 'play');
-  const battles = (S.battles || []).filter((x) => x.status !== 'done');
-  const nickOf = (id) => ((S.people || []).find((p) => p.id === id) || (S.crew && S.crew.list.find((p) => p.id === id)) || {}).nick || 'соперник';
-  const waiting = items.filter((d) => d.myTurn).length + battles.filter((x) => x.myTurn).length;
-  const games = [['duel-pick', 'rps', art('rps', 44), 'Камень, ножницы, бумага'], ['duel-pick', 'dice', art('dice', 44), 'Кости'], ['duel-pick', 'ttt', art('ttt', 44), 'Крестики-нолики'], ['duel-pick', 'sea', art('ship', DUEL_GAMES.length === 1 ? 62 : 44), 'Морской бой']].filter((x) => DUEL_GAMES.includes(x[1]));
-  return `<section class="card duels-card"><div class="chats-head"><h3>game Сыграть</h3><span class="small">${waiting ? `${waiting} ${plural(waiting, 'ждёт', 'ждут', 'ждут')} твоего хода` : 'победа +2 зерна'}</span></div>
-    <div class="duel-new n${games.length}">${games.map(([act, g, e, t]) => g === 'sea' && games.length === 1
-      ? seaHeroBtn(`data-act="${act}" data-v="${g}"`, e, t)
-      : `<button class="duel-start has-art" data-act="${act}" data-v="${g}"><span>${e}</span><b>${hy(t)}</b></button>`).join('')}</div>
-    ${renderDebts()}
-    ${items.length || battles.length ? '' : (S.gHelp ? '<p class="small" style="margin:0">Нажми игру — дальше выбери соперника или «Практику» с компьютером. В дуэлях можно играть на ставку 5 или 10 зёрен — победитель забирает обе. Морской бой — быстрый или без спешки. <button class="linkbtn small" data-act="g-help">Скрыть</button></p>' : '<button class="linkbtn small g-help" data-act="g-help">Как играть?</button>')}
-    ${battles.map((x) => `<button class="chat-row" data-act="battle-go" data-id="${x.id}" data-opp="${x.oppId}"><span class="duel-ico">anchor</span><span class="grow"><span class="chat-title">${esc(nickOf(x.oppId))}</span><span class="where">Морской бой · ${x.mode === 'fast' ? 'быстрая · ' : ''}${x.status === 'setup' ? 'расстановка' : x.myTurn ? 'твой ход!' : 'ход соперника'}</span></span>${x.myTurn ? '<span class="crew-badge">!</span>' : ''}</button>`).join('')}
-    ${items.map((d) => `<button class="chat-row" data-act="dm-open" data-id="${d.opp.id}">${avatar(d.opp.look, 32)}<span class="grow"><span class="chat-title">${nk(d.opp)}</span><span class="where">${{ rps: 'rock Камень, ножницы, бумага', dice: 'dice Кости', ttt: 'x Крестики-нолики' }[d.game]}${d.score ? ` · ${d.score.me}:${d.score.opp}` : ''}</span></span>${d.myTurn ? '<span class="crew-badge">!</span>' : ''}</button>`).join('')}</section>`;
-}
-
 function duelOutcomeSfx(d) {
   // Сначала звук самой анимации (качание рук, стук костей), потом — итог
   const done = d.rounds ? d.rounds.filter((r) => r.win) : [];
@@ -4395,28 +3490,6 @@ function duelOutcomeSfx(d) {
   }, wait);
   if (navigator.vibrate && vibroOn() && d.result) navigator.vibrate(d.result === 'win' ? [30, 40, 30, 40, 80] : [120]);
 }
-// ----- Голосование за герб -----
-function renderCrestVote() {
-  const v = S.cv;
-  if (!v || (!v.active && !v.last)) return '';
-  const g = S.gang.gang;
-  if (!v.active) {
-    const ok = v.last.status === 'accepted';
-    return `<section class="card cv-done"><div class="row" style="gap:10px">${crestSvg(v.last.crest, { size: 40 })}<span class="small grow">${ok ? 'shield Банда выбрала новый герб' : 'shield Предложенный герб не прошёл'}: за — ${v.last.za}, против — ${v.last.protiv}</span></div></section>`;
-  }
-  const a = v.active;
-  const hrs = Math.max(0, Math.round((a.endsAt - Date.now()) / 3600e3));
-  const total = Math.max(1, a.members);
-  return `<section class="card cv">
-    <div class="chats-head"><h3>shield Голосуем за герб</h3><span class="small">ещё ${hrs} ч</span></div>
-    <div class="cv-pair"><div>${crestSvg(crestOf(g), { size: 74, full: true })}<span class="small">сейчас</span></div><span class="cv-arrow" aria-hidden="true">→</span><div>${crestSvg({ ...a.crest, lvl: crestOf(g).lvl }, { size: 74, full: true, motto: g.motto || g.name })}<span class="small">предлагает ${esc(a.author)}</span></div></div>
-    <div class="cv-bar"><span class="za" style="width:${(a.za / total) * 100}%"></span><span class="pr" style="width:${(a.protiv / total) * 100}%"></span></div>
-    <div class="small">За — <b>${a.za}</b>, против — <b>${a.protiv}</b> из ${a.members}. Голос тайный. Досрочно решит ${a.needEarly} ${plural(a.needEarly, 'голос', 'голоса', 'голосов')}, иначе через ${hrs} ч — если «за» больше и проголосовала хотя бы треть банды (${a.quorum}).</div>
-    <div class="row"><button class="btn grow ${a.my === 1 ? 'green' : ''}" data-act="cv-vote" data-id="${a.id}" data-v="1">thumbUp За${a.my === 1 ? ' ✓' : ''}</button><button class="btn ghost grow ${a.my === -1 ? 'on' : ''}" data-act="cv-vote" data-id="${a.id}" data-v="-1">thumbDown Против${a.my === -1 ? ' ✓' : ''}</button></div>
-    ${a.mine ? `<button class="linkbtn" data-act="cv-withdraw" data-id="${a.id}" style="align-self:center">Снять с голосования</button>` : ''}
-  </section>`;
-}
-
 // Кому событие или опрос: все свои или выбранные. S.aud: null — все, иначе массив id
 function audField() {
   const ps = S.people || [];
@@ -4618,7 +3691,6 @@ function renderGangSwitch() {
 const MEDAL = ['<b class="mdl m1">1</b>', '<b class="mdl m2">2</b>', '<b class="mdl m3">3</b>'];
 const GEV_ICON = { meet: 'room', party: 'party', bday: 'cake', holiday: 'spark', lunch: 'lunch', sport: 'target', work: 'flag', other: 'spark' };
 const gevIco = (k) => `\uE000${GEV_ICON[k] || 'cal'}\uE001`;
-const TROPHY_NAMES = { p_trophy: 'Кубок Лиги в руку', p_laurel: 'лавровый венок', fr_champ: 'рамка чемпиона' };
 function trophyLine(t) {
   if (!t) return '';
   const parts = [];
@@ -4685,21 +3757,6 @@ async function loadLeague(type = S.leagueType || 'W') {
   S.league = S.league || {};
   S.league[type] = await get('/api/league?period=' + (type === 'M' ? 'month' : 'week'));
 }
-function renderLeagueCard() {
-  const L = S.league && S.league.W;
-  const m = L && L.mine;
-  const left = L ? (L.period.daysLeft > 1 ? `ещё ${L.period.daysLeft} ${plural(L.period.daysLeft, 'день', 'дня', 'дней')}` : 'финиш сегодня') : '';
-  // Пока никто не воевал, таблицы нет — вместо неё приглашение к первой битве
-  if (L && !L.top.length) return `<section class="card lg-card"><span class="card-title has-art">${art('trophy', 30)}Лига банд</span>
-    <p class="small" style="margin:0">Лига — это битвы с другими бандами. На этой неделе ещё никто не сразился: первая битва откроет таблицу.</p>
-    <div class="row">${m ? '<button class="btn small grow" data-act="gang-profile-mine">swords Бросить вызов</button>' : ''}<button class="btn small ghost grow" data-act="league-open">Правила и призы</button></div></section>`;
-  return `<section class="card lg-card"><div class="row" style="justify-content:space-between"><span class="card-title has-art">${art('trophy', 30)}Лига банд</span><span class="small">${left}</span></div>
-    ${!L ? '<p class="small" style="margin:0">Загружаем…</p>' : m ? `<div class="row" style="gap:10px">${gangBadge(m)}<div class="grow"><b>${m.place ? `${MEDAL[m.place - 1] || ''} ${m.place} место` : 'Ещё не воевали'}</b><div class="small">${m.place ? `очков ${m.score} · побед ${m.wins}` : 'место дают только битвы с другими бандами'}</div></div></div>`
-      : '<p class="small" style="margin:0">Банды сражаются друг с другом: победа — 3 очка, ничья — 1. Вступи в банду, чтобы играть.</p>'}
-    ${L && L.top.length ? `<div class="lg-mini">${L.top.slice(0, 3).map((r) => `<span class="${r.me ? 'me' : ''}">${MEDAL[r.place - 1]} ${esc(r.name)} · ${r.score}</span>`).join('')}</div>` : ''}
-    <button class="btn small ghost" data-act="league-open">Таблица и призы</button></section>`;
-}
-
 function renderGangSettings() {
   const d = S.gset;
   if (!d) return '<p class="sub">Загружаем…</p>';
@@ -4715,91 +3772,6 @@ function renderGangSettings() {
       <label class="field grow">Офис банды<select id="gs-office"><option value="">Любой</option>${officeOpts(d.office)}</select></label></div>
     <p class="small" style="margin:0">0 — до 30 человек, это максимум для любой банды.</p>
     <button class="btn" data-act="gs-save">Сохранить</button>`;
-}
-
-function renderGang() {
-  const gangs = S.me.gangs;
-  let chips = gangs.length ? `<div class="chips dark">${gangs.map((g) => `<button class="chip ${g.id === S.activeGang ? 'on' : ''}" data-act="gang-select" data-v="${g.id}">${esc(g.name)}</button>`).join('')}</div>` : '';
-  const create = gangs.length
-    ? ''
-    : `<section class="card"><h3>Банды</h3><p class="sub">Банда — твои люди: команда, соседи по этажу, кофейный клуб. Общий чат, зовы, неделя офиса и Лига банд, где вы соревнуетесь с другими.</p>
-      <div class="row"><button class="btn grow" data-act="gang-find">search Найти банду</button><button class="btn violet grow" data-act="open" data-v="gang-new">＋ Сколотить</button></div>
-      <label class="field">Или вставь ссылку-приглашение<input id="gang-code" placeholder="https://…/i/…"></label>
-      <button class="btn ghost" data-act="gang-join">Вступить по ссылке</button></section>`;
-  const multi = gangs.length > 1 ? `<div class="note warn">Теперь банда может быть только одна. Ты в ${gangs.length}: очки Лиги идут в «${esc(gangs[0].name)}» (в неё ты вступил раньше). Выйди из лишних, чтобы не путаться.</div>` : '';
-  if (!gangs.length) return null;
-  const v = S.gang;
-  if (!v) return { loading: '<div class="card"><p class="sub">Загружаем…</p></div>' };
-  const g = v.gang;
-  const msgs = v.messages.map(renderMsg).join('') || '<p class="sub">Сообщения и зовы живут 24 часа. Начни первым|первой.</p>';
-  // Что ждёт меня в банде — для ленты «Сейчас важно» во вкладке «Чат» и счётчика на «Жизни»
-  const f = S.friday, w = S.wave, cv = S.cv && S.cv.active;
-  const life = [];
-  if (f && f.canAnswer && !f.done) life.push(['chat', 'Пятиминутка ждёт тебя', 'Три строчки о неделе · +3 зерна', '.friday']);
-  const askPolls = (S.polls || []).filter((p) => !p.closed && !p.voted);
-  for (const b of S.bets || []) if (b.status === 'open' && (b.judge ? !b.taking : b.taking && b.my == null)) life.push(['vote', esc(b.question), b.judge ? 'Пора рассудить спор' : `Спор: ставка ${beansN(b.stake)}`, '.bets']);
-  if (cv && !cv.my && !cv.mine) life.push(['shield', 'Голосуем за новый герб', 'Твой голос решает', '.cv']);
-  const reqN = (v.requests || []).length;
-  const head = `<section class="card g-head" style="${g.gold ? 'border:3px solid #FFC93C' : ''}">
-    ${gst(g).cardbg ? `<div class="g-banner ${gst(g).cardbg}" aria-hidden="true"></div>` : ''}
-    <div class="row"><button class="g-who" data-act="gang-profile" data-id="${g.id}" aria-label="Профиль банды «${esc(g.name)}»"><span class="crest-btn ${auraCls(g)}">${crestSvg(crestOf(g), { size: 84, full: true })}</span><span class="grow" style="min-width:0"><h2 style="margin:0">${gangName(g)} <span class="chev" aria-hidden="true">›</span></h2><span class="small">${v.gang.count}${g.max ? '/' + g.max : ''} ${plural(v.gang.count, 'участник', 'участника', 'участников')}${g.glevel ? ` · уровень ${g.glevel.n}` : ''}</span></span></button>
-      ${g.isOwner ? '<button class="icon-btn" data-act="gang-settings" aria-label="Настройки банды">gear</button>' : ''}</div>
-  </section>`;
-  // ----- Чат: сейчас важно, зовы, переписка
-  const now = [];
-  if (g.pizza) {
-    const pz = g.pizza;
-    now.push(`<section class="card pizza-card"><span class="pizza-ico" aria-hidden="true">🍕</span><div class="grow" style="min-width:0"><b>${pz.mine ? 'Ты угощаешь банду пиццей' : `${esc(pz.by)} угощает пиццей`}</b>
-      <span class="small">Осталось кусков: ${pz.left} из ${pz.slices}${pz.mine ? ' · угощающий не ест' : ' · кусок — +1 зерно'}</span></div>
-      ${!pz.mine && !pz.took && pz.left ? '<button class="btn small" data-act="pizza-take">Взять кусок</button>' : pz.took ? '<span class="small">check съедено</span>' : ''}</section>`);
-  }
-  if (life.length || askPolls.length) now.push(`<section class="card g-now"><span class="eyebrow">Сейчас важно</span>
-    ${askPolls.slice(0, 2).map((p) => `<div class="now-poll"><b>${esc(p.question)}</b><div class="now-opts">${p.options.slice(0, 6).map((o) => `<button class="now-opt" data-act="poll-vote" data-id="${p.id}" data-v="${o.id}">${esc(o.text)}</button>`).join('')}</div></div>`).join('')}
-    ${life.slice(0, 4).map(([i, t, d, to]) => `<button class="g-now-row" ${to === '.bets' ? 'data-act="life-open" data-v="bets"' : `data-act="gang-go" data-v="life" data-to="${to}"`}>${ico(i, 18)}<span class="grow"><b>${t}</b><span class="small">${d}</span></span><span class="chev" aria-hidden="true">›</span></button>`).join('')}
-  </section>`);
-  // Чата нет: от него остались только зовы — плашками с кнопками ответа, свежие сверху
-  const calls = v.messages.filter((m) => m.type === 'call');
-  const feed = calls.length ? `<section class="card calls-feed">${calls.slice(-4).reverse().map(renderMsg).join('')}</section>` : '';
-  const ahead = `${renderGEvents()}${renderSanta()}${renderGangBirthdays()}`.trim();
-  return { multi, head, now: now.join('') + renderCrestVote(), feed,
-    ahead: `<section class="card ahead gevents">${ahead || '<p class="small ahead-empty">Пока ничего не запланировано. Встреча, день рождения, поход в бар — заведи событие, соберём, кто идёт.</p>'}</section>`,
-    tiles: renderLifeTiles(g, v) };
-}
-
-function renderMsg(m) {
-  const reps = m.replies.length ? `<div class="reps">${m.replies.map((r) => `<span class="rep">${nk(r)}: ${esc(r.label)}</span>`).join('')}</div>` : '';
-  if (m.type === 'call') {
-    const to = m.toNick ? ` → ${esc(m.toNick)}` : '';
-    const body = `<b>${esc(m.author)}</b> ${esc(m.callText)}${m.opt ? ` · ${esc(m.opt.toLowerCase())}` : ''}${m.text ? ` · ${esc(m.text)}` : ''}`;
-    return `<div class="msg call-msg ${m.mine ? 'mine' : ''}">
-      <div class="meta"><span>${m.time}${to}</span></div>
-      <div class="text">${body}</div>${reps}
-      ${m.canReply ? `<div class="chips">${m.replyOptions.map((l) => `<button class="chip" data-act="reply" data-id="${m.id}" data-v="${esc(l)}">${esc(l)}</button>`).join('')}</div><span class="small">Ответ: +1 зерно</span>` : ''}
-    </div>`;
-  }
-  if (m.type === 'meme') {
-    return `<div class="msg meme-msg ${m.mine ? 'mine' : ''}">
-    <div class="meta"><b>${esc(m.author)}</b><span>${m.time}</span>${m.mine ? '' : `<button class="linkbtn" data-act="report" data-type="message" data-id="${m.id}" aria-label="Пожаловаться">⚑</button>`}</div>
-    ${memeSvg(m.look || {}, m.kind, m.opt, 190)}</div>`;
-  }
-  if (m.type === 'voice') {
-    return `<div class="msg ${m.mine ? 'mine' : ''}">
-    <div class="meta"><b>${esc(m.author)}</b><span>${m.time}</span>${m.mine ? '' : `<button class="linkbtn" data-act="report" data-type="message" data-id="${m.id}" aria-label="Пожаловаться">⚑</button>`}</div>
-    ${voiceEl(m.voice)}</div>`;
-  }
-  return `<div class="msg ${m.mine ? 'mine' : ''}">
-    <div class="meta"><b>${esc(m.author)}</b><span>${m.time}</span>${m.mine ? '' : `<button class="linkbtn" data-act="report" data-type="message" data-id="${m.id}" aria-label="Пожаловаться">⚑</button>`}</div>
-    <div class="text">${esc(m.text)}</div></div>`;
-}
-
-// ----- Свои -----
-// Кнопка «в свои» у участника банды: прячется, если он уже свой или заявка висит
-function crewAddBtn(id) {
-  const c = S.crew;
-  if (!c) return '';
-  if (c.list.some((x) => x.id === id)) return `<button class="btn small ghost" data-act="dm-open" data-id="${id}" aria-label="Написать своему">mail</button>`;
-  if (c.outgoing.some((x) => x.id === id)) return '<span class="small">заявка ушла</span>';
-  return `<button class="btn small ghost" data-act="crew-add-id" data-id="${id}" aria-label="Позвать в свои" title="Позвать в свои">＋</button>`;
 }
 
 function renderCrew() {
@@ -4966,7 +3938,6 @@ const EMOTES = {
 // Порядок в списке: поддеть — поторопить — пожаловаться — похвалить
 const SAY_ORDER = ['lol', 'miss', 'gull', 'easy', 'smart', 'sink', 'boom', 'hmm', 'wait', 'bored', 'oops', 'mercy', 'angry', 'rage', 'clap', 'bye'];
 const emoSfx = () => sfx('send');
-const EMO_KEYS = Object.keys(EMOTES);
 // Части корпуса: нос, середина, корма — чтобы корабль выглядел кораблём, а не набором квадратов
 // Поле 10×10. kind: 'opp' — по нему стреляю я; 'me' — мой флот и выстрелы соперника
 function renderBoard(v, kind, mini = false) {
@@ -5192,14 +4163,6 @@ function renderBattle() {
 // Играешь один: топишь флот и считаешь выстрелы. Расстановка у всех одна, меняется в полночь по Москве; попытка одна.
 // Экран — тот же боевой режим и тот же прицел, что в партии; вместо соперника внизу таблица своих
 async function loadSeaDay() { try { S.seaDay = await get('/api/sea-daily'); } catch { /* нет сети — карточка просто не появится */ } }
-function renderSeaDayCard() {
-  const d = S.seaDay; if (!d) return '';
-  const lead = d.top.find((t) => !t.me);
-  const sub = d.done ? `Потоплен за ${d.n} ${plural(d.n, 'выстрел', 'выстрела', 'выстрелов')} · место ${d.place} из ${d.players}. Завтра — новый флот`
-    : d.n ? `Выстрелов: ${d.n} · осталось кораблей: ${d.left}. Продолжай`
-    : lead ? `${esc(lead.nick)}: ${lead.n} ${plural(lead.n, 'выстрел', 'выстрела', 'выстрелов')}. Сможешь меньше?` : 'Один флот на весь Этаж. Потопи за меньшее число выстрелов';
-  return `<button class="st-strip sd-strip ${d.done ? 'done' : ''}" data-act="daily-open"><span class="st-ico">${art('ship', 30)}</span><span class="grow"><b>Задача дня: потопи флот</b><span class="small">${sub}</span></span>${d.done ? '' : '<i class="gq-dot" aria-label="не пройдено"></i>'}<span class="chev" aria-hidden="true">›</span></button>`;
-}
 const dailyView = (d) => ({ myShots: d.shots, oppShots: [], myShips: [], oppSunk: d.sunk, oppShips: d.ships, myTurn: !d.done, fleet: d.fleet,
   last: (() => { const t = [...d.shots].reverse().find((x) => !x.auto); return t ? { mine: true, x: t.x, y: t.y, r: t.r } : null; })() });
 function renderSeaDay() {
@@ -5404,94 +4367,6 @@ function renderFeed(onlyMine = false) {
 }
 
 const FEED_ICON = { respect: 'hand', reply: 'megaphone', board: 'lunch', gang: 'flag', prank: 'dice', gift: 'gift', league: 'medal', ach: 'star' };
-// ----- Новые блоки: задания, обед, кофе, дни рождения, неделя, спасибо -----
-// Иконка и короткая подпись для каждого задания дня
-const QUEST_ICON = { where: ['where', 'Отметься'], join: ['flag', 'Банда'], chat: ['chat', 'Чат банды'], call: ['coffee', 'Позови'], reply: ['megaphone', 'Ответь'],
-  thanks: ['hand', 'Респект'], dm: ['mail', 'Личка'], meme: ['image', 'Мем'], vote: ['vote', 'Опрос'], guess: ['help', 'Кто из наших'], quiz: ['bulb', 'Квиз'],
-  sea: ['anchor', 'Морской бой'], food: ['lunch', 'Обед'], bday: ['cake', 'Именинник'],
-  dmnew: ['mail', 'Личка'], todo: ['check', 'Дело дня'], friday: ['chat', 'Пятиминутка'], wave: ['hand', 'Волна'],
-  blitz: ['bolt', 'Блиц'], battery: ['thermo', 'Батарейка'], wquiz: ['bulb', 'Квиз'], wguess: ['help', 'Кто из наших'], look: ['palette', 'Образ'] };
-function renderQuests() {
-  const f = S.fx;
-  if (!f) return '';
-  const wk = f.quests.weekend;
-  const all = [...f.quests.items, ...(f.quests.extra || []).map((x) => ({ ...x, bonus: true }))];
-  const done = f.quests.items.filter((x) => x.done).length, total = f.quests.items.length;
-  if (wk && !all.length) return `<section class="card quests wk"><span class="card-title">sun Выходной</span><p class="sub" style="margin:0">Задания отдыхают — и ты отдыхай. Увидимся в понедельник.</p></section>`;
-  const open = all.find((x) => x.id === S.questOpen);
-  const t = open && open.target;
-  const more = open ? `<div class="qi-more"><div class="grow"><b>${esc(open.name)}</b><span class="small">${open.done ? 'Готово' : `+${f.quests.reward} зерна${open.bonus ? ' · бонусное, в «все задания» не входит' : ''}`}</span></div>
-      ${open.done ? '' : t ? `<span class="row" style="gap:6px">${t.canSwap ? '<button class="btn small ghost" data-act="quest-swap">Другого</button>' : ''}<button class="btn small" data-act="dm-open" data-id="${t.id}">Написать →</button></span>`
-        : `<button class="btn small" data-act="quest-go" data-v="${esc(open.go || '')}" data-q="${open.id}" data-to="${esc(open.to || '')}">Сделать →</button>`}</div>`
-    : wk ? '' : `<div class="qi-bar"><i style="width:${Math.round(done / Math.max(1, total) * 100)}%"></i></div>`;
-  return `<section class="card quests ${wk ? 'wk' : ''}">
-    <div class="row" style="justify-content:space-between"><span class="card-title">${wk ? 'sun Выходной' : 'Задания дня'}</span><span class="small">${wk ? '' : done === total ? `все готовы · +${f.quests.bonus} бонус` : `${done} из ${total} · +${f.quests.reward} за каждое`}</span></div>
-    ${wk ? '<p class="small" style="margin:0">Задания отдыхают — и ты отдыхай. Коллег не дёргаем. Если скучно — вот пара для себя:</p>' : ''}
-    <div class="qi-row">${all.map((x) => {
-      const [icon, label] = QUEST_ICON[x.id] || ['star', x.name];
-      return `<button class="qi ${x.done ? 'done' : ''} ${x.bonus ? 'bonus' : ''} ${open && open.id === x.id ? 'on' : ''}" data-act="quest-open" data-v="${x.id}" aria-expanded="${open && open.id === x.id}" aria-label="${esc(x.name)}${x.done ? ' — готово' : ''}">
-        <span class="qi-c">${x.target ? avatar(x.target.look, 40) : ico(icon, 22)}${x.done ? `<i class="qi-ok">${ico('check', 12)}</i>` : x.bonus ? '<i class="qi-ok star">★</i>' : ''}</span><span class="qi-l">${hy(x.target ? x.target.nick : label)}</span></button>`;
-    }).join('')}</div>
-    ${more}
-  </section>`;
-}
-
-function renderBirthdays() {
-  const f = S.fx;
-  if (!f || !f.birthdaysToday.length) return '';
-  return f.birthdaysToday.map((b) => `<section class="bday">
-    ${tap(b.id, `<span class="ava-wrap">${avatar(b.look, 34)}</span>`)}
-    <div class="grow"><div style="font-weight:900">Сегодня день рождения у ${nk(b)}</div><div class="small" >Поздравь лично или подари зёрна</div></div>
-    ${b.gifted ? '<span class="small" style="font-weight:700">Поздравил|Поздравила ✓</span>' : `<button class="btn small" data-act="gift" data-id="${b.id}">+${f.giftBeans} ${BEAN}</button>`}
-  </section>`).join('');
-}
-
-function renderLunches() {
-  const f = S.fx;
-  if (!f || !f.lunches.office) return '';
-  const items = f.lunches.items;
-  return `<section class="card">
-    <div class="row" style="justify-content:space-between"><span class="card-title">Обед компанией</span><button class="btn small green" data-act="open" data-v="lunch">+ Собрать</button></div>
-    ${items.length ? items.map((l) => `<div class="lunch">
-      <span class="lunch-time">${esc(l.time)}</span>
-      <div class="grow"><div style="font-weight:700">${nk(l)}${l.place ? ' · ' + esc(l.place) : ''}</div>
-        <div class="small">${l.count ? `идут: ${l.who.map(esc).join(', ')}${l.count > l.who.length ? ' и ещё ' + (l.count - l.who.length) : ''}` : 'пока никто не присоединился'}</div></div>
-      ${l.mine ? `<button class="btn small ghost" data-act="lunch-cancel" data-id="${l.id}">Отменить</button>`
-        : l.joined ? `<button class="btn small ghost" data-act="lunch-leave" data-id="${l.id}">Не иду</button>`
-        : `<button class="btn small" data-act="lunch-join" data-id="${l.id}">Я с вами</button>`}
-    </div>`).join('') : '<p class="small" style="margin:0">Сегодня в этом офисе ещё никто не собирает компанию. Открой сбор — его увидят все, кто отмечен здесь.</p>'}
-  </section>`;
-}
-
-function renderCoffee() {
-  const f = S.fx;
-  if (!COFFEE_ON || !f) return '';
-  const c = f.coffee;
-  if (!c.optIn) {
-    return `<section class="card coffee">
-      <div class="row" style="gap:12px"><span class="coffee-ico art-ico">${art('clink', 46)}</span>
-      <div class="grow"><div class="card-title">Случайный кофе</div><div class="small">Раз в неделю знакомим с соседом по офису — не из твоих банд.</div></div></div>
-      ${c.hasHome ? '<button class="btn small" data-act="coffee-on">Участвовать</button>' : '<button class="btn small ghost" data-act="open" data-v="profile">Укажи свой офис в профиле</button>'}
-    </section>`;
-  }
-  if (!c.pair) {
-    return `<section class="card coffee"><div class="row" style="gap:12px"><span class="coffee-ico art-ico">${art('clink', 46)}</span>
-      <div class="grow"><div class="card-title">Случайный кофе</div><div class="small">Пары составляем по понедельникам в 10:00. Придёт уведомление.</div></div></div></section>`;
-  }
-  const p = c.pair;
-  let state = '';
-  if (p.ping && p.ping.reply) state = `<div class="note ${p.ping.reply === 'Иду' ? 'good' : 'warn'}" style="margin:0">${p.ping.mine ? nk(p.partner) + ': ' : (meG('Ты ответил: ', 'Ты ответила: '))}${esc(p.ping.reply)} · ${esc(p.ping.opt.toLowerCase())}</div>`;
-  else if (p.ping && p.ping.mine) state = `<div class="note warn" style="margin:0">Ты предложил|предложила: ${esc(p.ping.opt.toLowerCase())}. Ждём ответа.</div>`;
-  else if (p.canReply) state = `<div class="note good" style="margin:0">${nk(p.partner)} предлагает: ${esc(p.ping.opt.toLowerCase())}</div>
-    <div class="chips">${p.replies.map((r) => `<button class="chip" data-act="coffee-reply" data-v="${esc(r)}">${esc(r)}</button>`).join('')}</div>`;
-  const offer = p.canReply || (p.ping && p.ping.mine && !p.ping.reply) ? '' : `<div class="chips">${p.options.map((o) => `<button class="chip" data-act="coffee-ping" data-v="${esc(o)}">${esc(o)}</button>`).join('')}</div>`;
-  return `<section class="card coffee">
-    <div class="row" style="gap:12px">${tap(p.partner.id, `<span class="ava-wrap">${avatar(p.partner.look, 34)}</span>`)}
-    <div class="grow"><div class="eyebrow">Случайный кофе на этой неделе</div><div style="font-weight:900;font-size:16px">${nk(p.partner)}</div>${p.partner.name ? `<div class="small" style="font-weight:700">${esc(p.partner.name)}</div>` : ''}${p.office ? `<div class="small">${esc(p.office)}</div>` : ''}</div></div>
-    ${state}${offer}
-  </section>`;
-}
-
 function renderGangBirthdays() {
   const x = S.gx;
   if (!x || !x.birthdays.length) return '';
@@ -5582,26 +4457,6 @@ function renderCrewWeek(v, g) {
   </section>`;
 }
 
-function renderThanks(v) {
-  const x = S.gx;
-  if (!x) return '';
-  const others = v.members.filter((m) => !m.me);
-  const can = others.length && x.thanksLeft > 0;
-  const pick = can && S.thxPick;
-  const line = (t) => `<div class="thx ${t.toMe ? 'me' : ''}"><b>${esc(t.from)}</b> → <b>${esc(t.to)}</b>${t.text ? ': ' + esc(t.text) : ''}<span class="small"> · ${esc(t.when)}</span></div>`;
-  const toMe = x.thanks.find((t) => t.toMe);
-  return `<section class="card thx-card">
-    <div class="row" style="justify-content:space-between;align-items:center"><span class="card-title">handСпасибо</span>
-      ${can ? `<button class="btn small ${pick ? 'ghost' : ''}" data-act="thx-pick" aria-expanded="${!!pick}">${pick ? 'Свернуть' : 'Сказать спасибо'}</button>` : `<span class="small">${x.thanksLeft ? '' : 'на сегодня всё'}</span>`}</div>
-    ${pick ? `<p class="small" style="margin:0">Кому? Получит пуш и зерно. Осталось ${x.thanksLeft} из 3 сегодня.</p>
-      <div class="chips">${others.map((m) => `<button class="chip ${S.thanksTo === m.id ? 'on' : ''}" data-act="thanks-to" data-v="${m.id}">${nk(m)}</button>`).join('')}</div>
-      ${S.thanksTo ? `<div class="row"><label class="field grow" style="gap:0"><span class="hidden">За что спасибо</span><input id="thanks-text" maxlength="80" placeholder="За что? Можно пусто" aria-label="За что спасибо"></label><button class="btn" data-act="thanks-send">Спасибо</button></div>` : ''}` : ''}
-    ${toMe && !S.thxAll ? line(toMe) : ''}
-    ${x.thanks.length ? `<button class="linkbtn thx-more" data-act="thx-all" aria-expanded="${!!S.thxAll}">${S.thxAll ? 'Свернуть' : `Спасибо за неделю · ${x.thanks.length}`}</button>
-      ${S.thxAll ? `<div class="thanks-list">${x.thanks.map(line).join('')}</div>` : ''}` : (pick ? '' : '<p class="small" style="margin:0">За неделю спасибо ещё не было. Начни первым|первой.</p>')}
-  </section>`;
-}
-
 function renderAchievements() {
   const f = S.fx;
   if (!f) return '<p class="small">Загружаем ачивки…</p>';
@@ -5665,7 +4520,6 @@ function renderSheet() {
     case 'style': return sheetWrap('Мой стиль', renderStyle());
     case 'battery': return sheetWrap('Батарейка недели', renderBattery());
     case 'boost': return sheetWrap('Подкинуть заряд', renderBoost());
-    case 'wave-launch': return sheetWrap('Волна по банде', renderWaveLaunch());
     case 'thanks-person': return sheetWrap('Респект', renderThx());
     case 'respect-pick': return sheetWrap('Кому респект?', renderRespectPick());
     case 'guide': return sheetWrap('Как тут всё устроено', guideHtml());
@@ -5674,12 +4528,6 @@ function renderSheet() {
     case 'gang-switch': return sheetWrap('Перейти в другую банду?', renderGangSwitch());
     case 'blitz-past': return sheetWrap('Прошлые блицы', renderBlitzPast());
     case 'league': return sheetWrap('Лига банд', `<div class="res-hero">${art('podium', 88)}</div>` + renderLeague());
-    case 'crew-new': return sheetWrap('Позвать в личку', `<p class="sub">С участниками твоих банд переписываться можно сразу. Тех, кто не в банде, зови по нику или личной ссылкой.</p>
-      <div class="row"><label class="field grow" style="gap:0"><span class="hidden">Ник</span><input id="crew-nick" maxlength="21" placeholder="ник" autocapitalize="off" autocomplete="off" aria-label="Ник"></label><button class="btn" data-act="crew-add">Позвать</button></div>
-      <button class="btn blue" data-act="crew-share">Отправить свою ссылку</button>
-      <p class="small">Кто откроет ссылку, сразу сможет тебе писать, поэтому шли её лично, а не в общий чат.</p>
-      ${S.crew && S.crew.outgoing.length ? `<div class="crew-out"><span class="small">Ждём ответа:</span> ${S.crew.outgoing.map((p) => `<span class="rep">${nk(p)} <button class="linkbtn" data-act="crew-decline" data-id="${p.id}" aria-label="Отменить заявку">✕</button></span>`).join(' ')}</div>` : ''}
-      ${S.crew && S.crew.blocked.length ? `<details><summary class="small" style="cursor:pointer;min-height:32px">Заблокированные (${S.crew.blocked.length})</summary>${S.crew.blocked.map((p) => `<div class="row" style="justify-content:space-between"><span>${nk(p)}</span><button class="linkbtn" data-act="crew-unblock" data-id="${p.id}">Разблокировать</button></div>`).join('')}</details>` : ''}`);
     case 'pcall': return sheetWrap('Позвать ' + (((S.people || []).find((p) => p.id === S.pcallTo) || (S.person && S.person.id === S.pcallTo ? S.person : null) || {}).nick || ''), `<p class="sub">Лично, придёт пуш. Тихие часы 19:00–09:00 уважаем.</p>
       <div class="calls">${['coffee', 'lunch', 'room', 'call', 'where', 'online', 'wait'].map((k) => `<button class="call" style="--c:${CALL_STYLE[k]}" data-act="pcall" data-id="${S.pcallTo}" data-kind="${k}">${ico(k, 20)}<span>${esc(S.cat.calls[k].label)}</span></button>`).join('')}</div>
       <button class="btn ghost" data-act="dm-open" data-id="${S.pcallTo}">chat Написать сообщение</button>`);
@@ -5701,10 +4549,6 @@ function renderSheet() {
     case 'war-accept': return sheetWrap('swords Принять вызов', renderWarAccept());
     case 'treasury': return sheetWrap('bank Казна банды', renderTreasury());
     case 'war-hero': return sheetWrap('star Герой банды', renderWarHero());
-    case 'tourney': return sheetWrap(S.tour ? `trophy ${S.tour.title}` : 'trophy Турнир', renderTourney());
-    case 'dm-pick': return sheetWrap('Написать в личку', `<p class="sub" style="margin:0">Написать можно любому — если он сам не ограничил личку. Своим — проще всего.</p>
-      <button class="find-bar light" data-act="find-open">${ico('search', 18)}<span>Найти человека по нику или почте</span></button>
-      ${(S.people || []).map((p) => `<button class="chat-row" data-act="dm-open" data-id="${p.id}">${avatar(p.look, 36)}<span class="grow"><span class="chat-title">${p.crew ? '<span class="fav-star">★</span> ' : ''}${nk(p)}</span><span class="where">${esc(p.gangs.map((g) => g.name).join(', ') || (p.crew ? 'свой' : whereText(p)[0]))}</span></span><span aria-hidden="true">›</span></button>`).join('')}`);
     case 'duel-pick': return sheetWrap(`${{ rps: 'rock Камень, ножницы, бумага', dice: 'dice Кости', ttt: 'x Крестики-нолики', sea: 'anchor Морской бой' }[S.duelGame] || 'Дуэль'}: с кем?`, `
       <button class="chat-row pr-row" data-act="pr-start" data-v="${S.duelGame}">${avatar(PR.BOT.look, 36)}<span class="grow"><span class="chat-title">Практика</span><span class="where">${S.duelGame === 'ttt' || S.duelGame === 'sea' ? 'два уровня · есть ачивки' : 'без зёрен и рейтинга'}</span></span><span class="pr-go">Играть</span></button>
       <div class="pr-or"><span>или со своими</span></div>
@@ -5714,7 +4558,6 @@ function renderSheet() {
       ${(S.people || []).length ? (S.people || []).map((p) => `<button class="chat-row" data-act="duel-go" data-id="${p.id}">${avatar(p.look, 36)}<span class="grow"><span class="chat-title">${p.crew ? '<span class="fav-star">★</span> ' : ''}${nk(p)}</span><span class="where">${esc(whereText(p)[0])}</span></span><span aria-hidden="true">swords</span></button>`).join('') : '<p class="sub">Пока некого вызвать: найди своих по нику или вступи в банду.</p>'}
       <button class="find-bar light" data-act="find-open">${ico('search', 18)}<span>Найти соперника по нику</span></button>
       <p class="small" style="margin:0">${S.duelGame === 'sea' ? 'Вызвать можно любого, кому можно написать лично. Соперник платит ставку, когда нажимает «В бой»; откажется — зёрна вернутся.' : 'Вызвать можно любого, кому можно написать лично. Дуэль появится у вас в личке.'}</p>`);
-    case 'battle-pick': return sheetWrap('С кем сыграть?', (S.people || []).length ? (S.people || []).map((p) => `<button class="chat-row" data-act="dm-open" data-id="${p.id}">${avatar(p.look, 36)}<span class="grow"><span class="chat-title">${nk(p)}</span><span class="where">${esc(whereText(p)[0])}</span></span><span aria-hidden="true">›</span></button>`).join('') + '<p class="small">Откроется переписка — там выбери «Без спешки» или «Быстрая».</p>' : '<p class="sub">Сначала сколоти банду и позови в неё своих.</p>');
     case 'whatsnew': return sheetWrap('Что поменялось', `<div class="wn">
       <div class="wn-i"><span>room</span><div><b>Рядом</b><p>Главный экран: где ты сегодня и все твои люди одним списком — кто в офисе, кто дома, кто в отпуске.</p></div></div>
       <div class="wn-i"><span>chat</span><div><b>Чаты</b><p>Банды и личка вместе. Членам своей банды теперь можно писать лично — без заявки.</p></div></div>
@@ -5727,19 +4570,9 @@ function renderSheet() {
     case 'gift-pick': return sheetWrap(S.giftMode === 'prank' ? 'Разыграть своего' : 'Подарить своему', (S.giftMode === 'prank' ? '' : `<div class="res-hero">${art('gift', 88)}</div>`) + renderGiftPick());
     case 'inbox': return sheetWrap('Этаж', renderInbox());
     case 'board-new': return sheetWrap(S.boardDraft && S.boardDraft.kind === 'lunch' ? 'Позвать на обед' : 'Объявление', renderBoardNew());
-    case 'coffee': return sheetWrap('Случайный кофе', `<div class="coffee-sheet">${renderCoffee()}</div><p class="small">Раз в неделю, в понедельник в 10:00, знакомим с коллегой из твоего офиса, который не в твоих бандах. Договориться о времени можно прямо здесь — кнопками.</p>${S.fx && S.fx.coffee && S.fx.coffee.optIn ? '<button class="linkbtn" data-act="coffee-off">Больше не участвовать</button>' : ''}`);
     case 'install': return sheetWrap('Установи на телефон', renderInstall());
     case 'compose': return sheetWrap(S.cat.calls[S.compose.kind].label, renderCompose());
-    case 'calls-more': return sheetWrap('Ещё', renderCallsMore());
     case 'wars': return sheetWrap('Битвы банд', renderWars() || '<p class="sub">Загружаем…</p>');
-    case 'focus': return sheetWrap('В фокусе', `
-      <p class="sub">Пуши — зовы, личка, чат банды — не придут, пока ты в фокусе. Сообщения никуда не денутся, увидишь их после. Банда видит наушники и до скольки ты занят${meG('', 'а')}.</p>
-      <div class="focus-grid">
-        <button class="btn ghost" data-act="focus-set" data-v="30">30 минут</button>
-        <button class="btn ghost" data-act="focus-set" data-v="60">Час</button>
-        <button class="btn ghost" data-act="focus-set" data-v="120">Два часа</button>
-        <button class="btn ghost" data-act="focus-set" data-v="eod">До 19:00</button>
-      </div>`);
     case 'signal': return sheetWrap('Сигнал офиса', renderSignal());
     case 'office': return sheetWrap(S.state && S.state.checkin ? 'Сменить офис' : 'Выбери офис', renderOfficeList());
     case 'sick': return sheetWrap('Болею', `
@@ -6558,8 +5391,6 @@ function renderCompletion(inProfile) {
   </section>`;
 }
 
-// Профиль собран из раскрывающихся секций: в заголовке — краткая сводка и карандаш, внутри — редактирование
-const PENCIL = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M14 6l4 4"/></svg>';
 const HAIR_NAMES = { short: 'Короткие', long: 'Длинные', tail: 'Хвост', curly: 'Кудри', bob: 'Каре', bun: 'Пучок', side: 'Набок', mohawk: 'Ирокез', afro: 'Афро', bald: 'Без волос',
   undercut: 'Андеркат', quiff: 'Кок', crop: 'Кроп', slick: 'Зачёс назад', buzz: 'Ёжик', manbun: 'Мужской пучок', waves: 'Локоны', bangs: 'С чёлкой', lob: 'Длинное каре', pixie: 'Пикси', ponytail: 'Высокий хвост', braid: 'Коса', buns: 'Два пучка', anime: 'Аниме' };
 const FACE_NAMES = { oval: 'Овал', round: 'Круглое', square: 'Квадрат', long: 'Вытянутое', heart: 'Сердечко' };
@@ -7013,7 +5844,6 @@ const SHOP_TABS = [['me', 'Для меня'], ['style', 'Стиль'], ['fun', '
 const shopTabOf = (it) => (it.award ? 'awards' : it.kind === 'part' ? 'me' : it.kind === 'prank' ? 'fun' : it.kind === 'gang' ? 'gang' : 'style');
 const GIFTABLE = (it) => !it.award && !['gang', 'prank'].includes(it.kind) && !it.limit;
 const dateOf = (ts) => { const d = new Date(ts); return `${String(d.getDate()).padStart(2, '0')}.${String(d.getMonth() + 1).padStart(2, '0')}`; };
-const SND_NAMES = { lift: 'лифт', fanfare: 'фанфары', chip: '8-бит', cuckoo: 'ку-ку' };
 const PRANK_ABOUT = { coffee: 'Кофейное пятно на одежде и опрокинутая кружка', sticker: 'Жёлтый стикер «Я ♥ понедельники» на лбу', phones: 'Розовые наушники и ноты вокруг головы' };
 const NFX_ABOUT = { gold: 'Ник переливается золотом', rainbow: 'Ник радугой', glitch: 'Ник с помехами, как в старом телевизоре' };
 // Как вещь выглядит на тебе: для деталей и рамок — твой аватар с ней
@@ -7271,7 +6101,6 @@ const actions = {
     window.scrollTo(0, 0);   // любая вкладка открывается с самого верха
     await run(() => refresh());
   },
-  'near-more': () => { S.nearMore = !S.nearMore; render(); },
   checkin: (el) => run(async () => {
     S.sheet = null;
     const r = await post('/api/checkin', { office: el.dataset.v });
@@ -7285,11 +6114,6 @@ const actions = {
     await refresh({ all: true });
   }),
   checkout: () => run(async () => { await post('/api/checkout'); toast('Хорошего вечера!'); await refresh(); }),
-  'canteen-in': () => run(async () => { const r = await post('/api/canteen/in'); toast(r.beans ? `Приятного аппетита! +${r.beans}` : 'Приятного аппетита!'); await Promise.all([loadState(), loadFeatures()]); }),
-  'canteen-out': () => run(async () => { await post('/api/canteen/out'); await loadState(); }),
-  'share-on': () => run(async () => { await post('/api/me/profile', { shareOffice: true }); S.me.shareOffice = true; await loadState(); }),
-
-  'gang-select': (el) => run(async () => { S.activeGang = Number(el.dataset.v); store.set('activeGang', S.activeGang); S.thanksTo = null; await Promise.all([loadGang(), loadGangExtra()]); }),
   'gang-find': () => run(async () => { S.gfind = S.gfind || { q: '', area: '', items: null }; S.sheet = 'gang-find'; render(); await loadGangFind(); }),
   'gang-find-go': () => run(async () => { S.gfind.q = ($('#gfind-q') || {}).value || ''; await loadGangFind(); }),
   'gang-find-area'(el) { S.gfind.q = ($('#gfind-q') || {}).value || ''; S.gfind.area = el.dataset.v; run(loadGangFind); },
@@ -7356,8 +6180,6 @@ const actions = {
     S.tr = await post(`/api/gangs/${S.activeGang}/treasury/equip`, el.dataset.on === '1' ? { item: el.dataset.v } : { slot: el.dataset.slot });
     sfx(el.dataset.on === '1' ? 'on' : 'off'); await loadGang();
   }),
-  'tourney-open': () => run(async () => { S.sheet = 'tourney'; render(); await loadTour(); }),
-  'tourney-reg': (el) => run(async () => { S.tour = await post('/api/tourney/register', { off: el.dataset.v === 'off' }); sfx('fanfare'); }),
   'war-acc-hero'(el) { S.warAccept.hero = Number(el.dataset.v); sfx('pick'); render(); },
   'war-accept': () => run(async () => {
     await post(`/api/wars/${S.warAccept.id}/accept`, { hero: S.warAccept.hero });
@@ -7443,11 +6265,6 @@ const actions = {
     if (!confirmInline('duel-resign' + el.dataset.id, soft ? 'Нажми ещё раз — откажешься без потерь' : 'Нажми ещё раз — засчитаем поражение')) return;
     await post(`/api/duels/${el.dataset.id}/resign`); sfx(soft ? 'off' : 'lose'); await Promise.all([loadDuels(S.dm), loadMe()]);
   }),
-  'cv-vote': (el) => run(async () => {
-    const r = await post(`/api/crest-vote/${el.dataset.id}/vote`, { vote: Number(el.dataset.v) });
-    S.cv = r; if (r.status === 'accepted') { toast('Большинство за — у банды новый герб!'); await Promise.all([loadMe(), loadGang()]); }
-  }),
-  'cv-withdraw': (el) => run(async () => { S.cv = await post(`/api/crest-vote/${el.dataset.id}/withdraw`); toast('Сняли с голосования'); }),
   'crest-tab'(el) { S.crestEd.tab = el.dataset.v; render(); },
   'crest-set'(el) { const k = el.dataset.k; S.crestEd.isAuto = false; S.crestEd.crest = { ...S.crestEd.crest, [k]: k === 'motto' ? el.dataset.v === '1' : el.dataset.v }; sfx('pick'); render(); },
   'crest-random'() { S.crestEd.isAuto = false; S.crestEd.crest = randomCrest(S.crestEd.base); sfx('pick'); render(); },
@@ -7470,7 +6287,6 @@ const actions = {
   'gang-crew-open'() { S.sheet = null; S.tab = 'chats'; S.dm = null; S.dmList = false; S.gangTab = 'crew'; S.membersAll = true; render(); window.scrollTo(0, 0); },
   'gang-profile-mine': () => actions['wars-open'](),
   'wars-open': () => run(async () => { S.sheet = 'wars'; render(); if (typeof loadGangExtra === 'function') await loadGangExtra(); }),
-  'league-open': () => run(async () => { S.sheet = 'league'; render(); await loadLeague(); }),
   'league-tab': (el) => run(async () => { S.leagueType = el.dataset.v; render(); await loadLeague(el.dataset.v); }),
   'gang-switch-go': () => run(async () => { const a = S.switchAsk; S.switchAsk = null; S.sheet = null; if (a) await a.go(); }),
   'gang-apply': (el) => run(async () => {
@@ -7483,7 +6299,6 @@ const actions = {
     if (S.gfind && S.gfind.items) S.gfind.items = S.gfind.items.map((c) => (c.id === Number(el.dataset.id) ? { ...c, requested: false } : c));
     if (S.gprofile && S.gprofile.id === Number(el.dataset.id)) S.gprofile = { ...S.gprofile, requested: false };
   }),
-  'gs-emoji'(el) { const k = S.sheet === 'gang-settings' ? 'set' : 'new'; saveGangForm(k); const d = k === 'set' ? S.gset : S.gnew; d.emoji = d.emoji === el.dataset.v ? null : el.dataset.v; render(); },
   'gs-color'(el) { saveGangForm('set'); S.gset.color = el.dataset.v; render(); },
   'gs-access'(el) { const k = S.sheet === 'gang-settings' ? 'set' : 'new'; saveGangForm(k); (k === 'set' ? S.gset : S.gnew).access = el.dataset.v; render(); },
   'gs-who'(el) { saveGangForm('set'); S.gset.whoInvites = el.dataset.v; render(); },
@@ -7504,7 +6319,6 @@ const actions = {
     S.sheet = null; toast('Настройки сохранены'); await loadMe(); await loadGang();
   }),
   greq: (el) => run(async () => { await post(`/api/gangs/${S.gang.gang.id}/requests/${el.dataset.id}/${el.dataset.v}`); toast(el.dataset.v === 'accept' ? 'Принят в банду' : 'Заявка отклонена'); await loadGang(); await loadState(); }),
-  'gm-menu'(el) { const id = Number(el.dataset.id); S.gmMenu = S.gmMenu === id ? null : id; render(); },
   'gm-kick': (el) => run(async () => { if (!confirmInline('gm-kick' + el.dataset.id, 'Нажми ещё раз, чтобы убрать из банды')) return; await post(`/api/gangs/${S.gang.gang.id}/kick/${el.dataset.id}`); S.gmMenu = null; toast('Убран из банды'); await loadGang(); }),
   'gm-owner': (el) => run(async () => { if (!confirmInline('gm-owner' + el.dataset.id, 'Нажми ещё раз — банда перейдёт этому человеку')) return; await post(`/api/gangs/${S.gang.gang.id}/owner/${el.dataset.id}`); S.gmMenu = null; toast('Банда передана'); await loadGang(); }),
   'gang-create': () => run(async () => {
@@ -7573,9 +6387,6 @@ const actions = {
     try { await post(`/api/santa-guest/${S.sg.code}/leave`, {}); store.set('santaGuest', null); S.sg = null; toast('Ты вышел из Санты'); } catch (e) { toast(e.message); }
     render();
   },
-  'shelf-row'(el) { S.shelfOpen = S.shelfOpen === el.dataset.v ? null : el.dataset.v; S.just = 'shelf'; render(); },
-  'shelf-f'(el) { S.shelfF = el.dataset.v; S.shelfAll = false; S.shelfOpen = null; render(); },
-  'shelf-all'() { S.shelfAll = true; render(); },
   'shelf-pick'(el) { shelfSync(); const d = S.shelfDraft; d.title = el.dataset.t; d.kind = el.dataset.k; d.wiki = el.dataset.w; d.wikiT = el.dataset.t; render(); },
   'shelf-open'() { S.sheet = 'shelf'; S.error = ''; S.shelfDraft = null; render(); },
   'shelf-set'(el) { shelfSync(); S.shelfDraft[el.dataset.k] = el.dataset.v; render(); },
@@ -7586,7 +6397,6 @@ const actions = {
     const r = await post('/api/me/shelf', { add: { ...d, wiki: d.wiki && d.title.trim() === d.wikiT ? d.wiki : undefined } });
     S.me.profile.shelf = r.shelf; S.shelfDraft = null; toast('На полке'); okFx(); await loadGang();
   }),
-  'shelf-want': (el) => run(async () => { const r = await post('/api/me/shelf', { want: { user: Number(el.dataset.user), id: Number(el.dataset.id) } }); S.me.profile.shelf = r.shelf; toast('На твоей полке. Автору рекомендации придёт весточка'); okFx(); await loadGang(); }),
   'shelf-start': (el) => run(async () => { shelfSync(); const r = await post('/api/me/shelf', { start: Number(el.dataset.id) }); S.me.profile.shelf = r.shelf; await loadGang(); }),
   'shelf-del': (el) => run(async () => { shelfSync(); const r = await post('/api/me/shelf', { remove: Number(el.dataset.id) }); S.me.profile.shelf = r.shelf; await loadGang(); }),
   'shelf-finish': (el) => run(async () => { shelfSync(); const r = await post('/api/me/shelf', { finish: Number(el.dataset.id), mark: el.dataset.v }); S.me.profile.shelf = r.shelf; toast(el.dataset.v === 'fire' ? 'Теперь это рекомендация для банды' : 'Отмечено'); await loadGang(); }),
@@ -7776,7 +6586,6 @@ const actions = {
   }),
   'dmlist-close': () => run(async () => { sfx('close'); S.dmList = false; S.dm = null; S.dmView = null; S.tab = S.dmFrom || 'chats'; S.dmFrom = null; if (S.tab === 'chats') ensureGang(); render(); window.scrollTo(0, 0); await refresh(); }),
   'dm-back': () => run(async () => { S.dm = null; S.dmView = null; S.dmList = true; await Promise.all([loadChats(), loadCrew(), loadState()]); }),
-  'chats-back': () => run(async () => { S.chatGang = false; S.dmList = false; ensureGang(); await Promise.all([loadChats(), loadState()]); }),
   'gang-open': (el) => run(async () => {
     S.tab = 'near'; S.dm = null; S.chatGang = false; S.dmList = false; S.activeGang = Number(el.dataset.id); store.set('activeGang', S.activeGang);
     const sg = store.get('seenGang', {}); sg[S.activeGang] = Date.now(); store.set('seenGang', sg);
@@ -7792,11 +6601,6 @@ const actions = {
     S.find = { q: qv, ...people, topics: (ex && ex.items) || [] };
   }),
   'find-tag'(el) { const i = $('#find-q'); if (i) i.value = el.dataset.v; actions['find-go'](); },
-  'find-invite': (el) => run(async () => {
-    await post(`/api/gangs/${el.dataset.gang}/invite`, { to: Number(el.dataset.id) });
-    toast('Позвали! Придёт пуш, ждём ответа');
-    S.find = { q: S.find.q, topics: S.find.topics, ...(await get('/api/search?q=' + encodeURIComponent(S.find.q))) };
-  }),
   'invite-accept': (el) => run(async () => {
     let r;
     await switchable(async (sw) => { r = await post(`/api/invites/${el.dataset.id}/accept`, { switch: sw }); if (sw) await afterInvite(r); });
@@ -7974,7 +6778,6 @@ const actions = {
     if (!confirmInline('gev-cancel' + el.dataset.id, 'Нажми ещё раз: событие отменится, кто собирался — получит пуш')) return;
     await post(`/api/gevents/${el.dataset.id}/cancel`); toast('Событие отменено'); await Promise.all([loadGEvents(), loadGang()]);
   }),
-  'pet-toggle'() { S.petOpen = !S.petOpen; S.just = 'pet'; render(); },
   'bet-new'() { S.betDraft = { q: '', options: ['Да', 'Нет'], stake: 3, hours: 24 }; S.sheet = 'bet-new'; S.error = ''; render(); },
   'bd-more'() { saveBetDraft(); S.betDraft.options.push(''); render(); const l = [...document.querySelectorAll('.bd-o')].pop(); if (l) l.focus(); },
   'bd-stake'(el) { saveBetDraft(); S.betDraft.stake = Number(el.dataset.v); render(); },
@@ -7982,8 +6785,8 @@ const actions = {
   'bet-create': () => run(async () => {
     saveBetDraft();
     const d = S.betDraft;
-    await post(`/api/gangs/${S.activeGang}/bets`, { question: d.q, options: d.options.filter((o) => o.trim()), stake: d.stake, hours: d.hours });
-    S.sheet = 'life-bets'; S.betDraft = null; toast('Спор начат — банда уже знает'); await loadBets();
+    await post('/api/my/bets', { question: d.q, options: d.options.filter((o) => o.trim()), stake: d.stake, hours: d.hours });
+    S.sheet = 'life-bets'; S.betDraft = null; toast('Спор начат — свои уже знают'); await loadBets();
   }),
   'bet-pick'(el) { S.betPick = { id: Number(el.dataset.id), opt: Number(el.dataset.v) }; S.just = 'bet' + el.dataset.id; render(); },
   'bet-pick-x'() { S.betPick = null; render(); },
@@ -8030,8 +6833,6 @@ const actions = {
     const r = await post(`/api/polls/${el.dataset.id}/close`);
     S.polls = (S.polls || []).map((p) => (p.id === r.poll.id ? r.poll : p));
   }),
-  // Плитка задания дня ведёт туда, где его можно выполнить
-  'inbox-open': () => run(async () => { S.sheet = 'inbox'; S.lastSheet = null; render(); await loadInbox(); markInboxSeen(); }),
   // Уведомление из журнала ведёт туда же, куда вёл пуш
   'notif-go'(el) {
     const h = (el.dataset.url || '').split('#')[1];
@@ -8049,63 +6850,14 @@ const actions = {
   },
   'match-toggle': (el) => run(async () => { await post('/api/me/profile', { profile: { matchShow: el.checked } }); await Promise.all([loadMe(), loadMatch()]); toast(el.checked ? 'Твои дни видны в «Совпадаем»' : 'Твои дни скрыты — и чужие тоже'); }),
   'push-nudge-hide'() { try { store.set('pushNudgeHidden', Date.now() + 7 * 864e5); } catch {} render(); },
-  'gang-reqs': (el) => run(async () => {
-    await actions['gang-open'](el);
-    S.gangTab = 'crew'; render();
-    setTimeout(() => { const c = findInGangTabs('.g-req'); if (c) c.scrollIntoView({ block: 'center', behavior: 'smooth' }); }, 80);
-  }),
-  'chats-jump'(el) { const t = document.querySelector(el.dataset.v); if (t) { t.scrollIntoView({ behavior: 'smooth', block: 'start' }); t.classList.add('flash'); setTimeout(() => t.classList.remove('flash'), 1600); } },
   'g-help'() { S.gHelp = !S.gHelp; render(); },
-  'weeknote-hide'(el) { try { store.set('weekNoteHidden', el.dataset.v); } catch {} render(); },
   'autosign-toggle': (el) => run(async () => { await post('/api/me/profile', { profile: { autoSign: el.checked } }); await loadMe(); toast(el.checked ? 'Аватар сам покажет табличку, когда ты в фокусе или уже бежишь' : 'Таблички сами больше не появятся'); }, { rerender: true }),
   'eve-toggle': (el) => run(async () => { await post('/api/me/profile', { profile: { eve: el.checked } }); await loadMe(); toast(el.checked ? 'Вечером пришлю, кто завтра в офисе' : 'Вечерняя сводка выключена'); }),
   'joined-push': () => run(async () => { await enablePush(); S.sheet = null; }),
   'monday-toggle': (el) => run(async () => { await post('/api/me/profile', { profile: { monday: el.checked } }); await loadMe(); toast(el.checked ? 'В понедельник пришлю, что у банды на неделе' : 'Понедельничную сводку больше не пришлю'); }),
-  'focus-set': (el) => run(async () => {
-    await post('/api/me/profile', { profile: { focus: el.dataset.v === 'eod' ? 'eod' : Number(el.dataset.v) } });
-    S.sheet = null; await loadMe();
-    toast(`В фокусе до ${hhmm(S.me.profile.focus)}. Пуши подождут`);
-  }),
-  'focus-off': () => run(async () => { await post('/api/me/profile', { profile: { focus: null } }); await loadMe(); toast('Снова на связи'); }),
-  'tpl-edit'() { S.tplEdit = !S.tplEdit; render(); },
-  'tpl-save': () => run(async () => {
-    saveComposeText();
-    const c = S.compose;
-    if (c.dm) throw new Error('Шаблоны — для зовов банде');
-    const list = (S.me.profile.callTpl || []).slice();
-    if (list.length >= 4) throw new Error('Не больше четырёх шаблонов. Удали лишний: «изменить» под быстрыми зовами');
-    const r = await post('/api/me/profile', { profile: { callTpl: [...list, { kind: c.kind, gang: c.gang, opt: c.opt, text: c.text, to: c.to }] } });
-    void r; await loadMe();
-    toast(S.me.profile.callTpl.length > list.length ? 'Шаблон сохранён — он под быстрыми зовами на «Рядом»' : 'Такой шаблон уже есть');
-  }),
-  'tpl-del': (el) => run(async () => {
-    const list = (S.me.profile.callTpl || []).slice();
-    list.splice(Number(el.dataset.i), 1);
-    await post('/api/me/profile', { profile: { callTpl: list } });
-    await loadMe(); if (!list.length) S.tplEdit = false;
-  }),
-  'tpl-send'(el) {
-    const t = (S.me.profile.callTpl || [])[Number(el.dataset.i)];
-    if (!t) return;
-    // Отправка в один тап, но с паузой на «Отменить» — чтобы случайное касание никого не дёрнуло
-    undoBar(`Зов «${tplLabel(t)}» уйдёт через`, () => run(async () => {
-      const r = await post('/api/my/call', { kind: t.kind, to: t.to, opt: t.opt, text: t.text || '' });
-      toast(r.focus ? 'Зов отправлен. Кто-то в фокусе — увидит позже' : r.away ? 'Зов отправлен. Кто-то в отпуске — пуш не придёт' : r.quiet ? 'Отправлено. Сейчас тихие часы — пуш может не прийти' : 'Зов отправлен');
-      if (S.gang && S.gang.gang.id === t.gang) await loadGang();
-    }));
-  },
-  'weather-hide'(el) { try { store.set('weatherHidden', el.dataset.v); } catch {} render(); },
   'weather-toggle': (el) => run(async () => { await post('/api/me/profile', { profile: { weather: el.checked } }); await loadMe(); toast(el.checked ? 'Напомню про погоду накануне офиса' : 'Про погоду больше не пишу'); }),
   'digest-toggle': (el) => run(async () => { await post('/api/me/profile', { profile: { digest: el.checked } }); await loadMe(); toast(el.checked ? 'Утренняя сводка включена' : 'Утреннюю сводку больше не пришлю'); }),
-  'match-on': () => run(async () => { await post('/api/me/profile', { profile: { matchShow: true } }); await Promise.all([loadMe(), loadMatch()]); toast('Твои дни открыты коллегам'); }),
-  'match-day'(el) { S.matchDay = Number(el.dataset.v); render(); },
-  'occ-vote': (el) => run(async () => { if (!S.occ || S.occ.mine) return; S.occ = (await post('/api/occasion/vote', { id: S.occ.id, opt: el.dataset.v })).occasion; S.occOpen = true; S.just = 'occ'; sfx('confirm'); okFx(); }),
-  'occ-toggle'() { S.occOpen = !S.occOpen; S.just = 'occ'; render(); },
-  'board-filter'(el) { S.boardScope = el.dataset.v; S.boardAll = false; render(); },
-  'board-cat'(el) { S.boardCat = el.dataset.v; S.boardAll = false; render(); },
   'board-time'(el) { boardSync(); S.boardDraft.time = el.dataset.v; render(); },
-  'board-all'() { S.boardAll = true; render(); },
-  'lunch-all'() { S.lunchAll = true; render(); },
   'board-new'(el) {
     const t = new Date(Date.now() + 3 * 3600e3 + 3 * 864e5).toISOString().slice(0, 10);
     const home = S.me.profile && S.me.profile.home, gid = S.activeGang || ((S.me.gangs || [])[0] || {}).id || null;
@@ -8122,15 +6874,6 @@ const actions = {
     boardSync();
     await post('/api/board', S.boardDraft);
     const k = S.boardDraft.kind; S.sheet = null; S.boardDraft = null; toast(k === 'lunch' ? meG('Позвал на обед — кто пойдёт, придёт пуш', 'Позвала на обед — кто пойдёт, придёт пуш') : 'Объявление на доске'); sfx('confirm'); if (k === 'kitchen') S.boardCat = 'kitchen'; await loadBoard();
-  }),
-  'board-metoo': (el) => run(async () => {
-    const r = await post(`/api/board/${el.dataset.id}/metoo`);
-    S.board.items = S.board.items.map((x) => (x.id === r.item.id ? r.item : x));
-    if (r.item.iMetoo) toast(r.item.kind === 'lunch' ? `Ты в компании на ${r.item.time}` : r.item.kind === 'kitchen' ? 'Автор узнает, что ты сказал спасибо' : 'Автор узнает. Можно сразу написать ему');
-  }),
-  'board-remove': (el) => run(async () => {
-    if (!confirmInline('board-rm' + el.dataset.id, 'Нажми ещё раз — объявление исчезнет')) return;
-    await post(`/api/board/${el.dataset.id}/remove`); toast('Снято'); await loadBoard();
   }),
   'secret-open': (el) => run(async () => { S.tab = 'chats'; S.chatGang = false; S.battle = null; S.sheet = null; S.dm = Number(el.dataset.id); S.dmSecret = true; S.dmView = null; render(); await Promise.all([loadDm(), loadSecret()]); window.scrollTo(0, 0); }),
   'dm-mode': (el) => run(async () => { S.dmSecret = el.dataset.v === 'secret'; render(); if (S.dmSecret) { await loadSecret(); render(); const c = $('#sc-chat'); if (c) c.scrollTop = c.scrollHeight; } }),
@@ -8152,39 +6895,6 @@ const actions = {
     await post(`/api/crew/${S.dm}/messages`, { type: 'text', text: 'Открой со мной секретный чат — вкладка «Секретный» в нашей переписке. Его не прочитает даже сервер.' });
     toast('Позвали — ответ придёт в обычную личку');
   }),
-  'ex-find': () => run(async () => { await loadExperts(($('#ex-q') || {}).value || ''); }),
-  'ex-tag': (el) => run(async () => { await loadExperts(el.dataset.v); }),
-  'friday-send': (el) => run(async () => {
-    const inp = $('#fr-' + el.dataset.q); const text = inp ? inp.value : '';
-    const wasDone = S.friday && S.friday.done;
-    const r = await post(`/api/gangs/${S.activeGang}/friday`, { q: el.dataset.q, text });
-    S.friday = r; S.fridayEdit = null; sfx('send');
-    if (r.done && !wasDone) { S.fridayOpen = false; const m = store.get('frSeen', {}) || {}; m[frSeenKey(r)] = r.othersCount; store.set('frSeen', m); if (!r.beans) toast('Пятиминутка сдана — свернули, чтобы не мешала'); }
-    if (r.beans) { toast(`+${r.beans} зерна за пятиминутку`); loadMe().catch(() => {}); }
-  }),
-  'friday-edit'(el) { S.fridayEdit = el.dataset.q; render(); requestAnimationFrame(() => { const i = $('#fr-' + el.dataset.q); if (i) i.focus(); }); },
-  'friday-react': (el) => run(async () => { S.friday = await post(`/api/friday/${el.dataset.id}/react`, { e: el.dataset.v }); }),
-  'quest-open'(el) { S.questOpen = S.questOpen === el.dataset.v ? null : el.dataset.v; render(); },
-  'quest-swap': () => run(async () => { await post('/api/quests/dmnew/swap', {}); await loadFeatures(); toast('Другой человек — тоже свой'); }),
-  'quest-go'(el) {
-    const go = el.dataset.v, to = el.dataset.to;
-    if (go === 'battery') { S.questOpen = null; return actions.open({ dataset: { v: 'battery' } }); }
-    if (go === 'look') { S.questOpen = null; return actions['ava-open'](); }
-    if (to) setTimeout(() => { const t = findInGangTabs(to); if (t) t.scrollIntoView({ block: 'center', behavior: 'smooth' }); }, 700);
-    const qAnchor = { guess: '.guess', quiz: '.quiz', sea: '.duels-card', wguess: '.guess', wquiz: '.quiz', blitz: '.blitz' }[el.dataset.q];
-    S.questOpen = null;
-    if (qAnchor && go === 'games') { render(); requestAnimationFrame(() => { const t = document.querySelector(qAnchor); if (t) t.scrollIntoView({ block: 'center', behavior: 'smooth' }); }); return; }
-    S.sheet = null;
-    const firstGang = S.activeGang || (S.me.gangs[0] || {}).id;
-    if (go === 'near') { S.tab = 'near'; tabSound('near'); }
-    else if (go === 'office') { S.tab = 'office'; tabSound('office'); }
-    else if (go === 'games') { S.tab = 'games'; tabSound('games'); }
-    else if (go === 'gang' && firstGang) { S.tab = 'chats'; S.chatGang = true; S.dmList = false; S.dm = null; S.activeGang = firstGang; store.set('activeGang', firstGang); }
-    else if (go === 'dm') { S.tab = 'chats'; S.dm = null; S.chatGang = false; S.dmList = true; return actions.open({ dataset: { v: 'dm-pick' } }); }
-    else S.tab = 'chats';
-    window.scrollTo(0, 0);
-    run(() => refresh());
-  },
   'blitz-start': () => run(async () => {
     S.blitzWar = null; S.blitzOver = false; S.blitzBusy = 0; S.blitzStuck = false; S.blitzPend = null; S.blitzPrac = false; S.blitzPracSet = null; S.blitzKeep = null;
     S.blitz = await post('/api/blitz/start'); S.blitzFb = null; S.blitzLastTick = null;
@@ -8270,10 +6980,7 @@ const actions = {
   // Крайний случай: запросы зависли в самом браузере. Перезапуск приложения возвращает прямо в блиц — прохождение хранит сервер
   'blitz-reload'() { try { sessionStorage.setItem('etazh:blitzResume', S.blitzPrac ? 'p' + (S.blitzPracSet || '') : '1'); } catch {} location.reload(); },
   'splash-skip'() { if (S.splashDone) { sfx('stairs'); S.splashDone(); } },
-  'away-toggle'() { S.awayOpen = !S.awayOpen; render(); },
   'pg-toggle'(el) { S.pgOpen = { ...(S.pgOpen || {}), [el.dataset.v]: !(S.pgOpen || {})[el.dataset.v] }; render(); },
-  'todo-open'() { S.todoOpen = true; render(); setTimeout(() => { const i = $('#todo-text'); if (i) i.focus(); }, 50); },
-  'comp-toggle'() { S.compOpen = !compOpen(); render(); },
   close() { const wasBlitz = S.sheet === 'blitz'; collapseAll(); S.sheet = null; S.error = ''; if (wasBlitz) endPractice(); render(); },
   'close-bg'(el, e) { if (e.target === el) actions.close(); },
   'b-mine-big'() { S.bMineBig = !S.bMineBig; sfx('pick'); render(); },
@@ -8305,10 +7012,6 @@ const actions = {
   }),
   'prank-off': () => run(async () => { await post('/api/me/prank/off'); toast('Чисто!'); await loadMe(); if (S.sheet === 'shop') S.shop = await get('/api/shop'); }),
   'pranks-allow': (el) => run(async () => { const on = el.dataset.v === '1'; await post('/api/me/pranks', { allow: on }); await loadMe(); toast(on ? 'Свои могут тебя разыгрывать' : 'Подлянки выключены'); }),
-  'pizza-take': () => run(async () => {
-    const r = await post(`/api/gangs/${S.gang.gang.id}/pizza/take`);
-    sfx('coin'); toast(r.beans ? `Вкусно! +${r.beans} зерно` : 'Кусок твой!'); await Promise.all([loadGang(), loadMe()]);
-  }),
   buy: (el) => run(async () => {
     await post('/api/shop/buy', { item: el.dataset.v, gangId: S.shopGang || S.activeGang });
     toast('Куплено!');
@@ -8345,7 +7048,6 @@ const actions = {
   }),
   'santa-join': () => run(async () => { S.santa = await post(`/api/gangs/${S.activeGang}/santa/join`, { wish: ($('#santa-wish') || {}).value || '' }); S.santaEdit = false; toast('Ты в игре. Пожелание отправлено и больше не меняется'); }),
   'santa-wish': () => run(async () => { S.santa = await post(`/api/gangs/${S.activeGang}/santa/wish`, { wish: ($('#santa-wish') || {}).value || '' }); S.santaEdit = false; toast('Пожелание отправлено и больше не меняется'); }),
-  'santa-edit'() { S.santaEdit = !S.santaEdit; render(); if (S.santaEdit) requestAnimationFrame(() => { const t = $('#santa-wish'); if (t) t.focus(); }); },
   'santa-leave': (el) => run(async () => {
     if (!confirmInline('santa-leave', 'Нажми ещё раз, чтобы выйти. Пожелание сохранится — вернёшься с ним же')) return;
     S.santa = await post(`/api/gangs/${S.activeGang}/santa/leave`); toast('Ты вышел|вышла из Тайного Санты');
@@ -8398,7 +7100,6 @@ const actions = {
     await loadMe(); S.sheet = 'profile'; S.sec.add('look'); toast('Образ для отпуска сохранён. Основной аватар не менялся');
   }),
   'vac-look-clear': () => run(async () => { await post('/api/me/profile', { profile: { vacationLook: null } }); await loadMe(); }),
-  'look-toggle': (el) => run(async () => { await post('/api/me/profile', { look: { [el.dataset.k]: !S.me.look[el.dataset.k] } }); await loadMe(); }),
   prof: (el) => run(async () => {
     const v = el.dataset.k === 'home' && S.me.profile.home === el.dataset.v ? null : el.dataset.v;
     await post('/api/me/profile', { profile: { [el.dataset.k]: v } }); await loadMe();
@@ -8415,22 +7116,12 @@ const actions = {
     await post('/api/me/profile', { profile: { plan: { ...S.me.profile.plan, [t.dow]: el.dataset.v } } });
     S.tmrEdit = false; await Promise.all([loadMe(), loadState()]); render();
   }),
-  'plan-day': (el) => run(async () => {
-    const plan = { ...S.me.profile.plan };
-    const cur = plan[el.dataset.v];
-    if (!cur) plan[el.dataset.v] = 'office'; else if (cur === 'office') plan[el.dataset.v] = 'home'; else delete plan[el.dataset.v];
-    const r = await post('/api/me/profile', { profile: { plan } }); await loadMe();
-    if (r.planBeans) toast(`План недели готов · +${r.planBeans} зёрен. Банда видит твои офисные дни`);
-  }),
   'sick-now': () => run(async () => {
     await post('/api/me/profile', { profile: { today: { kind: 'sick', to: $('#sick-until').value || S.state.today } } });
     S.sheet = null; await loadMe(); await loadState(); toast('Выздоравливай! Зовы не будут беспокоить');
   }),
-  'thx-pick'() { S.thxPick = !S.thxPick; if (!S.thxPick) S.thanksTo = null; render(); },
-  'thx-all'() { S.thxAll = !S.thxAll; render(); },
   'mem-menu'(el) { const id = Number(el.dataset.id); S.memMenu = S.memMenu === id ? null : id; render(); },
   'members-all'() { S.membersAll = !S.membersAll; render(); },
-  'thanks-to'(el) { S.thanksTo = Number(el.dataset.v); render(); },
   'thanks-send': () => run(async () => {
     const r = await post('/api/thanks', { gang: S.activeGang, to: S.thanksTo, text: ($('#thanks-text') || {}).value || '' });
     S.thanksTo = null; S.thxPick = false; toast(`Спасибо отправлено. Осталось ${r.left} на сегодня`);
@@ -8439,17 +7130,7 @@ const actions = {
   gift: (el) => run(async () => { await post('/api/gift', { to: Number(el.dataset.id) }); toast('Поздравление отправлено'); await Promise.all([loadMe(), loadFeatures(), loadGangExtra()]); }),
   'lunch-time'(el) { S.lunchTime = el.dataset.v; const pl = $('#lunch-place'); const v = pl ? pl.value : ''; render(); if ($('#lunch-place')) $('#lunch-place').value = v; },
   'lunch-create': () => run(async () => { await post('/api/lunch', { time: S.lunchTime, place: $('#lunch-place').value }); S.sheet = null; toast('Сбор открыт'); await loadFeatures(); }),
-  'lunch-join': (el) => run(async () => { await post(`/api/lunch/${el.dataset.id}/join`); toast('Приятного аппетита!'); await loadFeatures(); }),
-  'lunch-leave': (el) => run(async () => { await post(`/api/lunch/${el.dataset.id}/leave`); await loadFeatures(); }),
-  'lunch-cancel': (el) => run(async () => { await post(`/api/lunch/${el.dataset.id}/cancel`); await loadFeatures(); }),
-  'coffee-off': () => run(async () => {
-    if (!confirmInline('coffee-off', 'Нажми ещё раз — больше не будем подбирать пару')) return;
-    await post('/api/me/profile', { profile: { coffee: false } }); toast('Случайный кофе выключен'); await Promise.all([loadMe(), loadFeatures()]);
-  }),
-  'coffee-on': () => run(async () => { await post('/api/me/profile', { profile: { coffee: true } }); toast('Готово! Пару подберём в понедельник'); await Promise.all([loadMe(), loadFeatures()]); }),
   'coffee-toggle': (el) => run(async () => { await post('/api/me/profile', { profile: { coffee: el.checked } }); await Promise.all([loadMe(), loadFeatures()]); }),
-  'coffee-ping': (el) => run(async () => { await post('/api/coffee/ping', { opt: el.dataset.v }); toast('Предложение отправлено'); await loadFeatures(); }),
-  'coffee-reply': (el) => run(async () => { await post('/api/coffee/reply', { label: el.dataset.v }); await loadFeatures(); }),
   'vac-now': () => run(async () => {
     const today = S.state.today;
     const to = $('#vac-until').value || today;
@@ -8476,10 +7157,6 @@ const actions = {
     const list = S.me.profile.vacations.filter((_, i) => i !== Number(el.dataset.v));
     await post('/api/me/profile', { profile: { vacations: list } }); await loadMe(); await loadState();
   }),
-  'prof-day': (el) => run(async () => {
-    const d = new Set(S.me.profile.days); d.has(el.dataset.v) ? d.delete(el.dataset.v) : d.add(el.dataset.v);
-    await post('/api/me/profile', { profile: { days: [...d] } }); await loadMe();
-  }),
   'prof-tag': (el) => run(async () => {
     const t = new Set(S.me.profile.tags);
     if (t.has(el.dataset.v)) t.delete(el.dataset.v); else if (t.size >= 5) throw new Error('Не больше 5 интересов'); else t.add(el.dataset.v);
@@ -8499,30 +7176,11 @@ const actions = {
     sfx(r.quiz.pick === r.quiz.correct ? 'right' : 'wrong');
     if (r.beans) { toast(`Верно! +${r.beans} зёрна`); loadMe().then(render).catch(() => {}); }
   }),
-  // Шаг из карточки «заполни профиль»: раскрываем нужный раздел, прокручиваем к нему и ставим курсор в поле
-  'food-pick'(el) { S.foodDraft = { up: el.dataset.v === '1', tags: [], comment: '' }; render(); },
   'adv-grid'() { S.advGrid = !S.advGrid; S.just = 'advgrid'; render(); },
   fold(el) { const k = el.dataset.v; S.foldOpen = { ...(S.foldOpen || {}), [k]: !(S.foldOpen || {})[k] }; S.just = k; render(); },
   'life-open'(el) { S.sheet = 'life-' + el.dataset.v; S.error = ''; render(); },
   'santa-toggle'() { S.santaOpen = !S.santaOpen; S.santaEdit = false; render(); },
   'gev-toggle'(el) { const id = el.dataset.id; S.gevOpen = { ...(S.gevOpen || {}), [id]: !(S.gevOpen && S.gevOpen[id]) }; S.just = 'gev' + id; sfx(S.gevOpen[id] ? 'expand' : 'collapse'); render(); },
-  'canteen-toggle'() { S.canteenOpen = !S.canteenOpen; render(); },
-  'food-cancel'() { S.foodDraft = null; render(); },
-  'food-tag'(el) {
-    const d = S.foodDraft, t = el.dataset.v; const c = $('#food-comment'); if (c) d.comment = c.value;
-    if (d.tags.includes(t)) d.tags = d.tags.filter((x) => x !== t); else if (d.tags.length < 3) d.tags.push(t); else toast('Не больше трёх');
-    render();
-  },
-  'food-send': () => run(async () => {
-    const d = S.foodDraft; const c = $('#food-comment');
-    const r = await post('/api/canteen/rate', { up: d.up, tags: d.tags, comment: c ? c.value : '' });
-    S.foodDraft = null; S.fx.food = r.food;
-    toast(r.beans ? `Спасибо за оценку! +${r.beans} зерно` : 'Оценка обновлена');
-    if (r.beans) loadMe().then(render).catch(() => {});
-  }),
-  'feed-kind'(el) { const off = new Set(store.get('feedOff', [])); if (off.has(el.dataset.v)) off.delete(el.dataset.v); else off.add(el.dataset.v); store.set('feedOff', [...off]); render(); },
-  'feed-more'() { S.feedAll = true; render(); },
-  'feed-close'() { store.set('feedClose', !store.get('feedClose', false)); render(); },
   reload() { location.reload(); },
   'coach-next'() {
     if (S.coach < COACH.length - 1) {
@@ -8590,30 +7248,12 @@ const actions = {
     const nick = S.nickConfirm; S.nickConfirm = null;
     const r = await post('/api/me/nick', { nick }); await loadMe(); toast(`Теперь ты ${r.nick}`);
   }),
-  'gang-tab'(el) { S.gangTab = el.dataset.v; if (S.gangTab === 'chat') markSeen('chat'); render(); window.scrollTo(0, 0); },
-  'gang-go'(el) { S.tab = 'near'; S.dm = null; S.dmList = false; render(); setTimeout(() => { const c = findInGangTabs(el.dataset.to); if (c) c.scrollIntoView({ block: 'center', behavior: 'smooth' }); }, 60); },
-  'friday-open'() { const f = S.friday; if (f) { const m = store.get('frSeen', {}) || {}; m[frSeenKey(f)] = f.othersCount; store.set('frSeen', m); } S.fridayOpen = true; render(); },
-  'friday-close'() { S.fridayOpen = false; S.fridayEdit = null; render(); },
-  'friday-poke': () => run(async () => {
-    const r = await post(`/api/gangs/${S.activeGang}/friday/poke`, {});
-    S.friday = r; render();
-    toast(r.sent ? `Пнули ${r.sent} ${plural(r.sent, 'человека', 'человек', 'человек')}. Ждём их строчки` : 'Пинать некого — все молодцы или без уведомлений');
-  }),
-  'todo-add-open'() { S.todoAdd = false; S.todoWhen = 'today'; S.todoPerson = null; S.todoTime = ''; S.todoDraft = ''; S.tab = 'near'; render(); setTimeout(() => { const i = $('#todo-text'); if (i) { i.scrollIntoView({ block: 'center', behavior: 'smooth' }); i.focus(); } }, 80); },
-  'todo-more'() { const i = $('#todo-text'); S.todoDraft = i ? i.value : ''; S.todoAdd = !S.todoAdd; render(); setTimeout(() => { const j = $('#todo-text'); if (j) j.focus(); }, 30); },
-  'todo-tm'(el) { const i = $('#todo-text'); S.todoDraft = i ? i.value : ''; S.todoTime = el.dataset.v; render(); },
-  'todo-done-toggle'() { S.todoDoneOpen = !S.todoDoneOpen; },
-  'todo-today': (el) => run(async () => { S.todos = await post(`/api/todos/${el.dataset.id}/move`, { when: 'today' }); render(); toast('Перенесено на сегодня'); }),
   // Из карточки человека: «В дела» — строка с его именем уже заполнена
   'todo-for'(el) {
     S.sheet = null; S.tab = 'near'; S.todoAdd = true; S.todoWhen = 'today'; S.todoTime = '';
     S.todoPerson = Number(el.dataset.id); S.todoPersonObj = { id: S.todoPerson, nick: el.dataset.nick, look: {} };
     S.todoDraft = ''; render(); setTimeout(() => { const i = $('#todo-text'); if (i) { i.scrollIntoView({ block: 'center', behavior: 'smooth' }); i.focus(); } }, 80);
   },
-  'todo-add-close'() { S.todoAdd = false; render(); },
-  'todo-tpl'(el) { const i = $('#todo-text'); if (!i) return; i.value = el.dataset.v + ' '; S.todoDraft = i.value; i.focus(); },
-  'todo-when'(el) { const i = $('#todo-text'); S.todoDraft = i ? i.value : ''; S.todoWhen = el.dataset.v; if (el.dataset.v !== 'today') S.todoTime = S.todoTime && S.todoTime >= '10:00' ? S.todoTime : ''; render(); },
-  'todo-person'(el) { const i = $('#todo-text'); S.todoDraft = i ? i.value : ''; const id = Number(el.dataset.id); S.todoPerson = S.todoPerson === id ? null : id; render(); },
   'todo-add': () => run(async () => {
     const text = ($('#todo-text') || {}).value || '', time = ($('#todo-time') || {}).value || '';
     S.todos = await post('/api/todos', { text, when: S.todoWhen || 'today', time: time || null, person: S.todoPerson || null });
@@ -8621,15 +7261,6 @@ const actions = {
     setTimeout(() => { const i = $('#todo-text'); if (i) i.focus(); }, 30); // можно сразу записать следующее
     toast(S.todoWhen === 'today' || !S.todoWhen ? (time ? `Напомню в ${time}` : 'Записано на сегодня') : 'Записано — напомню в нужный день');
   }),
-  'todo-done': (el) => run(async () => {
-    const done = el.dataset.v === '1';
-    const r = await post(`/api/todos/${el.dataset.id}/done`, { done });
-    S.todos = r; render();
-    if (r.praise) { sfx('charge'); todoParty(r.praise); toast(`${r.praise}${r.beans ? ` · +${r.beans} ${plural(r.beans, 'зерно', 'зерна', 'зёрен')}` : ''}`); if (r.beans) await loadMe(); }
-    else if (done) { sfx('confirm'); toast(TODO_DONE[Math.floor(Math.random() * TODO_DONE.length)]); }
-  }),
-  'todo-move': (el) => run(async () => { S.todos = await post(`/api/todos/${el.dataset.id}/move`, { when: 'tomorrow' }); render(); toast('Перенесено на завтра — без осуждения'); }),
-  'todo-remove': (el) => run(async () => { S.todos = await post(`/api/todos/${el.dataset.id}/remove`, {}); render(); toast('Удалено. Иногда это тоже решение'); }),
   'bt-pick': (el) => run(async () => {
     const st = S.bt || (S.bt = { step: 0, answers: [] });
     st.answers[st.step] = Number(el.dataset.v);
@@ -8664,39 +7295,6 @@ const actions = {
     render();
     toast(next.includes(id) ? 'Бейдж в карточке — коллеги увидят' : 'Бейдж убран из карточки');
   }),
-  'wave-launch-open'() { S.sheet = 'wave-launch'; render(); },
-  // Знамя вспыхивает и разлетается искрами — и только потом открывается запуск волны
-  'wave-banner'(btn) {
-    const el = btn.querySelector('.wave-banner') || btn;
-    if (el.classList.contains('boom')) return;
-    el.classList.add('boom'); sfx('boom');
-    const r = el.getBoundingClientRect(), box = document.createElement('div');
-    box.className = 'wb-boom'; box.setAttribute('aria-hidden', 'true');
-    box.style.left = r.left + r.width / 2 + 'px'; box.style.top = r.top + r.height / 2 + 'px';
-    box.innerHTML = Array.from({ length: 14 }, (_, i) => { const a = (i / 14) * 6.283, d = 46 + (i % 3) * 22; return `<i style="--x:${Math.round(Math.cos(a) * d)}px;--y:${Math.round(Math.sin(a) * d)}px;--c:${['#FFE680', '#FFB020', '#FF6A2B'][i % 3]}"></i>`; }).join('') + '<img src="/art/wave/boom.webp" alt="">';
-    document.body.appendChild(box);
-    setTimeout(() => { box.remove(); S.sheet = 'wave-launch'; render(); }, 520);
-  },
-  'wave-launch': (btn) => run(async () => {
-    const sea = document.querySelector('.sheet .wsea');
-    if (btn && btn.setAttribute) btn.setAttribute('disabled', '');
-    if (sea) { sea.classList.add('boom', 'go'); sfx('boom'); }
-    const [w] = await Promise.all([post(`/api/gangs/${S.activeGang}/wave`, {}), new Promise((ok) => setTimeout(ok, sea ? 1250 : 0))]);
-    S.wave = w;
-    if (S.wave.active) S.waveOff = S.wave.active.now - Date.now();
-    S.sheet = null; sfx('waveHorn'); waveSweep(S.me.look); render();
-    setTimeout(() => { const c = document.querySelector('.wave'); if (c) c.scrollIntoView({ block: 'center', behavior: 'smooth' }); }, 300);
-    toast('Отмашка дана — банда встаёт');
-  }),
-  'wave-join': (el) => run(async () => {
-    const r = await post(`/api/waves/${el.dataset.id}/join`, {});
-    S.wave = r; if (r.active) S.waveOff = r.active.now - Date.now();
-    const full = r.active && r.active.joined >= r.active.size;
-    sfx(full ? 'waveFull' : 'waveCrowd'); waveSweep(S.me.look); render();
-    const wj = WAVE_JOINED();
-    toast(`${wj[Math.floor(Math.random() * wj.length)]}${r.beans ? ` +${r.beans} ${plural(r.beans, 'зерно', 'зерна', 'зёрен')}` : ''}`);
-    if (r.beans) await loadMe();
-  }),
   'wave-open': (el) => run(async () => {
     await actions['gang-open'](el);
     setTimeout(() => { const c = findInGangTabs('.wave'); if (c) c.scrollIntoView({ block: 'center', behavior: 'smooth' }); }, 250);
@@ -8707,7 +7305,6 @@ const actions = {
     S.thxLeft = (await get('/api/thanks/left')).left; render();
   }),
   'respect-pick': () => run(async () => { S.sheet = 'respect-pick'; render(); if (!S.chats) { await loadChats(); } }),
-  'calls-toggle'() { S.callsOpen = !S.callsOpen; render(); },
   'thx-reason'(el) { const i = $('#thx-text'); if (i) { i.value = el.dataset.v === 'просто так' ? 'Просто так' : el.dataset.v[0].toUpperCase() + el.dataset.v.slice(1); i.focus(); } },
   'thx-send': () => run(async () => {
     const r = await post('/api/thanks', { to: S.thx.id, text: ($('#thx-text') || {}).value || '' });

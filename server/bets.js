@@ -1,4 +1,4 @@
-// Споры банды: «совещание закончится до трёх?» — каждый ставит одинаково, банк делят угадавшие.
+// Споры своих: «совещание закончится до трёх?» — каждый ставит одинаково, банк делят угадавшие.
 // Автор спора — судья: сам не ставит и отмечает, чем кончилось. Забыл — через неделю после срока ставки возвращаются.
 // Зёрна только перетекают между своими: в очки Лиги выигрыш не идёт, новых зёрен спор не создаёт.
 
@@ -36,6 +36,10 @@ function register(ctx) {
   );
   `);
 
+  // Кому спор: список id (все свои автора на момент создания). Пусто (старые споры) — видит банда
+  try { db.exec('ALTER TABLE bets ADD COLUMN aud TEXT'); } catch {}
+  const audOf = (b) => { if (!b.aud) return null; try { const a = JSON.parse(b.aud); return Array.isArray(a) ? a : null; } catch { return null; } };
+  const sees = (b, uid) => { const a = audOf(b); return a ? b.user_id === uid || a.includes(uid) : isMember(b.gang_id, uid); };
   const tx = (fn) => { db.exec('BEGIN'); try { const r = fn(); db.exec('COMMIT'); return r; } catch (e) { db.exec('ROLLBACK'); throw e; } };
   const stakesOf = (id) => q('SELECT s.*, u.nick FROM bet_stakes s JOIN users u ON u.id = s.user_id WHERE s.bet_id = ? ORDER BY s.at').all(id);
 
@@ -56,7 +60,7 @@ function register(ctx) {
 
   const betOr404 = (id, uid) => {
     const b = q('SELECT * FROM bets WHERE id = ?').get(Number(id));
-    if (!b || !isMember(b.gang_id, uid)) throw new HttpError(404, 'Спор не найден.');
+    if (!b || !sees(b, uid)) throw new HttpError(404, 'Спор не найден.');
     return b;
   };
   const gangName = (gid) => (q('SELECT name FROM gangs WHERE id = ?').get(gid) || {}).name || 'Спор';
@@ -75,12 +79,27 @@ function register(ctx) {
     return { items: rows.map((b) => view(b, u.id)), stakes: STAKES, hours: HOURS };
   });
 
+  // Споры без банды в адресе: видят все свои автора. Этим путём ходит главный экран
+  route('GET', '/api/my/bets', async (req) => {
+    const u = requireUser(req);
+    const rows = q("SELECT * FROM bets WHERE status = 'open' OR done_at > ? ORDER BY (status != 'open') ASC, at DESC").all(U.now() - KEEP_DAYS * 864e5).filter((b) => sees(b, u.id)).slice(0, 20);
+    return { items: rows.map((b) => view(b, u.id)), stakes: STAKES, hours: HOURS };
+  });
+  route('POST', '/api/my/bets', async (req, body) => {
+    const u = requireUser(req);
+    const aud = ctx.circle(u.id).filter((id) => id !== u.id);
+    if (!aud.length) throw bad('Спорить пока не с кем. Отправь своим ссылку — кнопка «Позвать» рядом с лицами на главном экране.');
+    return createBet(u, ctx.boxGang(u.id), body, aud);
+  });
   route('POST', '/api/gangs/:id/bets', async (req, body, query, params) => {
     const u = requireUser(req);
     const gangId = Number(params.id);
     if (!isMember(gangId, u.id)) throw new HttpError(404, 'Банда не найдена.');
+    return createBet(u, gangId, body, null);
+  });
+  function createBet(u, gangId, body, aud) {
     rateLimit('bet:' + u.id, 8, 24 * 3600e3);
-    if (q("SELECT COUNT(*) AS n FROM bets WHERE gang_id = ? AND user_id = ? AND status = 'open'").get(gangId, u.id).n >= MAX_OPEN) throw bad(`У тебя уже ${MAX_OPEN} незакрытых спора — сначала рассуди их.`);
+    if (q("SELECT COUNT(*) AS n FROM bets WHERE user_id = ? AND status = 'open'").get(u.id).n >= MAX_OPEN) throw bad(`У тебя уже ${MAX_OPEN} незакрытых спора — сначала рассуди их.`);
     const question = U.cleanText(body.question || '', 120);
     if (question.length < 5) throw bad('Напиши, о чём спор.');
     let prob = U.moderationProblem(question);
@@ -103,11 +122,16 @@ function register(ctx) {
       for (const o of options) ins.run(id, o);
       return id;
     });
-    q('INSERT INTO messages (gang_id, user_id, type, text, at) VALUES (?, ?, ?, ?, ?)').run(gangId, u.id, 'text', `Спор: «${question}» — ставки в «Жизни»`, t);
-    const others = gangMembers(gangId).filter((m) => m.id !== u.id).map((m) => m.id);
-    fireAndForget(notify(others, { title: gangName(gangId), body: `${u.nick} спорит: ${question}`, url: `/#gang/${gangId}`, tag: `bet-${bid}` }));
+    if (aud) {
+      q('UPDATE bets SET aud = ? WHERE id = ?').run(JSON.stringify(aud), bid);
+      fireAndForget(notify(aud.filter((id) => id !== u.id), { title: 'Спор', body: `${u.nick} спорит: ${question}`, url: '/#near', tag: `bet-${bid}` }));
+    } else {
+      q('INSERT INTO messages (gang_id, user_id, type, text, at) VALUES (?, ?, ?, ?, ?)').run(gangId, u.id, 'text', `Спор: «${question}» — ставки в «Жизни»`, t);
+      const others = gangMembers(gangId).filter((m) => m.id !== u.id).map((m) => m.id);
+      fireAndForget(notify(others, { title: gangName(gangId), body: `${u.nick} спорит: ${question}`, url: `/#gang/${gangId}`, tag: `bet-${bid}` }));
+    }
     return { id: bid, bet: view(q('SELECT * FROM bets WHERE id = ?').get(bid), u.id) };
-  });
+  }
 
   route('POST', '/api/bets/:id/put', async (req, body, query, params) => {
     const u = requireUser(req);
@@ -151,8 +175,8 @@ function register(ctx) {
     });
     const text = !st.length ? null : !winners.length ? 'никто не угадал, ставки вернулись' : winners.length === st.length ? 'угадали все, ставки вернулись' : `банк ${pot} забирают: ${winners.map((s) => s.nick).join(', ')}`;
     if (text) {
-      q('INSERT INTO messages (gang_id, user_id, type, text, at) VALUES (?, ?, ?, ?, ?)').run(b.gang_id, u.id, 'text', `Спор «${b.question}»: ${opt.text} — ${text}`, U.now());
-      fireAndForget(notify(st.map((s) => s.user_id), { title: gangName(b.gang_id), body: `Спор решён: ${opt.text} — ${text}`, url: `/#gang/${b.gang_id}`, tag: `bet-${b.id}` }));
+      if (!audOf(b)) q('INSERT INTO messages (gang_id, user_id, type, text, at) VALUES (?, ?, ?, ?, ?)').run(b.gang_id, u.id, 'text', `Спор «${b.question}»: ${opt.text} — ${text}`, U.now());
+      fireAndForget(notify(st.map((s) => s.user_id), { title: 'Спор', body: `Спор решён: ${opt.text} — ${text}`, url: '/#near', tag: `bet-${b.id}` }));
     }
     return { bet: view(q('SELECT * FROM bets WHERE id = ?').get(b.id), u.id) };
   });
@@ -164,7 +188,7 @@ function register(ctx) {
     if (b.status !== 'open') throw bad('Спор уже закрыт.');
     const st = stakesOf(b.id);
     tx(() => refund(b, 'void'));
-    if (st.length) fireAndForget(notify(st.map((s) => s.user_id), { title: gangName(b.gang_id), body: `Спор «${b.question}» отменён, ставка вернулась`, url: `/#gang/${b.gang_id}`, tag: `bet-${b.id}` }));
+    if (st.length) fireAndForget(notify(st.map((s) => s.user_id), { title: 'Спор', body: `Спор «${b.question}» отменён, ставка вернулась`, url: '/#near', tag: `bet-${b.id}` }));
     return { bet: view(q('SELECT * FROM bets WHERE id = ?').get(b.id), u.id) };
   });
 
@@ -176,7 +200,8 @@ function register(ctx) {
 
   // Что ждёт человека: споры, где он ещё не поставил, и свои, которые пора рассудить
   function waiting(uid, gangId) {
-    const rows = q("SELECT * FROM bets WHERE gang_id = ? AND status = 'open'").all(gangId);
+    // gangId задан — старые споры этой банды; не задан — споры своих (с адресатами)
+    const rows = gangId ? q("SELECT * FROM bets WHERE gang_id = ? AND status = 'open' AND aud IS NULL").all(gangId) : q("SELECT * FROM bets WHERE status = 'open' AND aud IS NOT NULL").all().filter((b) => sees(b, uid));
     return {
       put: rows.filter((b) => b.user_id !== uid && b.closes_at > U.now() && !q('SELECT 1 FROM bet_stakes WHERE bet_id = ? AND user_id = ?').get(b.id, uid)).map((b) => ({ id: b.id, question: b.question })),
       judge: rows.filter((b) => b.user_id === uid && b.closes_at <= U.now()).map((b) => ({ id: b.id, question: b.question }))
