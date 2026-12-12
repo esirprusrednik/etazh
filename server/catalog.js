@@ -168,9 +168,9 @@ const MEMES = [
   { id: 'best', caption: 'Сотрудник месяца. Сам себя наградил', bg: ['#F4C430', '#C2410C'] },
   { id: 'deadline', caption: 'Дедлайн вчера, а я спокоен', bg: ['#E5484D', '#7F1D1D'] },
   { id: 'excel', caption: 'Сводная сошлась с первого раза', bg: ['#1F7A3A', '#0B3D1E'] },
-  { id: 'thanks', caption: 'Спасибо, что ты есть в банде', bg: ['#FF6FA8', '#9D174D'] },
+  { id: 'thanks', caption: 'Спасибо, что ты есть', bg: ['#FF6FA8', '#9D174D'] },
   // Праздничные — только в сезон
-  { id: 'newyear', caption: 'С Новым годом, банда!', bg: ['#1F7A3A', '#7F1D1D'], season: 'newyear' },
+  { id: 'newyear', caption: 'С Новым годом, свои!', bg: ['#1F7A3A', '#7F1D1D'], season: 'newyear' },
   { id: 'feb23', caption: 'С 23 Февраля, защитник дедлайнов', bg: ['#2E5BD0', '#0E2C52'], season: 'feb23' },
   { id: 'mar8', caption: 'С 8 Марта! Весна и в офисе', bg: ['#FF8FB8', '#C2185B'], season: 'mar8' },
   { id: 'maslenitsa', caption: 'Масленица: блины важнее KPI', bg: ['#F4C430', '#C2410C'], season: 'maslenitsa' }

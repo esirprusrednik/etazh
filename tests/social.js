@@ -237,7 +237,8 @@ function startServer(day, extra = {}) {
       assert.equal(st.hours.length, 16); assert.equal(st.week.length, 5);
       assert.equal((await D.get(`/api/users/${B.id}/style`)).status, 404, 'чужой стиль не отдаётся');
       // Бейджи: показать можно только заработанные и не больше трёх
-      assert.equal(st.badges.length, 15);
+      assert.equal(st.badges.length, 14, 'бейдж за волну не показывается тем, кто его не получил');
+      assert.ok(!st.badges.some((b) => b.id === 'wave'));
       const fast = st.badges.find((b) => b.id === 'fast');
       assert.ok(fast.got || /в личке|в среднем/.test(fast.hint), 'у «Отвечает быстро» — понятная подсказка: ' + fast.hint);
       assert.ok(st.badges.filter((b) => ['lark', 'lunch', 'owl'].includes(b.id) && !b.got).every((b) => /ритм/i.test(b.hint)), 'у бейджей ритма — какой ритм сейчас');

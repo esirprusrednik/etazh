@@ -15,12 +15,16 @@ const ACH_FEM = {
 };
 const achName = (a, fem) => (fem && ACH_FEM[a.id] && ACH_FEM[a.id][0]) || a.name;
 const achDesc = (a, fem) => (fem && ACH_FEM[a.id] && ACH_FEM[a.id][1]) || a.desc;
+// Ачивки за то, чего в приложении больше нет (банды и их чат, волна, задания дня, столовая, обеды с Доски, «Кто из наших?»).
+// Получить их уже нельзя, поэтому в списке они остаются только у тех, кто успел заработать
+const RETIRED = new Set(['gang', 'first_msg', 'msgs10', 'msgs50', 'msgs200', 'first_lunch', 'big_lunch', 'first_food', 'canteen5', 'canteen25', 'canteen100',
+  'quests1', 'quests10', 'quests30', 'wave1', 'wave10', 'wave_full', 'gangs3', 'recruit1', 'recruit5', 'st_lone', 'guess3', 'guess10', 'guess50']);
 const ACH = [
   // ---- Первые шаги ----
   A('first', 'first_checkin', 'common', 'Первый шаг', 'Отметиться в офисе', 'checkins', 1),
   A('first', 'gang', 'common', 'В банде', 'Вступить в банду или создать свою', 'gangs', 1),
   A('first', 'first_msg', 'common', 'Голос подал', 'Написать в чат банды', 'msgs', 1),
-  A('first', 'first_call', 'common', 'Кто со мной?', 'Позвать банду или кого-то лично — на кофе, обед, совещание', 'calls', 1),
+  A('first', 'first_call', 'common', 'Кто со мной?', 'Позвать своих или кого-то лично — на кофе или обед', 'calls', 1),
   A('first', 'reply', 'common', 'На связи', 'Ответить на зов', 'replies', 1),
   A('first', 'first_dm', 'common', 'Лично в руки', 'Написать кому-то в личку', 'dms', 1),
   A('first', 'thanks_give', 'common', 'Вежливость', 'Выразить респект коллеге', 'thanks_given', 1),
@@ -30,7 +34,7 @@ const ACH = [
   A('first', 'first_signal', 'common', 'Сигнальщик', 'Отправить сигнал офиса', 'signals_sent', 1),
   A('first', 'first_look', 'common', 'Стилист', 'Собрать свой аватар в конструкторе', 'looks', 1),
   A('first', 'first_battle', 'common', 'Свистать всех наверх', 'Вызвать кого-то на морской бой', 'battles', 1),
-  A('first', 'first_poll', 'common', 'Демократия', 'Запустить опрос в банде', 'polls', 1),
+  A('first', 'first_poll', 'common', 'Демократия', 'Запустить опрос', 'polls', 1),
   A('first', 'first_blitz', 'common', 'Скорострел', 'Пройти блиц на время', 'blitz', 1),
   A('first', 'quiz_first', 'common', 'Первый квиз', 'Ответить на квиз недели', 'quiz_any', 1),
   A('first', 'profile_full', 'rare', 'Открытая книга', 'Заполнить профиль на 100%', 'profile', 100),
@@ -55,7 +59,7 @@ const ACH = [
   A('grow', 'sea_10', 'rare', 'Капитан', '10 побед в морском бою', 'sea_wins', 10, { series: 'sea' }),
   A('grow', 'sea_30', 'legendary', 'Адмирал', '30 побед в морском бою', 'sea_wins', 30, { series: 'sea' }),
   A('grow', 'guess3', 'common', 'Наблюдательный', '3 раза угадать, кто из наших', 'guess_ok', 3, { series: 'guess' }),
-  A('grow', 'guess10', 'rare', 'Знаток банды', '10 раз угадать, кто из наших', 'guess_ok', 10, { series: 'guess' }),
+  A('grow', 'guess10', 'rare', 'Знаток своих', '10 раз угадать, кто из наших', 'guess_ok', 10, { series: 'guess' }),
   A('grow', 'guess50', 'legendary', 'Ходячее досье', '50 раз угадать, кто из наших', 'guess_ok', 50, { series: 'guess' }),
   A('grow', 'quiz1', 'common', 'Угадал', 'Верно ответить на квиз недели', 'quiz_ok', 1, { series: 'quiz' }),
   A('grow', 'quiz5', 'rare', 'Эрудит', '5 верных ответов в квизах недели', 'quiz_ok', 5, { series: 'quiz' }),
@@ -65,7 +69,7 @@ const ACH = [
   A('grow', 'signals20', 'legendary', 'Всевидящее око', '20 подтверждённых сигналов', 'signals', 20, { series: 'signals' }),
   A('grow', 'two_offices', 'rare', 'Путешественник', 'Побывать в двух офисах', 'offices', 2, { series: 'offices' }),
   A('grow', 'all_offices', 'legendary', 'Все этажи', 'Побывать во всех трёх офисах', 'offices', 3, { series: 'offices' }),
-  A('grow', 'votes5', 'common', 'Избиратель', 'Проголосовать в 5 опросах банды', 'poll_votes', 5, { series: 'votes' }),
+  A('grow', 'votes5', 'common', 'Избиратель', 'Проголосовать в 5 опросах', 'poll_votes', 5, { series: 'votes' }),
   A('grow', 'votes25', 'rare', 'Избиратель II', 'Проголосовать 25 раз', 'poll_votes', 25, { series: 'votes' }),
   A('grow', 'votes100', 'legendary', 'Голос народа', 'Проголосовать 100 раз', 'poll_votes', 100, { series: 'votes' }),
   A('grow', 'blitz_10', 'rare', 'Быстрый ум', '10 верных ответов в одном блице', 'blitz_best', 10, { series: 'blitz' }),
@@ -87,15 +91,15 @@ const ACH = [
   A('social', 'dm3', 'common', 'Свой человек', 'Переписываться лично с тремя людьми', 'dm_people', 3, { series: 'dm_people' }),
   A('social', 'dm10', 'rare', 'Нетворкер', 'Переписываться лично с десятью людьми', 'dm_people', 10, { series: 'dm_people' }),
   A('social', 'dm50', 'rare', 'Почтмейстер', 'Отправить 50 голубей — личных сообщений', 'dms', 50),
-  A('social', 'santa1', 'rare', 'Тайный Санта', 'Вручить подарок подопечному в Тайном Санте банды', 'santa', 1),
+  A('social', 'santa1', 'rare', 'Тайный Санта', 'Вручить подарок подопечному в Тайном Санте', 'santa', 1),
   A('social', 'advent10', 'common', 'В предвкушении', 'Открыть 10 окошек адвент-календаря', 'advent', 10),
   A('social', 'advent31', 'legendary', 'Ни дня без чуда', 'Открыть все 31 окошко адвент-календаря', 'advent', 31),
   A('social', 'msgs10', 'common', 'Разговорчивый', '10 сообщений в чатах банд', 'msgs', 10, { series: 'msgs' }),
   A('social', 'msgs50', 'rare', 'Душа чата', '50 сообщений в чатах банд', 'msgs', 50, { series: 'msgs' }),
   A('social', 'msgs200', 'legendary', 'Язык без костей', '200 сообщений в чатах банд', 'msgs', 200, { series: 'msgs' }),
   A('social', 'thanks3', 'common', 'Приятно', 'Получить 3 респекта', 'thanks_got', 3, { series: 'thanks' }),
-  A('social', 'thanks10', 'rare', 'Душа банды', 'Получить 10 респектов', 'thanks_got', 10, { series: 'thanks' }),
-  A('social', 'thanks50', 'legendary', 'Легенда банды', 'Получить 50 респектов', 'thanks_got', 50, { series: 'thanks' }),
+  A('social', 'thanks10', 'rare', 'Душа компании', 'Получить 10 респектов', 'thanks_got', 10, { series: 'thanks' }),
+  A('social', 'thanks50', 'legendary', 'Легенда Этажа', 'Получить 50 респектов', 'thanks_got', 50, { series: 'thanks' }),
   // Звания за респект считаются по разным людям, а не по штукам: один друг звание не накрутит
   A('social', 'respect5', 'common', 'Свой человек', 'Респект от 5 разных людей', 'respect_people', 5, { series: 'respect' }),
   A('social', 'respect15', 'rare', 'Уважаемый', 'Респект от 15 разных людей', 'respect_people', 15, { series: 'respect' }),
@@ -116,7 +120,7 @@ const ACH = [
   A('social', 'big_lunch', 'rare', 'Застольный', 'Собрать обед, к которому присоединились трое', 'big_lunch', 1),
 
   // ---- Скрытность: секретные и шуточные ----
-  A('stealth', 'st_hide', 'common', 'Агент 007', 'Скрыть от банды, где ты работаешь', 'st_hide', 1, { secret: true }),
+  A('stealth', 'st_hide', 'common', 'Агент 007', 'Скрыть от своих, где ты работаешь', 'st_hide', 1, { secret: true }),
   A('stealth', 'st_unfindable', 'common', 'Партизан', 'Выключить поиск по себе', 'st_unfindable', 1, { secret: true }),
   A('stealth', 'st_incognito', 'common', 'Инкогнито', 'Закрыть личку от всех', 'st_incognito', 1, { secret: true }),
   A('stealth', 'st_night', 'common', 'Полуночник', 'Заглянуть в Этаж между полуночью и пятью утра', 'st_night', 1, { secret: true }),
@@ -1020,7 +1024,7 @@ function register(ctx) {
       achievements: (() => {
         const c = countersOf(u.id, userRow(u.id));
         // Дела дня выключены: их ачивки видит только тот, кто уже получил
-        return ACH.filter((a) => (COFFEE_ON || a.series !== 'coffee') && (a.series !== 'todo' || owned[a.id]) && (!a.occ || owned[a.id])).map((a) => {
+        return ACH.filter((a) => (COFFEE_ON || a.series !== 'coffee') && (a.series !== 'todo' || owned[a.id]) && (!a.occ || owned[a.id]) && (!RETIRED.has(a.id) || owned[a.id])).map((a) => {
           const got = !!owned[a.id];
           const hide = a.secret && !got;
           return { id: a.id, cat: a.cat, series: a.series || null, tier: a.tier, secret: !!a.secret, reward: ACH_REWARD[a.tier], got, at: owned[a.id] || null,

@@ -150,6 +150,24 @@ const { b64url, fromB64url, moderationProblem, emailDomainAllowed } = require('.
     assert.deepEqual([...bad], [], 'вызов необъявленной функции в шаблоне: ' + [...bad].join(', '));
     console.log('  ✓ в шаблонах клиента нет вызовов необъявленных функций');
   }
+  // Клиент: у каждой кнопки есть обработчик, у каждого окна — отрисовка. Кнопка без обработчика молчит:
+  // так «Ещё» в «Моих событиях» и строка адвента (вела на вкладку, где уже стоишь) ничего не делали
+  {
+    const fs = require('node:fs'), path = require('node:path');
+    const src = fs.readFileSync(path.join(__dirname, '..', 'public', 'js', 'app.js'), 'utf8');
+    const from = src.indexOf('\nconst actions = {'), to = src.indexOf('\n};', from);
+    assert.ok(from > 0 && to > from, 'таблица действий на месте');
+    const handlers = new Set([...src.slice(from, to).matchAll(/\n  (?:async )?'?([\w-]+)'?\s*(?:\(|:)/g)].map((m) => m[1]));
+    const own = new Set(['streak-close']);   // закрывается своим слушателем
+    const orphan = [...new Set([...src.matchAll(/data-act="([\w-]+)"/g)].map((m) => m[1]))].filter((a) => !handlers.has(a) && !own.has(a));
+    assert.deepEqual(orphan, [], 'кнопки без обработчика: ' + orphan.join(', '));
+    const sf = src.indexOf('function renderSheet'), st = src.indexOf('\nfunction ', sf + 10);
+    const cases = new Set([...src.slice(sf, st).matchAll(/case '([\w-]+)'/g)].map((m) => m[1]));
+    const noSheet = [...new Set([...src.matchAll(/data-act="open" data-v="([\w-]+)"/g)].map((m) => m[1]))].filter((v) => !cases.has(v));
+    assert.deepEqual(noSheet, [], 'окна без отрисовки: ' + noSheet.join(', '));
+    assert.ok(cases.has('advent') && /class="adv-strip" data-act="open" data-v="advent"/.test(src), 'строка адвента открывает календарь');
+    console.log('  ✓ у каждой кнопки есть обработчик, у каждого окна — отрисовка');
+  }
   // Журнал изменений: валидный JSON, один день — одна запись, свежие сверху
   {
     const log = JSON.parse(require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'public', 'changelog.json'), 'utf8'));

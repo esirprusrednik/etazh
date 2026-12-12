@@ -81,7 +81,7 @@ async function api(method, url, body, waitMs) {
   try { text = await res.text(); } catch (e) { throw new Error(e && e.name === 'AbortError' ? 'Сервер долго не отвечает. Проверь интернет и попробуй ещё раз.' : 'Нет связи с сервером. Проверь интернет.'); } finally { clearTimeout(timer); }
   if (text) { try { json = JSON.parse(text); } catch { if (res.ok) throw new Error('Нет связи с сервером. Проверь интернет.'); } }
   if (res.status === 401) { S.me = null; render(); }
-  if (!res.ok) throw new Error(json.error || 'Сервер не ответил. Проверь интернет.');
+  if (!res.ok) { const er = new Error(json.error || 'Сервер не ответил. Проверь интернет.'); er.status = res.status; throw er; }
   return json;
 }
 // Ошибка в коде на чужом телефоне: шлём на сервер текст и место (без пользователя), не больше пяти за запуск
@@ -113,7 +113,7 @@ async function flushBatch() {
     const it = r[i] || { s: 500, j: {} };
     if (it.s === 401) { S.me = null; render(); }
     if (it.s >= 200 && it.s < 300) x.resolve(it.j);
-    else x.reject(new Error(it.j.error || 'Сервер не ответил. Проверь интернет.'));
+    else { const er = new Error(it.j.error || 'Сервер не ответил. Проверь интернет.'); er.status = it.s; x.reject(er); }
   });
 }
 const post = (u, b = {}) => api('POST', u, b);
@@ -1289,7 +1289,9 @@ async function loadState() {
 }
 async function loadGang() {
   if (!S.activeGang) { S.gang = null; await Promise.all([loadPolls(), loadGEvents()]); return; }
-  try { S.gang = await get(`/api/gangs/${S.activeGang}`); } catch { S.gang = null; S.activeGang = null; }
+  // Сбой сети — не повод забыть своих: оставляем, что было, следующий заход перечитает. Сбрасываем, только если сервер сказал «нет такой» или «не твоя»
+  try { S.gang = await get(`/api/gangs/${S.activeGang}`); }
+  catch (e) { if (e && (e.status === 403 || e.status === 404)) { S.gang = null; S.activeGang = null; } else if (S.gang && S.gang.gang.id !== S.activeGang) S.gang = null; }
   await Promise.all([loadPolls(), loadBets(), loadGEvents(), loadCV(), loadWars(), loadSanta(), loadFriday(), loadWave()]);
   // Личную ссылку-приглашение готовим заранее: «Поделиться» на iPhone срабатывает только сразу по нажатию
   if (S.gang && S.gang.gang.canInvite && !linkCache(S.gang.gang.id)) inviteLink(S.gang.gang.id);
@@ -1899,7 +1901,7 @@ async function refresh({ all = false } = {}) {
   if (all || t === 'chats') jobs.push(loadChats(), loadBoard());
   if (all || t === 'chats' || t === 'games') jobs.push(loadCrew());
   if (inGang()) ensureGang();
-  if (all || inGang() || t === 'games') jobs.push(loadGang(), loadGangExtra());
+  if (all || inGang() || t === 'games' || t === 'near') { ensureGang(); jobs.push(loadGang(), loadGangExtra()); }
   if (all && !S.changes) jobs.push(loadChanges());
   if (all || t === 'near') jobs.push(loadEvents(), S.experts && S.experts.q ? null : loadExperts());
   if (all || t === 'games') jobs.push(loadQuiz(), loadBlitz(), loadLeague('W').catch(() => {}), loadDuels(), loadTour());
@@ -1984,12 +1986,12 @@ function render() {
 
 // «Об Этаже»: цель и функции в шести карточках, мемным тоном. Один текст — для входа, новичков и профиля
 const ABOUT_TILES = [
-  ['office', 'Кто в офисе', 'Отметься — и банда видит, что ты тут. Больше никаких «ты сегодня где?» в пяти чатах.'],
-  ['coffee', 'Зовы', 'Кофе, обед, «домой», «перезвони» — в одно касание. Банда отвечает кнопкой, а не созвоном.'],
-  ['lunch', 'Очередь в столовой', 'Свои подсказывают, есть ли очередь. Лучше узнать заранее, чем стоять с подносом и рефлексировать.'],
-  ['flag', 'Банды', 'Не отдел по списку, а свои: с кем обедаешь, пьёшь кофе и сидишь рядом. Общий чат, опросы, неделя офиса, дни рождения.'],
-  ['game', 'Игры и зёрна', 'Задания дня, квизы, блиц, морской бой. За всё — зёрна, на них — шмотки для аватара.'],
-  ['trophy', 'Лига банд', 'Банды соревнуются за неделю и месяц. Победителям — кубки, венки и вечная слава до следующего месяца.']
+  ['office', 'Кто в офисе', 'Отметься — и свои видят, что ты тут. Больше никаких «ты сегодня где?» в пяти чатах.'],
+  ['coffee', 'Зовы', 'Кофе, обед, «ты где?» — в одно касание. Свои отвечают кнопкой, а не созвоном.'],
+  ['flag', 'Свои', 'Не отдел по списку, а те, с кем обедаешь, пьёшь кофе и сидишь рядом. Видишь только их, и они — тебя.'],
+  ['lunch', 'События и опросы', 'Сабантуй, день рождения, «куда на обед» — собери своих и увидишь, кто идёт.'],
+  ['game', 'Игры и зёрна', 'Блиц, квиз, задача дня, морской бой и дуэли. За всё — зёрна, на них — шмотки для аватара.'],
+  ['trophy', 'Споры и респект', 'Поспорь на зёрна, чем кончится совещание. Скажи спасибо тому, кто выручил, — ему придут зёрна.']
 ];
 function aboutHtml({ cta = true } = {}) {
   return `<div class="about">
@@ -2481,7 +2483,7 @@ function stageHello() { const h = mskHour(); return h < 5 ? 'Доброй ноч
 function faceRow(ps) {
   const rank = (p) => (p.where === 'office' ? 0 : p.where === 'home' ? 1 : ['vacation', 'sick'].includes(p.where) ? 2 : 3);
   const cls = (p) => ['f-in', 'f-home', 'f-away', 'f-mute'][rank(p)];
-  const tag = (p) => (p.where === 'office' ? 'в офисе' : p.where === 'home' ? 'дома' : p.where === 'vacation' ? 'отпуск' : p.where === 'sick' ? 'болеет' : 'молчит');
+  const tag = (p) => (p.where === 'office' ? 'в офисе' : p.where === 'home' ? 'дома' : p.where === 'vacation' ? 'отпуск' : p.where === 'sick' ? 'болеет' : p.where === 'weekend' ? 'выходной' : p.where === 'night' ? 'до утра' : 'молчит');
   const sorted = [...ps].sort((a, b) => rank(a) - rank(b));
   const add = S.me.gangs.length ? `data-act="gang-invite" data-id="${S.activeGang || S.me.gangs[0].id}"` : 'data-act="crew-share"';
   return `<div class="faces" role="list">${sorted.map((p, i) => `<button class="face ${cls(p)}" role="listitem" style="--i:${Math.min(i, 10)}" data-act="person" data-id="${p.id}" aria-label="${esc(p.nick)}: ${tag(p)}"><span class="face-ava">${avatar(p.look, 52)}</span><b class="ellipsis">${nk(p)}</b><small>${tag(p)}</small></button>`).join('')}<button class="face f-add" role="listitem" ${add} aria-label="Позвать своих по ссылке"><span class="face-ava">+</span><b>Позвать</b><small>по ссылке</small></button></div>`;
@@ -2523,9 +2525,15 @@ function renderStage() {
   const invite = S.me.gangs.length ? `<button class="linkbtn" data-act="gang-invite" data-id="${S.activeGang || S.me.gangs[0].id}">+ Позвать своих</button>` : '<button class="linkbtn" data-act="crew-share">+ Позвать своих по ссылке</button>';
   const evening = mskHour() >= 18;
   const special = ['home', 'vacation', 'sick', 'slack'].includes(st.presence.where);
+  const dayOff = !!st.dayOff && !st.checkin && !special;
   let top = '';
   if (evening && st.tomorrow && !st.tomorrow.noGang) top = stageTomorrow();
-  else if (st.night) top = `<div class="stage-head"><div><div class="stage-hi">${stageHello()}</div><h2>Офисы засыпают</h2><p class="stage-sub">Утром отметься снова — увидишь, кто из своих рядом.</p></div>${homeArt('moon', 72, 'bob')}</div>`;
+  else if (dayOff) {
+    // Выходной или праздник: спрашивать «где ты?» незачем. Кто всё-таки приехал — отметится одной кнопкой
+    const o = primaryOffice();
+    top = `<div class="stage-head"><div><div class="stage-hi">${stageHello()}</div><h2>${typeof st.dayOff === 'string' ? esc(st.dayOff.replace(/ \(.*\)$/, '')) : 'Выходной'}</h2><p class="stage-sub">Отмечаться не нужно. В рабочий день спросим снова.</p></div>${homeArt('house', 72, 'bob')}</div>
+      ${o ? `<div class="stage-alt"><button class="alt" data-act="checkin" data-v="${esc(o.id)}">${homeArt('office', 20)}Я всё-таки в офисе — ${esc(o.name)}</button></div>` : ''}`;
+  } else if (st.night) top = `<div class="stage-head"><div><div class="stage-hi">${stageHello()}</div><h2>Офисы засыпают</h2><p class="stage-sub">Утром отметься снова — увидишь, кто из своих рядом.</p></div>${homeArt('moon', 72, 'bob')}</div>`;
   else if (st.checkin) {
     const here = (ps || []).filter((r) => r.where === 'office' && r.office === st.checkin.office).length;
     top = `<div class="stage-head in"><div><div class="stage-hi">Ты в офисе · с ${esc(st.checkin.since || '')}</div><h2>${esc(st.checkin.name)}</h2><p class="stage-sub">${here ? `Своих рядом: <em>${here}</em>` : 'Из своих тут пока никого — позови'}</p></div>${homeArt('office', 72, 'bob')}</div>
@@ -2544,7 +2552,10 @@ function renderStage() {
     const nMute = ps.filter((p) => !['office', 'home', 'vacation', 'sick'].includes(p.where)).length;
     const open = !!(S.pgOpen || {}).all;
     const showFaces = !(evening && st.tomorrow && !st.tomorrow.noGang);
-    people = `${showFaces ? `<div class="stage-count"><span class="${nIn ? 'hot' : ''}"><b>${nIn}</b> в офисе</span><span><b>${nHome}</b> дома</span><span><b>${nMute}</b> ${plural(nMute, 'молчит', 'молчат', 'молчат')}</span></div>${faceRow(ps)}` : ''}
+    // В выходной счётчики «дома» и «молчат» бессмысленны: показываем только тех, кто всё-таки в офисе
+    const count = st.dayOff ? (nIn ? `<div class="stage-count"><span class="hot"><b>${nIn}</b> в офисе</span></div>` : '')
+      : `<div class="stage-count"><span class="${nIn ? 'hot' : ''}"><b>${nIn}</b> в офисе</span><span><b>${nHome}</b> дома</span><span><b>${nMute}</b> ${plural(nMute, 'молчит', 'молчат', 'молчат')}</span></div>`;
+    people = `${showFaces ? `${count}${faceRow(ps)}` : ''}
       <button class="stage-more" data-act="pg-toggle" data-v="all" aria-expanded="${open}"><span>${open ? 'Свернуть список' : `Все свои · ${ps.length}`}</span><span class="pm" aria-hidden="true">${open ? '−' : '+'}</span></button>
       ${open ? `<div class="stage-full">${renderPeopleFull()}</div>` : ''}`;
   }
@@ -2607,7 +2618,7 @@ function renderPeopleFull() {
   }).join('');
   const nl = S.state && S.state.nameLock;
   const nameStrip = nl ? `<button class="week-lock-strip" data-act="open-sec" data-v="name">${ico('lock', 16)}<span>Имена коллег скрыты: ${nl.named} из ${nl.total} своих указали имя, и ты видишь только ники. <b>Указать своё →</b></span></button>` : '';
-  const hint = S.fx && S.fx.weekLock ? planLockMsg(S.fx.weekLock, true) : S.fx && S.fx.weekHint && !(S.state && S.state.night && S.state.tomorrow && !S.state.tomorrow.noGang) ? `<div class="week-hint">${ico('where', 16)}<span>${S.fx.weekHint.today ? 'Сегодня' : 'Самый людный день недели — ' + esc(S.fx.weekHint.label) + ':'} в офисе по планам <b>${S.fx.weekHint.office} ${plural(S.fx.weekHint.office, 'человек', 'человека', 'человек')}</b> из своих</span></div>` : '';
+  const hint = '';   // плана на неделю больше нет — нет и подсказок про него
   return `${html}${hint}${nameStrip}`;
 }
 
@@ -2618,6 +2629,12 @@ function invitesCard() {
       <div class="grow" style="min-width:0"><div style="font-weight:900">${esc(i.gang.name)}</div><div class="where">${i.gang.members} ${plural(i.gang.members, 'человек', 'человека', 'человек')} · зовёт ${esc(i.from)}</div></div>
       <button class="btn small" data-act="invite-accept" data-id="${i.id}">Вступить</button><button class="btn small ghost" data-act="invite-decline" data-id="${i.id}" aria-label="Отказаться">Нет</button></div>`).join('')}</section>` : '';
 }
+// Данные своих не пришли (сеть моргнула) — тихо пробуем ещё раз, не чаще раза в 8 секунд. Экран при этом не ждёт
+let gangRetryAt = 0;
+function gangRetry() {
+  if (Date.now() - gangRetryAt < 8000) return; gangRetryAt = Date.now();
+  ensureGang(); Promise.all([loadGang(), loadGangExtra()]).then(() => { if (S.gang) render(); }).catch(() => {});
+}
 function renderNear() {
   if (!S.state) return '<div class="card"><p class="sub">Загружаем…</p></div>';
   const aboutCard = S.me.newbie3 && !store.get('aboutSeen') ? `<button class="linkbtn about-link" data-act="open" data-v="about">Что такое Этаж? За 30 секунд →</button>` : '';
@@ -2625,15 +2642,15 @@ function renderNear() {
   const prankStrip = pr ? `<div class="prank-strip">${avatar(S.me.look, 34)}<span class="grow"><b>${esc(pr.from)} тебя ${pr.f ? 'разыграла' : 'разыграл'}</b><span class="small">${{ coffee: 'Кофе на одежде', sticker: 'Стикер на спине', mustache: 'Усы маркером' }[pr.k] || 'Розыгрыш'} — до конца дня</span></span></div>` : '';
   const first = !S.homeSeen; S.homeSeen = true;
   const wrap = (html) => `<div class="home ${first ? 'home-in' : ''}">${html}</div>`;
-  if (!S.me.gangs.length) {
+  const G = S.me.gangs.length ? renderGang() : null;
+  if (S.me.gangs.length && (!G || G.loading)) gangRetry();
+  if (!G || G.loading) {
     const ev = renderGEvents().trim();
     return wrap(`${prankStrip}${renderStage()}${aboutCard}${renderPushNudge()}
       ${(S.people || []).length ? `<section class="qcalls one"><button class="qcall" style="--c:#B45309" data-act="respect-pick">handРеспект</button></section>` : ''}
       ${lifeGroup('Впереди', '<button class="linkbtn life-add" data-act="gev-new">+ Событие</button>')}<section class="card ahead gevents">${ev || '<p class="small ahead-empty">Пока ничего не запланировано. Встреча, день рождения, поход в бар — заведи событие, соберём, кто идёт.</p>'}</section>
       ${lifeGroup('Общее')}${renderLifeTiles(null, null)}${renderAdvent(true)}`);
   }
-  const G = renderGang();
-  if (!G || G.loading) return wrap(`${prankStrip}${renderStage()}${G ? G.loading : ''}`);
   return wrap(`${prankStrip}
     ${renderStage()}${aboutCard}${renderPushNudge()}
     ${renderQuickCalls()}
@@ -3026,14 +3043,10 @@ const expertRow = (p) => `<div class="expert">
 function renderFind() {
   const f = S.find || {};
   const res = f.items ? (f.items.length ? f.items.map((x) => {
-    let act = '';
-    if (x.shared.length) act = `<button class="btn small" data-act="dm-open" data-id="${x.id}">Написать</button>`;
-    else if (x.company) act = `<button class="btn small" data-act="find-crew" data-v="${esc(x.nick)}">В свои</button>`;
-    else if (!S.me.gangs.length) act = '<span class="small">сначала сколоти банду</span>';
-    const inv = x.invitable.map((g) => g.pending ? `<span class="chip" style="cursor:default">«${esc(g.name)}» · ждём ответа</span>` : `<button class="chip" data-act="find-invite" data-gang="${g.id}" data-id="${x.id}">Позвать в «${esc(g.name)}»</button>`).join('');
+    // Банд больше нет: человек либо уже из своих (тогда ему пишут), либо его можно позвать в свои
+    const act = x.mine || x.shared.length ? `<button class="btn small" data-act="dm-open" data-id="${x.id}">Написать</button>` : `<button class="btn small" data-act="find-crew" data-v="${esc(x.nick)}">В свои</button>`;
     return `<div class="find-row"><div class="person2">${tap(x.id, avatar(x.look, 40))}<div class="grow" style="min-width:0"><div style="font-weight:900">${nk(x)}</div>
-      <div class="where ellipsis">${[x.company ? `из ${x.company}` : '', x.name, x.shared.length ? 'в банде ' + x.shared.join(', ') : ''].filter(Boolean).map(esc).join(' · ') || 'пока не в твоих бандах'}</div></div>${act}</div>
-      ${inv ? `<div class="chips">${inv}</div>` : ''}</div>`;
+      <div class="where ellipsis">${[x.name, x.mine || x.shared.length ? 'из своих' : ''].filter(Boolean).map(esc).join(' · ') || 'пока не из твоих'}</div></div>${act}</div></div>`;
   }).join('') : (f.topics && f.topics.length ? '' : `<p class="sub">${esc(f.hint || 'Никого не нашли')}</p>`)) : '<p class="small">Ник — по части, например «енот». Тема — «парковка», «Jira»: найдём, кто за это отвечает. Имя — только если человек открыл его всем. Почта — целиком. Коллег из другой компании ищем только по нику целиком или по почте.</p>';
   // «Кто знает?» — тот же поиск: по темам из профилей («Спроси меня про») и по роли
   const pop = (S.experts && S.experts.popular) || [];
@@ -3046,7 +3059,7 @@ function renderFind() {
     ${res}
     ${topics}
     ${mineEmpty ? '<button class="week-lock-strip" data-act="open-sec" data-v="work">' + ico('help', 16) + '<span>Тебя тоже могут искать по теме: заполни «Чем занимаюсь» и «Спроси меня про». <b>Заполнить →</b></span></button>' : ''}
-    <p class="small" style="margin:0">Позвать можно только в свою банду — человек сам решит, вступать ли. Не хочешь, чтобы тебя находили, — выключи в профиле: «Приватность, звук и уведомления».</p>`;
+    <p class="small" style="margin:0">«В свои» — это заявка: человек сам решит, принять ли. Не хочешь, чтобы тебя находили, — выключи в профиле: «Приватность, звук и уведомления».</p>`;
 }
 
 // ===== Вкладка «Чаты»: банды и личные переписки одним списком =====
@@ -3209,13 +3222,19 @@ function officeGate() {
 // ----- Праздники: адвент-календарь и Тайный Санта -----
 const MONTHS_GEN = ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'];
 const dayHuman = (d) => `${Number(d.slice(8, 10))} ${MONTHS_GEN[Number(d.slice(5, 7)) - 1]}`;
+// Куда вести из окошка адвента, чтобы задание можно было сделать в одно нажатие
+const ADV_GO = {
+  thanks: ['data-act="respect-pick"', 'Сказать спасибо'], dm: ['data-act="dm-list"', 'К переписке'], meme: ['data-act="dm-list"', 'Выбрать, кому отправить'],
+  ahead: ['data-act="tab" data-v="near"', 'К событиям и опросам'], checkin: ['data-act="tab" data-v="near"', 'Отметиться'], call: ['data-act="tab" data-v="near"', 'Позвать своих'],
+  duel: ['data-act="tab" data-v="games"', 'К играм'], ny_look: ['data-act="ava-open"', 'Переодеться']
+};
 function renderAdvent(compact = false) {
   const a = S.advent;
   if (!a || !a.active) return '';
   const t = a.today;
   if (compact) {
     if (t.opened) return '';
-    return `<button class="adv-strip" data-act="tab" data-v="games"><span class="adv-strip-n">${t.n}</span><span class="grow"><b>Окошко адвента ждёт</b><span class="small">${t.kind === 'open' ? 'Сегодня без задания — просто открой' : esc(t.title)}</span></span><span aria-hidden="true">→</span></button>`;
+    return `<button class="adv-strip" data-act="open" data-v="advent"><span class="adv-strip-n">${t.n}</span><span class="grow"><b>Окошко адвента ждёт</b><span class="small">${t.kind === 'open' ? 'Сегодня без задания — просто открой' : esc(t.title)}</span></span><span aria-hidden="true">→</span></button>`;
   }
   const lead = (new Date(Date.parse(a.days[0].day + 'T12:00:00Z')).getUTCDay() + 6) % 7;
   const cells = Array.from({ length: lead }, () => '<span class="adv-d pad"></span>').join('')
@@ -3226,7 +3245,7 @@ function renderAdvent(compact = false) {
     : `<p class="small">${esc(t.text)}</p>`;
   const btn = t.opened ? `<div class="adv-done">${ico('check', 16)} Открыто, +2 зерна. Завтра новое окошко</div>`
     : t.ready ? '<button class="btn" data-act="advent-open">Открыть окошко · +2</button>'
-    : '<button class="btn ghost" disabled>Сначала задание</button>';
+    : `${ADV_GO[t.kind] ? `<button class="btn" ${ADV_GO[t.kind][0]}>${ADV_GO[t.kind][1]}</button>` : ''}<p class="small" style="margin:8px 0 0">Сделай задание и вернись — окошко откроется.</p>`;
   return `<section class="card adv">
     <button class="adv-head" data-act="adv-grid" aria-expanded="${!!S.advGrid}"><span class="card-title">tree Адвент-календарь</span><span class="small grow" style="text-align:right">${a.count} из 31</span><span class="pm" aria-hidden="true">${S.advGrid ? '−' : '+'}</span></button>
     ${S.advGrid ? `<div class="adv-week${unfold('advgrid')}" aria-hidden="true">${['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'].map((x) => `<i>${x}</i>`).join('')}</div>
@@ -4710,7 +4729,7 @@ function renderGang() {
   const multi = gangs.length > 1 ? `<div class="note warn">Теперь банда может быть только одна. Ты в ${gangs.length}: очки Лиги идут в «${esc(gangs[0].name)}» (в неё ты вступил раньше). Выйди из лишних, чтобы не путаться.</div>` : '';
   if (!gangs.length) return null;
   const v = S.gang;
-  if (!v) return { loading: '<div class="card"><p class="sub">Загружаем банду…</p></div>' };
+  if (!v) return { loading: '<div class="card"><p class="sub">Загружаем…</p></div>' };
   const g = v.gang;
   const msgs = v.messages.map(renderMsg).join('') || '<p class="sub">Сообщения и зовы живут 24 часа. Начни первым|первой.</p>';
   // Что ждёт меня в банде — для ленты «Сейчас важно» во вкладке «Чат» и счётчика на «Жизни»
@@ -5671,6 +5690,7 @@ function renderSheet() {
     case 'office-req': return sheetWrap('Заявка на офис', renderOfficeReq());
     case 'blitz': return sheetWrap(S.blitz && S.blitz.set ? S.blitz.set.title : 'Блиц', renderBlitzPlay());
     case 'poll-new': return sheetWrap('Новый опрос', renderPollNew());
+    case 'advent': return sheetWrap('Адвент', renderAdvent() || '<p class="sub">Адвент закончился — до следующего декабря.</p>');
     case 'g-blitz': return sheetWrap('Блиц', renderBlitzCard() || '<p class="sub">Сейчас блица нет — следующий скоро.</p>');
     case 'g-quiz': return sheetWrap('Квиз недели', renderQuiz() || '<p class="sub">Квизов пока нет.</p>');
     case 'g-guess': return sheetWrap('Кто из наших?', renderGuess() || '<p class="sub">Игра пока недоступна.</p>');
@@ -6592,7 +6612,7 @@ const AVA_PRESETS = [
   { id: 'biker', legend: true, name: 'Байкер', look: { outfit: 'biker', neck: 'chain_gold', hat: 'none', mask: 'none', glasses: true, glassesStyle: 'aviator', glassesColor: 'gold', lensColor: 'grey', hairStyle: 'slick', mouth: 'smirk', eyeShape: 'sly', prop: 'none', bg: 'street' } },
   { id: 'cyber', legend: true, name: 'Киберпанк', look: { outfit: 'cyber', mask: 'visor', neck: 'none', hat: 'none', glasses: false, hairStyle: 'mohawk', hair: '#FF6FA8', mouth: 'neutral', prop: 'none', bg: 'slate' } },
   { id: 'anime', legend: true, name: 'Аниме-герой', look: { hairStyle: 'anime', eyeShape: 'anime', outfit: 'jacket', hoodie: 'orange', hat: 'none', mask: 'none', glasses: false, mouth: 'grin', prop: 'none', bg: 'sun' } },
-  { id: 'knight', legend: true, name: 'Рыцарь банды', look: { outfit: 'armor', hat: 'knight', mask: 'none', glasses: false, prop: 'none', neck: 'none', mouth: 'neutral', bg: 'slate' } },
+  { id: 'knight', legend: true, name: 'Рыцарь', look: { outfit: 'armor', hat: 'knight', mask: 'none', glasses: false, prop: 'none', neck: 'none', mouth: 'neutral', bg: 'slate' } },
   { id: 'king', legend: true, name: 'Король этажа', look: { outfit: 'suit', hoodie: 'burgundy', hat: 'royal', mask: 'none', neck: 'chain_gold', prop: 'none', mouth: 'smirk', bg: 'sun' } },
   { id: 'diver', legend: true, name: 'Ныряю в задачи', look: { outfit: 'tee', hoodie: 'blue', hat: 'none', mask: 'scuba', glasses: false, prop: 'none', neck: 'none', mouth: 'smile', bg: 'sky' } },
   { id: 'winter', legend: false, name: 'Зима близко', look: { outfit: 'puffer', hoodie: 'navy', hat: 'beanie', hatColor: 'red', mask: 'none', neck: 'none', prop: 'mug', mouth: 'smile', bg: 'street' } }
@@ -8517,6 +8537,7 @@ const actions = {
   'coach-skip'() { S.coach = 0; store.set('coachDone', 2); store.set('ia2', 1); if (S.tab !== 'near') { S.tab = 'near'; run(() => refresh()); } render(); },
   'name-abroad-toggle': (el) => run(async () => { await post('/api/me/profile', { profile: { nameAbroad: el.checked } }); await loadMe(); toast(el.checked ? 'Имя видно и в других компаниях' : 'В других компаниях видят только ник'); }),
   'findable-toggle': (el) => run(async () => { await post('/api/me/profile', { profile: { findable: el.checked } }); await loadMe(); toast(el.checked ? 'Тебя можно найти' : 'Тебя больше не найти поиском'); }),
+  'feed-all'() { S.feedAll = true; render(); },
   'vibro-toggle'(el) { store.set('vibro', el.checked); if (el.checked) sfx('confirm'); },
   'calm-toggle'(el) { store.set('calmFx', !!el.checked); applyCalm(); },
   'theme-set'(el) { store.set('theme', el.dataset.v); if (window.etazhTheme) window.etazhTheme.apply(); render(); },
@@ -8712,7 +8733,7 @@ const actions = {
   async 'install-native'() { if (deferredInstall) { deferredInstall.prompt(); await deferredInstall.userChoice; deferredInstall = null; render(); } },
   logout: () => run(async () => { await post('/api/auth/logout'); S.me = null; S.sheet = null; S.onb = { step: 'email', email: '', error: '', nicks: [] }; }),
   'delete-account': () => run(async () => {
-    if (!confirmInline('delete', 'Нажми ещё раз: аккаунт, банды без участников и зёрна удалятся навсегда')) return;
+    if (!confirmInline('delete', 'Нажми ещё раз: аккаунт, переписка и зёрна удалятся навсегда')) return;
     await api('DELETE', '/api/me'); S.me = null; S.sheet = null;
   })
 };

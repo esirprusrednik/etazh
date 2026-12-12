@@ -361,13 +361,17 @@ const mskToday = () => new Date(Date.now() + SHIFT_H * 3600e3).toISOString().sli
     await x.post(`/api/gangs/${gx.id}/messages`, { type: 'text', text: 'всем привет' });
     await x.post(`/api/crew/${y.id}/messages`, { type: 'text', text: 'привет лично' });
     await x.post('/api/me/profile', { shareOffice: false, profile: { findable: false } });
+    // Поиск: свой человек помечен — ему предлагают написать, а не звать в свои повторно
+    const found = (await x.get('/api/search?q=' + encodeURIComponent('быстрый_ёрш'))).json.items;
+    assert.ok(found.length === 1 && found[0].mine === true, 'в поиске свой помечен как свой');
     const f = (await x.get('/api/features')).json;
     const by = Object.fromEntries(f.achievements.map((a) => [a.id, a]));
     assert.ok(by.first_msg.got && by.first_dm.got && by.gang.got, 'первые шаги');
     assert.ok(by.st_hide.got && by.st_unfindable.got, 'Агент 007 и Партизан');
     assert.equal(by.st_ghost.name, '???', 'неполученная секретная — без названия');
     assert.equal(by.st_ghost.goal, null);
-    assert.equal(by.msgs10.n, 1); assert.equal(by.msgs10.goal, 10);
+    assert.ok(!by.msgs10 && !by.wave1 && !by.quests1, 'ачивки за то, чего больше нет, видит только тот, кто их уже получил');
+    assert.equal(by.calls5.goal, 5);
     assert.equal(by.dm3.n, 1);
     assert.ok(by.day3.n >= 1, 'день в приложении засчитан');
     assert.deepEqual(f.achCats.map((c) => c[0]), ['first', 'grow', 'daily', 'social', 'stealth', 'duels']);
@@ -400,8 +404,8 @@ const mskToday = () => new Date(Date.now() + SHIFT_H * 3600e3).toISOString().sli
     assert.equal(me.mood, 'Готова к кофе');
     await w.post(`/api/gangs/${gw.id}/messages`, { type: 'text', text: 'привет' });
     const achW = (await w.get('/api/features')).json.achievements;
-    assert.equal(achW.find((a) => a.id === 'first_msg').name, 'Голос подала', 'ачивки в женском роде');
-    assert.equal((await m.get('/api/features')).json.achievements.find((a) => a.id === 'first_msg').name, 'Голос подал');
+    assert.equal(achW.find((a) => a.id === 'quiz1').name, 'Угадала', 'ачивки в женском роде');
+    assert.equal((await m.get('/api/features')).json.achievements.find((a) => a.id === 'quiz1').name, 'Угадал');
     // Клиентские тексты: токены рода есть и разворачиваются, «(а)» нигде не осталось
     const app = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'public', 'js', 'app.js'), 'utf8');
     assert.ok(!/[а-яё]\((а|ла|лась)\)/.test(app), 'никаких «сделал(а)» в интерфейсе');

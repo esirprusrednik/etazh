@@ -7,11 +7,11 @@ const WD = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт'];
 
 // Архетипы: по какому счётчику и как описать. Порядок — приоритет при равенстве
 const TYPES = [
-  { id: 'caller', title: 'Заводила', icon: 'megaphone', score: (c) => c.calls * 3 + c.lunches * 3, text: 'Ты чаще других зовёшь — на кофе, обед, созвон. Без тебя банда сидела бы по углам.' },
-  { id: 'voice', title: 'Голос банды', icon: 'chat', score: (c) => c.msgs + c.dms, text: 'Пишешь много и по делу (и не очень). Чат живой во многом благодаря тебе.' },
+  { id: 'caller', title: 'Заводила', icon: 'megaphone', score: (c) => c.calls * 3 + c.lunches * 3, text: 'Ты чаще других зовёшь — на кофе, обед, созвон. Без тебя свои сидели бы по углам.' },
+  { id: 'voice', title: 'Душа компании', icon: 'chat', score: (c) => c.msgs + c.dms, text: 'Пишешь много и по делу (и не очень). С тобой переписка живая.' },
   { id: 'responder', title: 'На подхвате', icon: 'check', score: (c) => c.replies * 2, text: 'На зовы откликаешься быстро. Таких людей ценят: с тобой всё складывается.' },
   { id: 'kind', title: 'Щедрая душа', icon: 'hand', score: (c) => c.thanks_given * 5, text: 'Не жалеешь «спасибо». Это редкое качество, и люди его запоминают.' },
-  { id: 'player', title: 'Игрок', icon: 'game', score: (c) => (c.duels_started + c.battles) * 3 + c.blitz * 2 + c.quiz_any, text: 'Дуэли, морской бой, квизы — ты здесь ради азарта. Банде с тобой не скучно.' },
+  { id: 'player', title: 'Игрок', icon: 'game', score: (c) => (c.duels_started + c.battles) * 3 + c.blitz * 2 + c.quiz_any, text: 'Дуэли, морской бой, квизы — ты здесь ради азарта. Своим с тобой не скучно.' },
   { id: 'memer', title: 'Мемолог', icon: 'image', score: (c) => c.memes * 4, text: 'Мем-открытки — твой язык. Иногда одна картинка лучше трёх сообщений.' },
   { id: 'regular', title: 'Человек-офис', icon: 'office', score: (c) => c.checkins * 1.5, text: 'Отмечаешься исправно — по тебе можно сверять, кто сегодня в офисе.' }
 ];
@@ -31,7 +31,7 @@ const BADGES = [
     return [0, 1, `Сейчас в среднем ${m.replyMin < 60 ? m.replyMin + ' мин' : Math.round(m.replyMin / 60) + ' ч'}, нужно до 15 мин`];
   } },
   { id: 'caller', title: 'Заводила', icon: 'megaphone', desc: '15 зовов и обедов компанией', test: (m) => [m.c.calls + m.c.lunches, 15] },
-  { id: 'voice', title: 'Голос банды', icon: 'chat', desc: '100 сообщений в чатах и личке', test: (m) => [m.c.msgs + m.c.dms, 100] },
+  { id: 'voice', title: 'Душа компании', icon: 'chat', desc: '100 сообщений в личке', test: (m) => [m.c.msgs + m.c.dms, 100] },
   { id: 'responder', title: 'На подхвате', icon: 'check', desc: 'Отклик на 20 зовов', test: (m) => [m.c.replies, 20] },
   { id: 'kind', title: 'Щедрая душа', icon: 'hand', desc: '10 сказанных «спасибо»', test: (m) => [m.c.thanks_given, 10] },
   { id: 'thanked', title: 'Есть за что благодарить', icon: 'star', desc: '10 полученных «спасибо»', test: (m) => [m.c.thanks_got, 10] },
@@ -40,7 +40,8 @@ const BADGES = [
   { id: 'memer', title: 'Мемолог', icon: 'image', desc: '10 мем-открыток', test: (m) => [m.c.memes, 10] },
   { id: 'regular', title: 'Человек-офис', icon: 'office', desc: '20 отметок в офисе', test: (m) => [m.c.checkins, 20] },
   { id: 'streak', title: 'Без пропусков', icon: 'flame', desc: 'Серия 10 рабочих дней подряд', test: (m) => [m.c.day_streak, 10] },
-  { id: 'wave', title: 'Свой', icon: 'flag', desc: '3 волны банды', test: (m) => [m.c.waves, 3] }
+  // Волны больше нет: бейдж остаётся только у тех, кто его заработал (retired)
+  { id: 'wave', title: 'Свой', icon: 'flag', desc: '3 волны со своими', retired: true, test: (m) => [m.c.waves, 3] }
 ];
 const SHOW_MAX = 3;
 
@@ -110,7 +111,7 @@ function register(ctx) {
     const tiesCount = q('SELECT COUNT(*) AS n FROM style_ties WHERE user_id = ? AND last_at > ?').get(uid, U.now() - 60 * 864e5).n;
     return { c, hoursRaw, total, chrono, replyMin, replyN: m.reply_n || 0, tiesCount };
   }
-  const badgeList = (mt, shown = []) => BADGES.map((b) => { const [n, of, hint] = b.test(mt); const got = n >= of; return { id: b.id, title: b.title, icon: b.icon, desc: b.desc, got, n: Math.min(n, of), of, hint: got ? null : hint || null, shown: shown.includes(b.id) }; });
+  const badgeList = (mt, shown = []) => BADGES.map((b) => { const [n, of, hint] = b.test(mt); const got = n >= of; return { id: b.id, title: b.title, icon: b.icon, desc: b.desc, got, n: Math.min(n, of), of, hint: got ? null : hint || null, shown: shown.includes(b.id), retired: !!b.retired }; }).filter((b) => !b.retired || b.got);
   // Бейджи напоказ в карточке человека: только выбранные им и всё ещё заслуженные
   function shownBadges(uid, prof) {
     const want = Array.isArray(prof && prof.badges) ? prof.badges.slice(0, SHOW_MAX) : [];
@@ -152,7 +153,7 @@ function register(ctx) {
     const scored = TYPES.map((t) => ({ ...t, s: t.score(c) })).sort((a, b) => b.s - a.s);
     const enough = scored[0].s >= 15;
     const quiet = c.active_days >= 10 && c.msgs + c.dms + c.calls < c.active_days;
-    const main = quiet ? { id: 'watcher', title: 'Тихий наблюдатель', icon: 'help', text: 'Читаешь больше, чем пишешь. Банда тебя видит — напиши разок, удивишь.' }
+    const main = quiet ? { id: 'watcher', title: 'Тихий наблюдатель', icon: 'help', text: 'Читаешь больше, чем пишешь. Свои тебя видят — напиши разок, удивишь.' }
       : enough ? scored[0] : { id: 'new', title: 'Только начинаешь', icon: 'star', text: 'Стиль ещё складывается. Позови кого-нибудь на кофе, скажи спасибо, сыграй дуэль — через пару недель тут будет портрет.' };
     const traits = (enough ? scored.slice(1).filter((t) => t.s >= 10).slice(0, 2).map((t) => t.title) : []);
     if (c.day_streak >= 5) traits.push(`Серия ${c.day_streak} дн.`);

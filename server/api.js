@@ -919,6 +919,8 @@ function createApi(db) {
       beans: q('SELECT beans FROM users WHERE id = ?').get(u.id).beans,
       checkin: ci ? { office: ci.office_id, name: office.name, at: ci.at, since: U.msk(ci.at).hhmm } : null,
       today: U.msk().day, build: BUILD,
+      // Выходной или праздник: на главном экране не спрашиваем «где ты сегодня?». Строка — название праздника
+      dayOff: weekdayName(U.msk().day) ? false : (HOL.holidayName(U.msk().day) || true),
       // Для приветствия: завтра праздник (а сегодня рабочий день) — «предпраздничный» набор фраз
       tomorrowHoliday: weekdayName(U.msk().day) ? HOL.holidayName(addDays(U.msk().day, 1)) : null,
       presence: presenceOf(u.profile, ci, u.id),
@@ -1349,7 +1351,7 @@ function createApi(db) {
         id: g.id, name: g.name,
         pending: !!q("SELECT 1 FROM gang_invites WHERE gang_id = ? AND to_id = ? AND status = 'pending'").get(g.id, r.id)
       }));
-      return { id: r.id, nick: r.nick, look: publicLook({ look: r.look }), company: companyOf(r) !== companyOf(u) ? (U.companyInfo(companyOf(r)) || {}).name || null : null, name: companyOf(r) !== companyOf(u) && prof.nameAbroad !== true ? '' : fullName(prof, 'all'), status: statusName(JSON.parse(r.look || '{}').status), shared: shared.map((g) => g.name), invitable };
+      return { id: r.id, nick: r.nick, look: publicLook({ look: r.look }), company: companyOf(r) !== companyOf(u) ? (U.companyInfo(companyOf(r)) || {}).name || null : null, name: companyOf(r) !== companyOf(u) && prof.nameAbroad !== true ? '' : fullName(prof, 'all'), status: statusName(JSON.parse(r.look || '{}').status), mine: circle(u.id).includes(r.id), shared: shared.map((g) => g.name), invitable };
     });
     return { items, hint: items.length ? '' : 'Никого не нашли. Человек мог отключить поиск в настройках — тогда позови его ссылкой' };
   });
