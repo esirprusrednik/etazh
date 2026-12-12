@@ -5744,7 +5744,12 @@ function renderProfile() {
     <label class="check"><input type="checkbox" data-act="weather-toggle" ${p.weather !== false ? 'checked' : ''}> <span>Погода на завтра: вечером накануне офисного дня — пуш, если ждёт дождь, снег, мороз или жара</span></label>
     <label class="check"><input type="checkbox" data-act="digest-toggle" ${p.digest !== false ? 'checked' : ''}> <span>Утренняя сводка: один пуш в рабочий день около 11:30, если есть дела и ты ещё не заходил${meG('', 'а')}</span></label>
     <label class="check"><input type="checkbox" data-act="findable-toggle" ${p.findable !== false ? 'checked' : ''}> <span>Меня можно найти по нику и рабочей почте — и позвать в свои</span></label>
-    <label class="check"><input type="checkbox" data-act="name-abroad-toggle" ${p.nameAbroad === true ? 'checked' : ''}> <span>Людям из других компаний можно находить меня по имени и видеть его. Без этого они находят только по нику и видят ник с аватаром</span></label>
+      ${(() => {
+        // «В фокус»: пауза пушей на время. Сообщения и зовы не теряются — придут в личку, просто без звонка в карман
+        const f = S.me.profile && S.me.profile.focus > Date.now() ? S.me.profile.focus : null;
+        return f ? `<div class="field">В фокусе до ${hhmm(f)}<span class="small">Пуши ждут. Свои видят у тебя наушники.</span><button class="btn ghost" data-act="focus-off">Вернуться на связь</button></div>`
+          : `<div class="field">В фокус — пуши на паузу<div class="chips">${[['30', '30 минут'], ['60', 'Час'], ['120', 'Два часа'], ['eod', 'До 19:00']].map(([v, t]) => `<button class="chip" data-act="focus-set" data-v="${v}">${t}</button>`).join('')}</div><span class="small">Зовы и сообщения никуда не денутся — увидишь их после.</span></div>`;
+      })()}
     <div class="field">Кто может писать мне в личку<div class="chips">${[['all', 'Все'], ['gang', 'Свои'], ['none', 'Никто']].map(([k, t]) => `<button class="chip ${(p.dmFrom || 'all') === k ? 'on' : ''}" data-act="dm-from" data-v="${k}">${t}</button>`).join('')}</div>
       <span class="small" style="font-weight:600">Свои (избранные) могут писать всегда. Уже начатые переписки ограничение не обрывает — их закрывают крестиком.</span></div>
     <div class="field">Оформление<div class="seg">${[['auto', 'Как в телефоне'], ['light', ico('sun', 16) + ' Светлое'], ['dark', ico('moon', 16) + ' Тёмное']].map(([k, t]) => `<button class="seg-b ${themePref() === k ? 'on' : ''}" data-act="theme-set" data-v="${k}">${t}</button>`).join('')}</div></div>
@@ -7011,6 +7016,12 @@ const actions = {
     S.sheet = 'shop'; await loadMe(); S.shop = await get('/api/shop');
   }),
   'prank-off': () => run(async () => { await post('/api/me/prank/off'); toast('Чисто!'); await loadMe(); if (S.sheet === 'shop') S.shop = await get('/api/shop'); }),
+  'focus-set': (el) => run(async () => {
+    await post('/api/me/profile', { profile: { focus: el.dataset.v === 'eod' ? 'eod' : Number(el.dataset.v) } });
+    await loadMe();
+    toast(S.me.profile.focus > Date.now() ? `В фокусе до ${hhmm(S.me.profile.focus)}. Пуши подождут` : 'Рабочий день уже кончился — пуши и так молчат');
+  }),
+  'focus-off': () => run(async () => { await post('/api/me/profile', { profile: { focus: null } }); await loadMe(); toast('Снова на связи'); }),
   'pranks-allow': (el) => run(async () => { const on = el.dataset.v === '1'; await post('/api/me/pranks', { allow: on }); await loadMe(); toast(on ? 'Свои могут тебя разыгрывать' : 'Подлянки выключены'); }),
   buy: (el) => run(async () => {
     await post('/api/shop/buy', { item: el.dataset.v, gangId: S.shopGang || S.activeGang });
@@ -7191,7 +7202,6 @@ const actions = {
     render();
   },
   'coach-skip'() { S.coach = 0; store.set('coachDone', 2); store.set('ia2', 1); if (S.tab !== 'near') { S.tab = 'near'; run(() => refresh()); } render(); },
-  'name-abroad-toggle': (el) => run(async () => { await post('/api/me/profile', { profile: { nameAbroad: el.checked } }); await loadMe(); toast(el.checked ? 'Имя видно и в других компаниях' : 'В других компаниях видят только ник'); }),
   'findable-toggle': (el) => run(async () => { await post('/api/me/profile', { profile: { findable: el.checked } }); await loadMe(); toast(el.checked ? 'Тебя можно найти' : 'Тебя больше не найти поиском'); }),
   'feed-all'() { S.feedAll = true; render(); },
   'vibro-toggle'(el) { store.set('vibro', el.checked); if (el.checked) sfx('confirm'); },
