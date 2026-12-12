@@ -2647,7 +2647,7 @@ function renderNear() {
   if (!G || G.loading) {
     const ev = renderGEvents().trim();
     return wrap(`${prankStrip}${renderStage()}${aboutCard}${renderPushNudge()}
-      ${(S.people || []).length ? `<section class="qcalls one"><button class="qcall" style="--c:#B45309" data-act="respect-pick">handРеспект</button></section>` : ''}
+      ${renderQuickCalls()}
       ${lifeGroup('Впереди', '<button class="linkbtn life-add" data-act="gev-new">+ Событие</button>')}<section class="card ahead gevents">${ev || '<p class="small ahead-empty">Пока ничего не запланировано. Встреча, день рождения, поход в бар — заведи событие, соберём, кто идёт.</p>'}</section>
       ${lifeGroup('Общее')}${renderLifeTiles(null, null)}${renderAdvent(true)}`);
   }
@@ -3461,12 +3461,12 @@ function renderOffice() {
 }
 
 function renderQuickCalls() {
-  if (!S.me.gangs.length) return '';
-  const gang = S.activeGang || S.me.gangs[0].id;
+  // Зовы — всем своим, и из бывшей банды, и добавленным по ссылке. Своих нет — звать некого
+  if (!(S.people || []).length) return '';
   const items = [['coffee', 'На кофе', '#8B5A2B'], ['lunch', 'На обед', '#1F7A3A'], ['where', 'Ты где?', '#0E7490']];
   const sent = S.callSent && Date.now() - S.callSent.at < 120e3 ? S.callSent.kind : '';
   return `<section class="qcalls" aria-label="Быстрые зовы своим">
-    ${items.map(([k, label, bg], n) => `<button class="qcall ${sent === k ? 'sent' : ''}" style="--c:${bg};--i:${n}" data-act="call-open" data-kind="${k}" data-gang="${gang}">${art({ coffee: 'coffee', lunch: 'lunch', where: 'pin' }[k], 40)}<span>${sent === k ? 'Зов ушёл' : label}</span></button>`).join('')}
+    ${items.map(([k, label, bg], n) => `<button class="qcall ${sent === k ? 'sent' : ''}" style="--c:${bg};--i:${n}" data-act="call-open" data-kind="${k}">${art({ coffee: 'coffee', lunch: 'lunch', where: 'pin' }[k], 40)}<span>${sent === k ? 'Зов ушёл' : label}</span></button>`).join('')}
     <button class="qcall" style="--c:#B45309;--i:3" data-act="respect-pick">hand<span>Респект</span></button>
   </section>`;
 }
@@ -5773,8 +5773,7 @@ function renderCompose() {
     <button class="btn wide" data-act="call-send">Позвать</button>
     <p class="small">Не больше 5 зовов в час одному человеку.</p>`;
   }
-  const gang = S.me.gangs.find((g) => g.id === c.gang);
-  const members = (S.gang && S.gang.gang.id === c.gang ? S.gang.members : []).filter((m) => !m.me);
+  const members = (S.people || []).filter((m) => m.id !== S.me.id);
   return `
     <p class="sub">Зов придёт своим в личку. Придёт пуш — тихие часы 19:00–09:00 уважаем.</p>
     <div class="field">Кому<div class="chips">
@@ -5786,7 +5785,7 @@ function renderCompose() {
     <button class="btn wide" data-act="call-send">Позвать</button>
     ${c.kind === 'lunch' && S.board && (S.board.lunchTimes || []).length ? '<button class="linkbtn" style="display:block;margin:10px auto 0" data-act="board-new" data-v="lunch">Или собрать компанию ко времени — с местом и откликами</button>' : ''}
     ${!c.to && ['coffee', 'lunch', 'home', 'wait'].includes(c.kind) ? `<p class="small" style="margin:0">«Всем своим» — это свои, кто сейчас отмечен в твоём офисе. Человека из другого офиса позови лично: выбери его выше.</p>` : ''}
-    <div class="row" style="justify-content:space-between;gap:8px"><p class="small" style="margin:0">Не больше ${callsPerHour()} зовов в час.</p><button class="linkbtn small" data-act="tpl-save">${ico('star', 14)}Сохранить шаблоном</button></div>`;
+    <div class="row" style="justify-content:space-between;gap:8px"><p class="small" style="margin:0">Не больше ${callsPerHour()} зовов в час.</p></div>`;
 }
 
 function renderSignal() {
@@ -7597,10 +7596,9 @@ const actions = {
     S.invite.plan = p; store.set('pendingPlan', p); render();
   },
   'call-open': async (el) => {
-    const gang = Number(el.dataset.gang || S.activeGang);
-    if (gang !== S.activeGang || !S.gang) { S.activeGang = gang; await loadGang().catch(() => {}); }
+    if (!S.people) await loadPeople().catch(() => {});
     const def = S.cat.calls[el.dataset.kind];
-    S.compose = { kind: el.dataset.kind, gang, to: el.dataset.to ? Number(el.dataset.to) : null, opt: def.opts[0] || null, text: '' };
+    S.compose = { kind: el.dataset.kind, to: el.dataset.to ? Number(el.dataset.to) : null, opt: def.opts[0] || null, text: '' };
     S.sheet = 'compose'; S.error = ''; render();
   },
   'c-to'(el) { saveComposeText(); S.compose.to = el.dataset.v ? Number(el.dataset.v) : null; render(); },
@@ -7615,7 +7613,7 @@ const actions = {
       if (S.tab === 'chats' && S.dm) await loadDm();
       return;
     }
-    const r = await post(`/api/gangs/${c.gang}/messages`, { type: 'call', kind: c.kind, to: c.to, opt: c.opt, text: c.text });
+    const r = await post('/api/my/call', { kind: c.kind, to: c.to, opt: c.opt, text: c.text });
     S.sheet = null;
     S.callSent = { kind: c.kind, at: Date.now() }; setTimeout(() => { if (S.tab === 'near' && !S.sheet) render(); }, 121e3);
     toast(r.near === 0 ? 'Из своих в этом офисе сейчас никого. Позови кого-то лично' : r.near ? `Зов ушёл в личку своим в этом офисе: ${r.near}` : r.quiet ? 'Зов ушёл в личку. Сейчас тихие часы — пуш может не прийти' : 'Зов ушёл каждому в личку — ответят там же');
@@ -8091,7 +8089,7 @@ const actions = {
     if (!t) return;
     // Отправка в один тап, но с паузой на «Отменить» — чтобы случайное касание никого не дёрнуло
     undoBar(`Зов «${tplLabel(t)}» уйдёт через`, () => run(async () => {
-      const r = await post(`/api/gangs/${t.gang}/messages`, { type: 'call', kind: t.kind, to: t.to, opt: t.opt, text: t.text || '' });
+      const r = await post('/api/my/call', { kind: t.kind, to: t.to, opt: t.opt, text: t.text || '' });
       toast(r.focus ? 'Зов отправлен. Кто-то в фокусе — увидит позже' : r.away ? 'Зов отправлен. Кто-то в отпуске — пуш не придёт' : r.quiet ? 'Отправлено. Сейчас тихие часы — пуш может не прийти' : 'Зов отправлен');
       if (S.gang && S.gang.gang.id === t.gang) await loadGang();
     }));

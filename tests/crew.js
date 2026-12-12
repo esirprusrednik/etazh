@@ -153,6 +153,22 @@ async function step(name, fn) {
     assert.equal((await a.get(`/api/crew/${c.id}`)).json.messages.length, 0);
   });
 
+  await step('зов всем своим без банды: приходит в личку, чужому по номеру не уходит', async () => {
+    // Двое на связи, банд у них нет: раньше таким звать было нечем
+    const e = c, f = d;
+    const first = (await e.post('/api/crew/add', { id: f.id })).json;
+    if (!first.accepted) assert.ok((await f.post('/api/crew/add', { id: e.id })).json.accepted);
+    assert.equal((await e.get('/api/me')).json.user.gangs.length, 0);
+    const r = await e.post('/api/my/call', { kind: 'where', to: f.id });
+    assert.equal(r.status, 200, JSON.stringify(r.json));
+    const view = (await f.get(`/api/crew/${e.id}`)).json;
+    assert.equal(view.messages.length, 1, 'зов лёг в личку');
+    assert.ok(view.messages[0].callText, 'это зов, а не текст');
+    assert.equal((await e.post('/api/my/call', { kind: 'where', to: 999999 })).status, 400, 'не свой — не адресат');
+    assert.equal((await e.post('/api/my/call', { kind: 'coffee' })).status, 400, 'на кофе без отметки в офисе не зовут');
+    await e.post(`/api/crew/${f.id}/remove`);
+  });
+
   await step('кто может писать: всем, банде, никому; подельникам — всегда', async () => {
     const e = await new Client().login('egor@mts.ru', 'тихий_омут');
     const f = await new Client().login('fedor@mts.ru', 'громкий_гусь');

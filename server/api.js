@@ -1492,6 +1492,53 @@ function createApi(db) {
     };
   });
 
+  // Зов своим. ids — кому вообще можно: участники банды (старый путь) или все свои — и из бывшей банды, и добавленные по ссылке.
+  // g — банда-хозяйка записи: таблица сообщений её требует; у кого банды нет, это скрытая служебная
+  function sendCall(u, g, body, ids) {
+    const def = CALLS[body.kind];
+    if (body.type !== 'call' || !def) throw bad('Неизвестный тип сообщения.');
+    const hourAgo = U.now() - 3600e3;
+    const perHour = league ? league.callsPerHour(g.id) : 3;
+    if (q("SELECT COUNT(*) AS n FROM messages WHERE user_id = ? AND type = 'call' AND at > ?").get(u.id, hourAgo).n >= perHour) throw bad(`Не больше ${perHour} зовов в час — береги нервы своих.`);
+    let toId = null;
+    if (body.to) {
+      const t = q('SELECT id FROM users WHERE id = ?').get(Number(body.to));
+      if (!t || !ids.includes(t.id) || t.id === u.id) throw bad('Этого человека нет среди своих.');
+      toId = t.id;
+    }
+    const opt = def.opts.includes(body.opt) ? body.opt : def.opts[0] || null;
+    let text = null;
+    if (def.needsText || def.textLabel) {
+      text = U.cleanText(body.text, 40) || null;
+      if (def.needsText && !text) throw bad('Заполни поле.');
+      const prob = text && U.moderationProblem(text);
+      if (prob) throw bad(prob);
+    }
+    // Зовы, ради которых надо быть рядом (кофе, обед, домой, «жду»): всей банде — только тем, кто сейчас в том же офисе.
+    // Позвать человека из другого офиса можно, но лично.
+    let officeId = null;
+    if (!toId && IN_PERSON.has(body.kind)) {
+      const ci = activeCheckin(u.id);
+      if (!ci) throw bad('Отметься в офисе — зов увидят свои, кто рядом. Или позови кого-то лично: нажми на человека.');
+      officeId = ci.office_id;
+    }
+    q('INSERT INTO messages (gang_id, user_id, type, kind, to_user_id, opt, text, at, office_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
+      .run(g.id, u.id, 'call', body.kind, toId, opt, U.seal(text), U.now(), officeId);
+    if (features) features.onEvent('call', u.id);
+    // Текст пуша нейтральный: без названий офисов и подробностей
+    const recipients = toId ? [toId] : ids.filter((id) => id !== u.id && (!officeId || (activeCheckin(id) || {}).office_id === officeId));
+    const inDm = crew && crew.fanCall ? crew.fanCall(u, recipients, body.kind, opt, U.seal(text)) : [];
+    const pushTo = new Set(inDm);
+    fireAndForget(notify(recipients.filter((id) => pushTo.has(id)), { title: u.nick, body: `${def.verb}${opt ? ' · ' + opt.toLowerCase() : ''}`, url: `/#crew/${u.id}`, tag: `dm-${u.id}` }));
+    fireAndForget(notify(recipients.filter((id) => !pushTo.has(id)), { title: u.nick, body: `${def.verb}${opt ? ' · ' + opt.toLowerCase() : ''}`, url: `/#crew/${u.id}`, tag: `dm-${u.id}` }));
+    const away = recipients.filter((id) => {
+      const r = q('SELECT profile FROM users WHERE id = ?').get(id);
+      return r && ['vacation', 'sick'].includes(presenceOf(readProfile(r.profile), activeCheckin(id)).where);
+    }).length;
+    const focus = recipients.filter((id) => { const r = q('SELECT profile FROM users WHERE id = ?').get(id); return r && focusUntil(readProfile(r.profile)); }).length;
+    return { ok: true, quiet: U.isQuietHour(), away, focus, near: officeId ? recipients.length : null };
+  }
+
   route('POST', '/api/gangs/:id/messages', async (req, body, query, params) => {
     const u = requireUser(req);
     const g = q('SELECT * FROM gangs WHERE id = ? AND hidden = 0').get(Number(params.id));
@@ -1521,48 +1568,17 @@ function createApi(db) {
       if (features) features.onEvent('text', u.id);
       return { ok: true };
     }
-    const def = CALLS[body.kind];
-    if (body.type !== 'call' || !def) throw bad('Неизвестный тип сообщения.');
-    const hourAgo = U.now() - 3600e3;
-    const perHour = league ? league.callsPerHour(g.id) : 3;
-    if (q("SELECT COUNT(*) AS n FROM messages WHERE user_id = ? AND type = 'call' AND at > ?").get(u.id, hourAgo).n >= perHour) throw bad(`Не больше ${perHour} зовов в час — береги нервы банды.`);
-    let toId = null;
-    if (body.to) {
-      const t = q('SELECT id FROM users WHERE id = ?').get(Number(body.to));
-      if (!t || !isMember(g.id, t.id) || t.id === u.id) throw bad('Этого человека нет в банде.');
-      toId = t.id;
-    }
-    const opt = def.opts.includes(body.opt) ? body.opt : def.opts[0] || null;
-    let text = null;
-    if (def.needsText || def.textLabel) {
-      text = U.cleanText(body.text, 40) || null;
-      if (def.needsText && !text) throw bad('Заполни поле.');
-      const prob = text && U.moderationProblem(text);
-      if (prob) throw bad(prob);
-    }
-    // Зовы, ради которых надо быть рядом (кофе, обед, домой, «жду»): всей банде — только тем, кто сейчас в том же офисе.
-    // Позвать человека из другого офиса можно, но лично.
-    let officeId = null;
-    if (!toId && IN_PERSON.has(body.kind)) {
-      const ci = activeCheckin(u.id);
-      if (!ci) throw bad('Отметься в офисе — зов увидят свои, кто рядом. Или позови кого-то лично: нажми на человека.');
-      officeId = ci.office_id;
-    }
-    q('INSERT INTO messages (gang_id, user_id, type, kind, to_user_id, opt, text, at, office_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
-      .run(g.id, u.id, 'call', body.kind, toId, opt, U.seal(text), U.now(), officeId);
-    if (features) features.onEvent('call', u.id);
-    // Текст пуша нейтральный: без названий офисов и подробностей
-    const recipients = toId ? [toId] : gangMembers(g.id).map((m) => m.id).filter((id) => id !== u.id && (!officeId || (activeCheckin(id) || {}).office_id === officeId));
-    const inDm = crew && crew.fanCall ? crew.fanCall(u, recipients, body.kind, opt, U.seal(text)) : [];
-    const pushTo = new Set(inDm);
-    fireAndForget(notify(recipients.filter((id) => pushTo.has(id)), { title: u.nick, body: `${def.verb}${opt ? ' · ' + opt.toLowerCase() : ''}`, url: `/#crew/${u.id}`, tag: `dm-${u.id}` }));
-    fireAndForget(notify(recipients.filter((id) => !pushTo.has(id)), { title: g.name, body: `${u.nick} ${def.verb}${opt ? ' · ' + opt.toLowerCase() : ''}`, url: `/#gang/${g.id}`, tag: `gang-${g.id}` }));
-    const away = recipients.filter((id) => {
-      const r = q('SELECT profile FROM users WHERE id = ?').get(id);
-      return r && ['vacation', 'sick'].includes(presenceOf(readProfile(r.profile), activeCheckin(id)).where);
-    }).length;
-    const focus = recipients.filter((id) => { const r = q('SELECT profile FROM users WHERE id = ?').get(id); return r && focusUntil(readProfile(r.profile)); }).length;
-    return { ok: true, quiet: U.isQuietHour(), away, focus, near: officeId ? recipients.length : null };
+    return sendCall(u, g, body, gangMembers(g.id).map((m) => m.id));
+  });
+
+  // Зов всем своим — без банды в адресе. Этим путём ходит главный экран
+  route('POST', '/api/my/call', async (req, body) => {
+    const u = requireUser(req);
+    rateLimit('msg:' + u.id, 30, 60e3);
+    const ids = circle(u.id).filter((id) => id !== u.id);
+    if (!ids.length) throw bad('Пока некого звать. Отправь своим ссылку — кнопка «Позвать» рядом с лицами на главном экране.');
+    const g = q('SELECT * FROM gangs WHERE id = ?').get(boxGang(u.id));
+    return sendCall(u, g, { ...body, type: 'call' }, ids);
   });
 
   route('POST', '/api/messages/:id/reply', async (req, body, query, params) => {
