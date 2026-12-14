@@ -3741,3 +3741,12 @@ button.poll.fold-row { flex-direction: row; align-items: center; gap: 10px; widt
 .bc.aim:hover, .bc.aim:active, .b-stage .board.armed .bc.aim:hover { background: rgba(255,214,90,.75); box-shadow: inset 0 0 0 2.5px #fff; border-radius: 7px; }
 .bc.lastshot { box-shadow: inset 0 0 0 3px #FFD23F; border-radius: 7px; }
 .scorch { background: radial-gradient(circle, rgba(40,30,30,.85) 0 24%, rgba(60,40,30,.45) 48%, transparent 72%); }
+
+/* ===== Морской бой: поле без наклона =====
+   Поле лежит плоско, как лист в клетку: клетки одного размера, корабли без искажений, полосы прицела снова ведут по строке и столбцу */
+.b-stage.play .b-sea > .board-wrap, .b-stage.done .b-sea > .board-wrap, .b-stage.play .b-mini-board .board-wrap { perspective: none; }
+.b-stage.play .board, .b-stage.done .b-sea .board { --tilt: none; transform: none; }
+.b-stage.play .b-sea > .board-wrap::after { transform: none; }
+.b-stage.play .board::before, .b-stage.done .b-sea .board::before { display: none; }
+.b-stage.play .ship-spr.h, .b-stage.done .b-sea .ship-spr.h { transform: none; }
+.aim-layer .aim-row, .aim-layer .aim-col { display: block; }
