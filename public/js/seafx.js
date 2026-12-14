@@ -153,8 +153,9 @@ function splash(c) {
   const s = c.s;
   add({ k: 'glow', x: c.cx, y: c.cy, r: s * 0.9, life: 0.22, col: '200,230,255', a: 0.5 });
   // столб: плотный у воды, выше — рассыпается в пыль и опадает
-  const col = flip('splash', { x: c.cx, y: c.cy, size: s * 5.4, ax: 0.5, ay: 0.86, life: 1.05, a: 1 });
-  for (let i = 0; i < (col ? 7 : 24); i++) {
+  const col = flip('splash', { x: c.cx, y: c.cy, size: s * 4.3, ax: 0.5, ay: 0.83, life: 0.95, a: 1 });
+  // Столб нарисован (мультяшная раскадровка) — водяная пыль из частиц к нему не идёт, она остаётся только запасным вариантом
+  for (let i = 0; i < (col ? 0 : 24); i++) {
     const up = rnd(3, 6.4) * s, side = rnd(-0.5, 0.5) * s;
     puff('mist', { x: c.cx + rnd(-0.14, 0.14) * s, y: c.cy, vx: side, vy: -up, g: 10 * s, r: rnd(0.2, 0.4) * s, grow: rnd(0.15, 0.4) * s, life: rnd(0.6, 1.05), a: 1, delay: i * 0.006 });
   }
@@ -169,7 +170,7 @@ function splash(c) {
   }
   // волны расходятся по воде, на месте падения остаётся пена
   waves(c, 2.6); foam(c);
-  for (let i = 0; i < 5; i++) puff('mist', { x: c.cx + rnd(-0.3, 0.3) * s, y: c.cy + rnd(-0.1, 0.12) * s, vx: rnd(-0.2, 0.2) * s, vy: 0, r: rnd(0.2, 0.3) * s, grow: 0.3 * s, life: rnd(0.9, 1.4), a: 0.4, delay: 0.3 });
+  if (!col) for (let i = 0; i < 5; i++) puff('mist', { x: c.cx + rnd(-0.3, 0.3) * s, y: c.cy + rnd(-0.1, 0.12) * s, vx: rnd(-0.2, 0.2) * s, vy: 0, r: rnd(0.2, 0.3) * s, grow: 0.3 * s, life: rnd(0.9, 1.4), a: 0.4, delay: 0.3 });
 }
 
 function boom(c, power0 = 1) {
@@ -178,16 +179,17 @@ function boom(c, power0 = 1) {
   add({ k: 'ring', x: c.cx, y: c.cy, r: s * 0.2, vr: s * 4.2, life: 0.4, w: 3, col: '255,214,150' });
   if (c.el) waves(c, 2.2 * power0, 2);
   // огненный шар: рвётся в стороны и сразу уходит вверх
-  const ball = flip('boom', { x: c.cx, y: c.cy - s * 0.25, size: s * 4.4, ax: 0.5, ay: 0.5, life: 0.95, a: 1, vy: -s * 0.5, vx: 0 });
-  for (let i = 0; i < Math.round((ball ? 5 : 14) * power); i++) {
+  const ball = flip('boom', { x: c.cx, y: c.cy - s * 0.2, size: s * 3.9, ax: 0.5, ay: 0.5, life: 0.9, a: 1, vy: -s * 0.35, vx: 0 });
+  // Взрыв нарисован целиком, с дымом: огонь и чёрный дым из частиц — только запасной вариант
+  for (let i = 0; i < Math.round((ball ? 0 : 14) * power); i++) {
     const a = rnd(0, TAU), v = rnd(0.6, 2.6) * s;
     puff('fire', { x: c.cx + rnd(-0.1, 0.1) * s, y: c.cy + rnd(-0.1, 0.1) * s, vx: Math.cos(a) * v, vy: Math.sin(a) * v * 0.7 - 0.9 * s, drag: 3.4, r: rnd(0.32, 0.6) * s, grow: -0.25 * s, life: rnd(0.28, 0.6), a: 1, add: true });
   }
   // чёрный дым поднимается следом и уходит по ветру
-  for (let i = 0; i < Math.round(9 * power); i++) {
+  for (let i = 0; i < Math.round((ball ? 0 : 9) * power); i++) {
     puff('smoke', { x: c.cx + rnd(-0.3, 0.3) * s, y: c.cy + rnd(-0.2, 0.1) * s, vx: rnd(-0.5, 0.5) * s + wind(c.s), vy: -rnd(0.7, 1.7) * s, drag: 1.1, r: rnd(0.24, 0.4) * s, grow: rnd(0.8, 1.3) * s, life: rnd(0.9, 1.7), a: 0.55, delay: rnd(0.05, 0.25) });
   }
-  for (let i = 0; i < Math.round(14 * power); i++) {
+  for (let i = 0; i < Math.round((ball ? 6 : 14) * power); i++) {
     const a = rnd(0, TAU); const v = rnd(120, 420) * k;
     add({ k: 'spark', x: c.cx, y: c.cy, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 60, g: 480, drag: 2.2, life: rnd(0.3, 0.75), w: rnd(1, 2.2) });
   }

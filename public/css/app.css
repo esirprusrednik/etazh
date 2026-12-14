@@ -3709,3 +3709,35 @@ button.poll.fold-row { flex-direction: row; align-items: center; gap: 10px; widt
 .ship-slot.spr.sunk { opacity: 1; }
 .ship-slot.spr.sunk .ship-spr { filter: brightness(.74) saturate(.5) sepia(.35) drop-shadow(0 0 1.5px rgba(255,120,100,.95)) drop-shadow(0 2px 4px rgba(0,6,24,.7)); }
 .b-mini-board .bc.miss::before { box-shadow: 0 0 0 1.5px rgba(3,14,44,.8); }
+
+/* ===== Морской бой: мультяшный стиль =====
+   Игрушечные корабли, нарисованная вода, взрыв и всплеск раскадровкой — в духе значков приложения: крупные формы, мало деталей.
+   Вода показывается как есть (в теме по умолчанию), сетка — белыми линиями, отметки — крупные и плоские */
+.board { background-blend-mode: normal, normal, normal, normal; box-shadow: inset 0 0 0 3px rgba(255,255,255,.35), 0 10px 0 rgba(4,40,90,.55), 0 18px 28px rgba(0,10,40,.45); border-radius: 14px; }
+.b-stage.sea-night .board, .sea-ico.sea-night .board { background-blend-mode: multiply, normal, normal, normal; }
+.b-stage.sea-tropic .board, .sea-ico.sea-tropic .board { background-blend-mode: soft-light, normal, normal, normal; }
+.b-stage.sea-ice .board, .sea-ico.sea-ice .board { background-blend-mode: luminosity, normal, normal, normal; }
+.board::after { border-radius: 9px;
+  background: linear-gradient(90deg, rgba(255,255,255,.5) 0 1.5px, transparent 1.5px) 0 0 / 10% 100%, linear-gradient(180deg, rgba(255,255,255,.5) 0 1.5px, transparent 1.5px) 0 0 / 100% 10%;
+  box-shadow: inset -1.5px -1.5px 0 rgba(255,255,255,.5); }
+.b-mini-board .board { box-shadow: inset 0 0 0 2px rgba(255,255,255,.3), 0 5px 0 rgba(4,40,90,.5); border-radius: 9px; }
+.b-mini-board .board::after { background: linear-gradient(90deg, rgba(255,255,255,.38) 0 1px, transparent 1px) 0 0 / 10% 100%, linear-gradient(180deg, rgba(255,255,255,.38) 0 1px, transparent 1px) 0 0 / 100% 10%; box-shadow: inset -1px -1px 0 rgba(255,255,255,.38); }
+.b-stage .board::before { opacity: .35; }
+.board.armed { box-shadow: inset 0 0 0 3px #FFD23F, 0 10px 0 rgba(4,40,90,.55), 0 0 26px rgba(255,210,63,.45); }
+/* корабли: без «металла» и тёмного борта — мягкая плоская тень под игрушкой */
+.ship-spr { filter: drop-shadow(0 3px 0 rgba(3,54,110,.45)) drop-shadow(0 5px 5px rgba(0,30,80,.3)); }
+.ship-slot.spr.ghost .ship-spr { opacity: .6; filter: grayscale(.4); }
+.b-stage.play .ship-spr.h, .b-stage.done .b-sea .ship-spr.h { transform: scaleY(1.1); }
+.ship-slot.spr.sunk { opacity: 1; }
+.ship-slot.spr.sunk .ship-spr { filter: drop-shadow(0 0 0 rgba(0,0,0,0)) drop-shadow(0 2px 0 rgba(120,20,10,.55)); }
+.b-stage .ship-slot.spr.ok::before { display: none; }
+/* отметки: плоские и крупные */
+.bc.miss::before { width: 34%; height: 34%; background: #fff; box-shadow: 0 0 0 3px rgba(8,96,170,.85), 0 3px 0 3px rgba(4,60,120,.35); }
+.bc.miss.auto::before { width: 16%; height: 16%; background: rgba(255,255,255,.9); box-shadow: 0 0 0 1.5px rgba(8,96,170,.7); }
+.board-wrap.opp .bc.hit, .bc.hit { background: #FF9A2E; box-shadow: inset 0 0 0 2px #FFD27A, inset 0 -4px 0 rgba(170,60,0,.35); border-radius: 7px; }
+.bc.sunk { background: #E5483A !important; box-shadow: inset 0 0 0 2px #FF9C8E, inset 0 -4px 0 rgba(120,10,0,.35); border-radius: 7px; }
+.bc.under.hit { background: rgba(255,154,46,.75) !important; }
+.bc.under.sunk { background: rgba(229,72,58,.85) !important; }
+.bc.aim:hover, .bc.aim:active, .b-stage .board.armed .bc.aim:hover { background: rgba(255,214,90,.75); box-shadow: inset 0 0 0 2.5px #fff; border-radius: 7px; }
+.bc.lastshot { box-shadow: inset 0 0 0 3px #FFD23F; border-radius: 7px; }
+.scorch { background: radial-gradient(circle, rgba(40,30,30,.85) 0 24%, rgba(60,40,30,.45) 48%, transparent 72%); }
