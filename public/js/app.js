@@ -4006,8 +4006,10 @@ function renderBoard(v, kind, mini = false) {
   // Попадания по чужим кораблям, которые ещё на плаву: видно только взрыв
   if (kind === 'opp') for (const t of shots) if (t.r !== 'miss' && !sunkAt.has(t.x * 10 + t.y)) art.push(`<div class="ship-slot boom" style="grid-area:${t.y + 1} / ${t.x + 1};--bob:-${(Date.now() + (t.x + t.y) * 230) % 1400}ms"><i class="crater"></i></div>`);
   const shout = S.bShout && Date.now() < S.bShout.until && S.bShout.board === pre ? `<div class="b-shout ${S.bShout.cls}" style="animation-delay:-${Math.max(0, Date.now() - (S.bShout.until - 1400))}ms">${esc(S.bShout.text)}</div>` : '';
+  // Чайки над водами противника летят под туманом: видны в просветах, там, где уже стреляли. Стоят после клеток — номера клеток не сдвигаются
+  const gulls = kind === 'opp' && !mini && v.status === 'play' ? '<i class="sea-gull g1" aria-hidden="true"></i><i class="sea-gull g2" aria-hidden="true"></i>' : '';
   return `<div class="board-wrap ${kind}">
-    <div class="board ${canShoot ? 'armed' : ''}" style="--sea:-${Date.now() % 24000}ms">${cells.join('')}<div class="ships-layer">${art.join('')}</div></div>${shout}
+    <div class="board ${canShoot ? 'armed' : ''}" style="--sea:-${Date.now() % 24000}ms">${cells.join('')}<div class="ships-layer">${art.join('')}</div>${gulls}</div>${shout}
   </div>`;
 }
 

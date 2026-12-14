@@ -3768,3 +3768,14 @@ button.poll.fold-row { flex-direction: row; align-items: center; gap: 10px; widt
 body.calm .b-stage.play .board-wrap.opp .bc::before { animation: none; }
 /* туман не вылезает за край поля */
 .b-stage.play .board-wrap.opp .board { overflow: hidden; }
+
+/* ===== Морской бой: чайки под туманом =====
+   Две чайки по очереди пересекают воды противника. Лежат ниже клеток и тумана (z-index: -1 внутри поля), поэтому в пелене их почти не видно,
+   а в просветах — там, где туман уже разогнан выстрелами, — видно целиком. Полёт привязан к часам (--sea), чтобы перерисовка не сбивала его */
+.sea-gull { position: absolute; z-index: -1; left: 0; top: 20%; width: 15%; aspect-ratio: 1; pointer-events: none; background: url(/art/anim/gull.webp) 0 0 / 400% 300% no-repeat;
+  filter: drop-shadow(0 6px 3px rgba(0,40,90,.35)); animation: gull-flap .84s steps(1) infinite, gull-x1 24s linear infinite; animation-delay: var(--sea, 0s); }
+.sea-gull.g2 { top: 64%; width: 12%; animation-name: gull-flap, gull-x2; animation-duration: .72s, 24s; }
+@keyframes gull-flap { 0.00% { background-position: 0.000% 0%; } 8.33% { background-position: 33.333% 0%; } 16.67% { background-position: 66.667% 0%; } 25.00% { background-position: 100.000% 0%; } 33.33% { background-position: 0.000% 50%; } 41.67% { background-position: 33.333% 50%; } 50.00% { background-position: 66.667% 50%; } 58.33% { background-position: 100.000% 50%; } 66.67% { background-position: 0.000% 100%; } 75.00% { background-position: 33.333% 100%; } 83.33% { background-position: 66.667% 100%; } 91.67% { background-position: 100.000% 100%; } }
+@keyframes gull-x1 { 0% { transform: translate(-140%, 0) rotate(97deg); opacity: 1; } 26% { transform: translate(720%, 90%) rotate(97deg); opacity: 1; } 26.01%, 100% { transform: translate(720%, 90%) rotate(97deg); opacity: 0; } }
+@keyframes gull-x2 { 0%, 49.99% { transform: translate(900%, 0) rotate(-82deg); opacity: 0; } 50% { transform: translate(900%, 0) rotate(-82deg); opacity: 1; } 78% { transform: translate(-140%, -130%) rotate(-82deg); opacity: 1; } 78.01%, 100% { transform: translate(-140%, -130%) rotate(-82deg); opacity: 0; } }
+body.calm .sea-gull { display: none; }
