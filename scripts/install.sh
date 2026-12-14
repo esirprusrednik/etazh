@@ -102,7 +102,16 @@ echo "IP сервера: ${MYIP:-?}  ·  $DOMAIN указывает на: ${DNSI
 [ -n "$MYIP" ] && [ "$MYIP" != "$DNSIP" ] && echo "⚠️  A-запись домена ещё не указывает на сервер — HTTPS-сертификат не выпустится, пока она не обновится."
 
 say "7/7 Запуск и бэкапы"
-docker compose up -d --build
+# Оборванная или двойная установка оставляет контейнер с временным именем вида 1a2b3c4d5e6f_etazh-app-1: compose переименовывает
+# старый на время замены. Следующий запуск об него спотыкается («container name is already in use»). Убираем такие заранее;
+# данные лежат в томе data, удаление контейнера их не трогает
+stale() { docker ps -a --format '{{.Names}}' | grep -E '^[0-9a-f]{12}_.+-(app|caddy)-[0-9]+$' | xargs -r docker rm -f >/dev/null 2>&1 || true; }
+stale
+if ! docker compose up -d --build; then
+  echo "Запуск не прошёл с первого раза — убираю остатки прошлой установки и пробую ещё раз."
+  stale; sleep 2
+  docker compose up -d --build
+fi
 # Caddyfile подключён в контейнер файлом: сам Caddy изменения не подхватывает. Перечитываем без остановки;
 # если в настройках ошибка, Caddy остаётся на прежних и сайт не падает
 docker compose exec -T caddy caddy reload --config /etc/caddy/Caddyfile >/dev/null 2>&1 && echo "Caddy: настройки перечитаны." || echo "⚠️  Caddy не принял новые настройки и работает на прежних: docker compose logs caddy | tail"
