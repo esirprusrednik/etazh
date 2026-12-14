@@ -306,7 +306,8 @@ function impact(pre, x, y) {
         const pts = cells.map(([a, b]) => cellAt(pre, a, b)).filter(Boolean); if (!pts.length) return;
         const kx = pts.reduce((t, q) => t + q.cx, 0) / pts.length, ky = pts.reduce((t, q) => t + q.cy, 0) / pts.length, cs = pts[0].s;
         for (const q of pts) {
-          for (let i = 0; i < 3; i++) puff('mist', { x: q.cx + rnd(-0.4, 0.4) * cs, y: q.cy + rnd(-0.25, 0.25) * cs, vx: rnd(-0.25, 0.25) * cs, vy: -rnd(0.05, 0.5) * cs, r: rnd(0.14, 0.26) * cs, grow: rnd(0.25, 0.5) * cs, life: rnd(0.9, 1.8), a: 0.6, delay: rnd(0, 1.3) });
+          // белый пар: раскалённый корпус уходит в воду — клубы поднимаются над каждой клеткой, пока корабль тонет
+          for (let i = 0; i < 9; i++) puff('mist', { x: q.cx + rnd(-0.4, 0.4) * cs, y: q.cy + rnd(-0.3, 0.3) * cs, vx: rnd(-0.3, 0.3) * cs + wind(cs) * 0.4, vy: -rnd(0.5, 1.3) * cs, drag: 1.2, r: rnd(0.22, 0.36) * cs, grow: rnd(0.45, 0.8) * cs, life: rnd(0.9, 1.6), a: 0.95, delay: rnd(0.5, 1.9) });
           // пузыри со дна: круглые белые шарики, а не пачка тонких колец
           for (let i = 0; i < 5; i++) add({ k: 'drop', x: q.cx + rnd(-0.35, 0.35) * cs, y: q.cy + rnd(-0.25, 0.25) * cs, vx: rnd(-6, 6), vy: -rnd(8, 22), g: 0, life: rnd(0.5, 0.9), r: rnd(2, 3.6) * (cs / 30), col: '255,255,255', delay: rnd(0.1, 1.6) });
           for (let i = 0; i < 4; i++) add({ k: 'drop', x: q.cx + rnd(-0.4, 0.4) * cs, y: q.cy, vx: rnd(-20, 20), vy: -rnd(40, 130), g: 340, life: rnd(0.4, 0.8), r: rnd(1.1, 2.2), col: '235,246,255', delay: rnd(0, 0.9) });

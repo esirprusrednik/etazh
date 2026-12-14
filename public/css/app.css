@@ -3814,3 +3814,27 @@ body.calm .b-stage .board::before { animation: none; }
    Остаётся только мягкий свет в углу: тёплый от солнца днём, холодный от луны ночью */
 .b-stage:not(.sea-night):not(.sea-tropic):not(.sea-ice) .board::before { background: radial-gradient(58% 48% at 94% 2%, rgba(255,247,196,.5), rgba(255,238,160,.16) 46%, transparent 74%); animation: none; }
 :root[data-theme="dark"] .b-stage:not(.sea-night):not(.sea-tropic):not(.sea-ice) .board::before { background: radial-gradient(52% 44% at 6% 2%, rgba(214,228,255,.4), rgba(170,196,255,.13) 48%, transparent 76%), linear-gradient(200deg, transparent 40%, rgba(2,6,30,.32) 100%); }
+
+/* ===== Морской бой: затопление =====
+   Подбитый корабль сначала горит и вздрагивает от взрывов, потом кренится, уходит под воду (над ним белый пар — seafx)
+   и остаётся там: бледный, синеватый, медленно дрейфует в пределах своих клеток. Красные клетки под ним — отметка «потоплен» */
+@keyframes b-sink { 0% { transform: scale(1.06); opacity: 1; } 8% { transform: rotate(-3deg) scale(1.03); } 16% { transform: rotate(3deg); } 24% { transform: rotate(-2deg); }
+  34% { transform: rotate(1deg); opacity: 1; } 60% { transform: translate(0, 7%) rotate(7deg) scale(.9); opacity: .8; } 100% { transform: translate(-3%, 2%) rotate(-2deg) scale(.92); opacity: .6; } }
+.ship-slot.spr.justsunk { animation: b-sink 3.4s cubic-bezier(.4,0,.3,1) both; animation-delay: var(--ad, 0s); }
+@keyframes spr-drown { 0%, 34% { filter: brightness(1.15) drop-shadow(0 3px 0 rgba(120,20,10,.5)); } 100% { filter: var(--deep); } }
+.ship-slot.spr { --deep: brightness(1.05) saturate(.55) hue-rotate(-12deg) blur(.35px) drop-shadow(0 0 2px rgba(190,240,255,.75)); }
+.ship-slot.spr.justsunk .ship-spr { animation: spr-drown 3.4s linear both; animation-delay: var(--ad, 0s); }
+.ship-slot.spr.sunk { opacity: .6; animation: ship-drift 7s ease-in-out infinite alternate; animation-delay: var(--bob, 0s); }
+@keyframes ship-drift { from { transform: translate(-3%, 2%) rotate(-2deg) scale(.92); } to { transform: translate(3%, 5%) rotate(2.5deg) scale(.92); } }
+.ship-slot.spr.sunk .ship-spr { filter: var(--deep); }
+.ship-slot.spr.sunk .ship-spr.v, .ship-slot.spr.justsunk .ship-spr.v { transform-origin: 50% 50%; }
+/* ночью затонувший светлее воды: бледный силуэт в лунном свете, иначе он пропадает в темноте */
+:root[data-theme="dark"] .b-stage:not(.sea-night):not(.sea-tropic):not(.sea-ice) .ship-slot.spr { --deep: brightness(1.7) saturate(.4) blur(.35px) drop-shadow(0 0 2.5px rgba(170,200,255,.9)); }
+:root[data-theme="dark"] .b-stage:not(.sea-night):not(.sea-tropic):not(.sea-ice) .ship-slot.spr.sunk { opacity: .72; }
+:root[data-theme="dark"] .b-stage:not(.sea-night):not(.sea-tropic):not(.sea-ice) .ship-slot.spr.sunk .ship-spr, :root[data-theme="dark"] .b-stage:not(.sea-night):not(.sea-tropic):not(.sea-ice) .ship-slot.spr.justsunk .ship-spr { filter: var(--deep); }
+/* свет солнца и луны слабее: пятно в углу не должно выглядеть засветкой */
+.b-stage:not(.sea-night):not(.sea-tropic):not(.sea-ice) .board::before { background: radial-gradient(58% 48% at 94% 2%, rgba(255,247,196,.34), rgba(255,238,160,.1) 46%, transparent 74%); }
+:root[data-theme="dark"] .b-stage:not(.sea-night):not(.sea-tropic):not(.sea-ice) .board::before { background: radial-gradient(52% 44% at 6% 2%, rgba(214,228,255,.2), rgba(170,196,255,.06) 48%, transparent 76%), linear-gradient(200deg, transparent 40%, rgba(2,6,30,.3) 100%); }
+body.calm .ship-slot.spr.justsunk, body.calm .ship-slot.spr.justsunk .ship-spr, body.calm .ship-slot.spr.sunk { animation: none !important; }
+/* клетка под затонувшим — полупрозрачная: сквозь красное видно воду, корабль читается как лежащий под ней */
+.bc.sunk, .bc.under.sunk { background: rgba(236,60,44,.66) !important; box-shadow: inset 0 0 0 2px rgba(255,156,142,.95); }

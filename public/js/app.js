@@ -3955,6 +3955,7 @@ function renderBoard(v, kind, mini = false) {
   // Экран перерисовывается чаще, чем идёт анимация (опрос, ход соперника). Чтобы взрыв, всплеск и надпись
   // не начинались заново и не мелькали дважды, продолжаем анимацию с того места, где она была
   const fAgo = Math.max(0, Date.now() - (S.bFreshUntil - 1400));
+  const sinking = S.bFresh && Date.now() < (S.bFreshUntil || 0) + 2200 ? S.bFresh : new Set();
   // «Добей»: клетки рядом с подбитым, но не потопленным кораблём слегка пульсируют. Два попадания в ряд — только по оси корабля
   const hint = new Set();
   if (canShoot) {
@@ -4000,7 +4001,8 @@ function renderBoard(v, kind, mini = false) {
     // Покачивание продолжается с того же места после перерисовки (отрицательная задержка), иначе корабли дёргались бы раз в секунду
     const L = sh.length, o = vertical ? 'v' : 'h';
     const scorch = hits.map((i) => `<i class="scorch" style="${vertical ? `top:${((i + 0.5) / L) * 100}%;left:50%;width:74%` : `left:${((i + 0.5) / L) * 100}%;top:50%;width:${74 / L}%`}"></i>`).join('');
-    const justSunk = isSunk && sh.some(([x, y]) => fresh.has(`${pre}:${x},${y}`));
+    // Затопление длится дольше вспышки выстрела: корабль успевает догореть и уйти под воду (3,6 с от попадания)
+    const justSunk = isSunk && sh.some(([x, y]) => sinking.has(`${pre}:${x},${y}`));
     art.push(`<div class="ship-slot spr ${state} ${hits.length ? 'hurt' : ''} ${justSunk ? 'justsunk' : ''}" ${movable ? `data-ship="${shown.indexOf(sh)}"` : ''} style="${justSunk ? `--ad:-${fAgo}ms;` : ''}${area};--bob:-${(Date.now() + (x0 * 7 + y0 * 13) * 190) % 3600}ms"><img class="ship-spr ${o}" src="/art/ships/s${L}${o}${isSunk ? 'w' : ''}.webp" alt="" draggable="false">${scorch}</div>`);
   }
   // Попадания по чужим кораблям, которые ещё на плаву: видно только взрыв
