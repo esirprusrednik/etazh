@@ -4559,10 +4559,8 @@ function renderSheet() {
       <button class="find-bar light" data-act="find-open">${ico('search', 18)}<span>Найти соперника по нику</span></button>
       <p class="small" style="margin:0">${S.duelGame === 'sea' ? 'Вызвать можно любого, кому можно написать лично. Соперник платит ставку, когда нажимает «В бой»; откажется — зёрна вернутся.' : 'Вызвать можно любого, кому можно написать лично. Дуэль появится у вас в личке.'}</p>`);
     case 'whatsnew': return sheetWrap('Что поменялось', `<div class="wn">
-      <div class="wn-i"><span>room</span><div><b>Рядом</b><p>Главный экран: где ты сегодня и все твои люди одним списком — кто в офисе, кто дома, кто в отпуске.</p></div></div>
-      <div class="wn-i"><span>chat</span><div><b>Чаты</b><p>Банды и личка вместе. Членам своей банды теперь можно писать лично — без заявки.</p></div></div>
-      <div class="wn-i"><span>office</span><div><b>Офис</b><p>Столовая, Доска объявлений, сигналы и «Мои события».</p></div></div>
-      <div class="wn-i"><span>game</span><div><b>Игры</b><p>Задания, квизы, морской бой, случайный кофе, ачивки и Лавка — всё в одном месте.</p></div></div>
+      <div class="wn-i"><span>room</span><div><b>Рядом</b><p>Главный экран: где ты сегодня и где свои. Зовы, события, опросы и споры — тут же. Банд больше нет: видишь только своих.</p></div></div>
+      <div class="wn-i"><span>game</span><div><b>Игры</b><p>Блиц, квиз, задача дня, морской бой и дуэли. Личка — по значку вверху, Лавка — по зёрнам.</p></div></div>
       <button class="btn wide" data-act="whatsnew-ok">Понятно, покажи</button></div>`);
     case 'avatar': return sheetWrap(S.avaMode === 'vacation' ? 'Образ для отпуска' : 'Конструктор', renderAvatarEditor());
     case 'meme': return sheetWrap('Мем-открытка', renderMemeMaker());
@@ -6005,7 +6003,7 @@ function renderGiftPick() {
 }
 
 const SHOP_EARN = `<div class="earn">
-      <div class="earn-g"><b>where Каждый день</b><span>Отметка в офисе или «из дома» — +5</span><span>Столовая — +2 (до 2 раз)</span><span>Ответ на зов — +1 (до 10)</span><span>Подтверждённый сигнал офиса — +2 (до 3)</span><span>Задания дня — +3 за каждое, +5 за все</span><span>Респект от коллеги — +2 (до 3 в день)</span></div>
+      <div class="earn-g"><b>where Каждый день</b><span>Отметка в офисе или «из дома» — +5</span><span>Ответ на зов — +1 (до 10)</span><span>Подтверждённый сигнал офиса — +2 (до 3)</span><span>Респект от коллеги — +2 (до 3 в день)</span></div>
       <div class="earn-g"><b>game Игры</b><span>game <b>Дуэли</b> (камень-ножницы-бумага, кости, крестики-нолики) — +2 за победу, до 3 раз в день</span><span>coin Дуэль на ставку — победитель забирает обе ставки (5 или 10 зёрен)</span><span>anchor Морской бой — +5 за первую победу в день</span><span>Квиз недели — +3 за верный ответ, блиц — до +10</span><span>«Кто из наших?» — +1 за верный ответ</span></div>
       
       <div class="earn-g"><b>medal Прочее</b><span>Ачивки: обычные, редкие и легендарные — в том числе за дуэли</span><span>Приведи новичка по своей ссылке — +15</span><span>Принятая идея или найденный баг — +10</span></div>

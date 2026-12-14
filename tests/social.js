@@ -188,7 +188,7 @@ function startServer(day, extra = {}) {
       assert.deepEqual((await B.get('/api/experts')).json.mine.askMe, ['Парковка', 'Jira'], 'свои темы видны — плашка «Заполнить» пропадает');
       await A.post('/api/board', { kind: 'ask', text: 'Где взять гостевой пропуск на парковку?', until: '2026-11-12' });
       const ib = (await B.get('/api/inbox')).json.items;
-      assert.ok(ib.some((x) => x.kind === 'ask' && /Парковка|парковка/.test(x.title)), JSON.stringify(ib.map((x) => x.title)));
+      assert.ok(!ib.some((x) => x.kind === 'ask'), 'Доски в приложении нет — вопросы с неё в сводку не попадают');
     });
 
     await step('респект любому коллеге: без общей банды, лимит, блок', async () => {
@@ -210,7 +210,7 @@ function startServer(day, extra = {}) {
       assert.ok(w.active, JSON.stringify(w));
       assert.equal(w.active.joined, 1, 'запустивший уже стоит');
       assert.equal((await D.post(`/api/gangs/${gb.id}/wave`)).status, 400, 'вторая волна, пока идёт первая, — нельзя');
-      assert.ok((await D.get('/api/inbox')).json.items.some((x) => x.kind === 'wave'), 'в сводке — «вставай»');
+      assert.ok(!(await D.get('/api/inbox')).json.items.some((x) => x.kind === 'wave'), 'волны в приложении нет — в сводке её тоже нет');
       const before = (await D.get('/api/me')).json.user.beans;
       w = (await D.post(`/api/waves/${w.active.id}/join`)).json;
       assert.equal(w.beans, 2); assert.ok((await D.get('/api/me')).json.user.beans >= before + 2, '+2 за волну (и ачивка «Свой» сверху)');

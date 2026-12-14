@@ -1211,7 +1211,7 @@ function createApi(db) {
     const was = q('SELECT status FROM gang_requests WHERE gang_id = ? AND user_id = ?').get(g.id, u.id);
     if (was && was.status === 'declined') throw bad('Заявку уже отклонили. Попробуй позже или попроси приглашение.');
     q("INSERT OR REPLACE INTO gang_requests (gang_id, user_id, at, status) VALUES (?, ?, ?, 'pending')").run(g.id, u.id, U.now());
-    if (g.owner_id) fireAndForget(notify([g.owner_id], { title: g.name, body: `${u.nick} ${U.g(u.look, 'хочет', 'хочет')} в банду — прими или откажи`, url: `/#gang/${g.id}`, tag: `greq-${g.id}` }));
+    if (g.owner_id) fireAndForget(mute([g.owner_id], { title: g.name, body: `${u.nick} ${U.g(u.look, 'хочет', 'хочет')} в банду — прими или откажи`, url: `/#gang/${g.id}`, tag: `greq-${g.id}` }));
     return { ok: true, requested: true };
   });
   route('POST', '/api/gangs/:id/apply/cancel', async (req, body, query, params) => {
@@ -1234,7 +1234,7 @@ function createApi(db) {
     const who = q('SELECT * FROM users WHERE id = ?').get(r.user_id);
     if (params.action === 'accept') {
       joinGang({ ...who, look: JSON.parse(who.look || '{}') }, g, { switch: true });
-      fireAndForget(notify([who.id], { title: g.name, body: 'Заявка принята — ты в банде!', url: `/#gang/${g.id}`, tag: `greq-${g.id}` }));
+      fireAndForget(mute([who.id], { title: g.name, body: 'Заявка принята — ты в банде!', url: `/#gang/${g.id}`, tag: `greq-${g.id}` }));
       return { ok: true };
     }
     q("UPDATE gang_requests SET status = 'declined', at = ? WHERE gang_id = ? AND user_id = ?").run(U.now(), g.id, who.id);
@@ -1286,7 +1286,7 @@ function createApi(db) {
     const uid = Number(params.uid);
     if (!isMember(g.id, uid)) throw bad('Передать можно только участнику банды.');
     q('UPDATE gangs SET owner_id = ? WHERE id = ?').run(uid, g.id);
-    fireAndForget(notify([uid], { title: g.name, body: `${u.nick} ${U.g(u.look, 'передал', 'передала')} тебе банду — теперь ты владелец`, url: `/#gang/${g.id}`, tag: `gown-${g.id}` }));
+    fireAndForget(mute([uid], { title: g.name, body: `${u.nick} ${U.g(u.look, 'передал', 'передала')} тебе банду — теперь ты владелец`, url: `/#gang/${g.id}`, tag: `gown-${g.id}` }));
     return { ok: true };
   });
 
@@ -1370,7 +1370,7 @@ function createApi(db) {
     if (q("SELECT COUNT(*) AS n FROM gang_invites WHERE gang_id = ? AND to_id = ? AND status = 'declined'").get(g.id, t.id).n >= 2) throw bad(U.g(t.look, 'Он дважды отказался от этой банды. Больше не зовём.', 'Она дважды отказалась от этой банды. Больше не зовём.'));
     if (q('SELECT COUNT(*) AS n FROM gang_invites WHERE from_id = ? AND at > ?').get(u.id, U.now() - 864e5).n >= 20) throw bad('Не больше 20 приглашений в день.');
     q('INSERT INTO gang_invites (gang_id, from_id, to_id, at) VALUES (?, ?, ?, ?)').run(g.id, u.id, t.id, U.now());
-    fireAndForget(notify([t.id], { title: 'Зовут в банду', body: `${u.nick} зовёт в банду «${g.name}»`, url: '/#chats', tag: `ginv-${g.id}` }));
+    fireAndForget(mute([t.id], { title: 'Зовут в банду', body: `${u.nick} зовёт в банду «${g.name}»`, url: '/#chats', tag: `ginv-${g.id}` }));
     return { ok: true };
   });
 
@@ -1391,7 +1391,7 @@ function createApi(db) {
       joinGang(u, g, { switch: !!body.switch });
       q("UPDATE gang_invites SET status = 'accepted' WHERE gang_id = ? AND to_id = ? AND status = 'pending'").run(g.id, u.id);
       if (inv.from_id && features) features.onEvent('recruit', inv.from_id);
-      if (inv.from_id) fireAndForget(notify([inv.from_id], { title: g.name, body: `${u.nick} ${U.g(u.look, 'вступил', 'вступила')} в банду`, url: `/#gang/${g.id}`, tag: `ginv-${g.id}` }));
+      if (inv.from_id) fireAndForget(mute([inv.from_id], { title: g.name, body: `${u.nick} ${U.g(u.look, 'вступил', 'вступила')} в банду`, url: `/#gang/${g.id}`, tag: `ginv-${g.id}` }));
       return { ok: true, gang: g.id };
     }
     if (params.action === 'decline') { q("UPDATE gang_invites SET status = 'declined' WHERE id = ?").run(inv.id); return { ok: true }; }
@@ -1744,7 +1744,7 @@ function createApi(db) {
         if (!spendBeans(u.id, price, 'shop:' + it.id)) throw bad('Не хватает зёрен.');
         q('INSERT INTO gang_pizza (gang_id, by_id, slices, at, until) VALUES (?, ?, ?, ?, ?)').run(g.id, u.id, it.slices, U.now(), U.now() + 24 * 3600e3);
         const others = gangMembers(g.id).map((m) => m.id).filter((id) => id !== u.id);
-        fireAndForget(notify(others, { title: g.name, body: `${u.nick} ${U.g(u.look, 'угощает', 'угощает')} банду пиццей — возьми кусок, пока есть`, url: `/#gang/${g.id}`, tag: `pizza-${g.id}` }));
+        fireAndForget(mute(others, { title: g.name, body: `${u.nick} ${U.g(u.look, 'угощает', 'угощает')} банду пиццей — возьми кусок, пока есть`, url: `/#gang/${g.id}`, tag: `pizza-${g.id}` }));
         return { ok: true };
       }
       const col = { g_gold: 'gold', g_motto: 'motto_owned', g_flag: 'flag', g_horn: 'horn' }[it.id];
@@ -1945,7 +1945,7 @@ function createApi(db) {
 
   // ---------- Функции второго этапа ----------
   features = require('./features').register({
-    db, q, route, requireUser, requireAdmin, bad, U, config, addBeans, spendBeans, notify, fireAndForget,
+    db, q, route, requireUser, requireAdmin, bad, U, config, addBeans, spendBeans, notify, fireAndForget, circle: (uid) => circle(uid),
     isMember, gangMembers, myGangs, activeCheckin, readProfile, presenceOf, fullName, weekdayName, addDays, pushEvent, myEvent, officeById, publicLook,
     profilePct: (row) => profileCompletion({ ...DEFAULT_LOOK, ...JSON.parse(row.look || '{}') }, readProfile(row.profile), !!q('SELECT 1 FROM push_subs WHERE user_id = ?').get(row.id)).pct
   });
@@ -1984,16 +1984,19 @@ function createApi(db) {
   polls = require('./polls').register({ circle, boxGang, myGangs, db, q, route, requireUser, bad, U, isMember, gangMembers, notify, fireAndForget, HttpError, rateLimit, onEvent: (t, uid, d) => features && features.onEvent(t, uid, d) });
   bets = require('./bets').register({ circle, boxGang, db, q, route, requireUser, bad, U, isMember, gangMembers, notify, fireAndForget, HttpError, rateLimit, addBeans, spendBeans });
   gevents = require('./gevents').register({ circle, boxGang, myGangs, db, q, route, requireUser, bad, U, isMember, gangMembers, notify, fireAndForget, HttpError, rateLimit, config, readProfile, onEvent: (t, uid, d) => features && features.onEvent(t, uid, d) });
-  treasury = require('./treasury').register({ db, q, route, requireUser, bad, U, isMember, gangMembers, notify, fireAndForget, HttpError });
-  crestvote = require('./crestvote').register({ db, q, route, requireUser, bad, U, isMember, gangMembers, notify, fireAndForget, HttpError, crestClean });
+  // Банды, их казна, герб, битвы, Лига, турнир, Доска, дела дня и волна убраны из приложения. Модули живы ради данных и старых записей,
+  // но пушей от них быть не должно: ни по расписанию (итоги Лиги, турнирная сетка, голосования), ни от запроса со старой копии приложения
+  const mute = async () => {};
+  treasury = require('./treasury').register({ db, q, route, requireUser, bad, U, isMember, gangMembers, notify: mute, fireAndForget, HttpError });
+  crestvote = require('./crestvote').register({ db, q, route, requireUser, bad, U, isMember, gangMembers, notify: mute, fireAndForget, HttpError, crestClean });
   require('./botgames').register({ db, q, route, requireUser, bad, U, HttpError, rateLimit, onEvent: (t, uid, d) => features && features.onEvent(t, uid, d) });
   duels = require('./duels').register({ db, q, route, requireUser, bad, U, notify, fireAndForget, HttpError, addBeans, spendBeans, publicLook, canDm: (u, t) => (crew ? crew.canDm(u, t) : false), onEvent: (t, uid, d) => features && features.onEvent(t, uid, d) });
-  gangwar = require('./gangwar').register({ db, q, route, requireUser, requireAdmin, bad, U, isMember, gangMembers, notify, fireAndForget, HttpError, addBeans, spendBeans, battle, publicLook });
-  league = require('./league').register({ db, q, route, requireUser, U, addBeans, notify, fireAndForget, myEvent, treasury });
+  gangwar = require('./gangwar').register({ db, q, route, requireUser, requireAdmin, bad, U, isMember, gangMembers, notify: mute, fireAndForget, HttpError, addBeans, spendBeans, battle, publicLook });
+  league = require('./league').register({ db, q, route, requireUser, U, addBeans, notify: mute, fireAndForget, myEvent, treasury });
   require('./pet').register({ q, route, requireUser, U, isMember, HttpError, weekdayName, addDays, levelOf: (gid) => league.level(gid).n });
-  tourney = require('./tourney').register({ db, q, route, requireUser, requireAdmin, bad, U, isMember, gangMembers, notify, fireAndForget, HttpError, addBeans, gangwar, league });
+  tourney = require('./tourney').register({ db, q, route, requireUser, requireAdmin, bad, U, isMember, gangMembers, notify: mute, fireAndForget, HttpError, addBeans, gangwar, league });
   // ---------- Доска объявлений на весь «Этаж» ----------
-  board = require('./board').register({ db, q, route, requireUser, bad, U, notify, fireAndForget, HttpError, rateLimit, officeById, publicLook, fullName, isMember, gangMembers, myEvent, activeCheckin, readProfile, canTalk: (a, b) => (crew ? crew.canTalk(a, b) : false), onEvent: (t, uid, d) => features && features.onEvent(t, uid, d) });
+  board = require('./board').register({ db, q, route, requireUser, bad, U, notify: mute, fireAndForget, HttpError, rateLimit, officeById, publicLook, fullName, isMember, gangMembers, myEvent, activeCheckin, readProfile, canTalk: (a, b) => (crew ? crew.canTalk(a, b) : false), onEvent: (t, uid, d) => features && features.onEvent(t, uid, d) });
   // ---------- Секретный чат один на один (сквозное шифрование) ----------
   secret = require('./secret').register({ db, q, route, requireUser, bad, U, notify, fireAndForget, HttpError, rateLimit, canDm: (u, t) => (crew ? crew.canDm(u, t) : true) });
   // ---------- Пятничная пятиминутка банды ----------
@@ -2008,10 +2011,10 @@ function createApi(db) {
   // ---------- «Батарейка недели»: самотест на усталость, результат — только себе; подзарядка от своих по просьбе ----------
   battery = require('./battery').register({ db, q, route, requireUser, bad, U, notify, fireAndForget, HttpError, readProfile, myGangs, gangMembers, onEvent: (t, uid, d) => features && features.onEvent(t, uid, d), areCrew: (a, b) => !!q("SELECT 1 FROM crew WHERE lo = ? AND hi = ? AND status = 'ok'").get(Math.min(a, b), Math.max(a, b)), publicLook });
   // ---------- «Дела дня»: напоминалка про жизнь в офисе, до трёх дел, похвала и подкол ----------
-  todos = require('./todos').register({ db, q, route, requireUser, bad, U, notify, fireAndForget, HttpError, readProfile, features, addBeans, onEvent: (t, uid, d) => features && features.onEvent(t, uid, d), myGangs, gangMembers, publicLook });
+  todos = require('./todos').register({ db, q, route, requireUser, bad, U, notify: mute, fireAndForget, HttpError, readProfile, features, addBeans, onEvent: (t, uid, d) => features && features.onEvent(t, uid, d), myGangs, gangMembers, publicLook });
   // ---------- «Волна» по банде: клич раз в неделю ----------
   const seaday = require('./seaday').register({ db, q, route, requireUser, bad, U, publicLook, addBeans });
-  wave = require('./wave').register({ db, q, route, requireUser, bad, U, isMember, gangMembers, notify, fireAndForget, HttpError, addBeans, publicLook, weekdayName, onEvent: (t, uid, d) => features && features.onEvent(t, uid, d) });
+  wave = require('./wave').register({ db, q, route, requireUser, bad, U, isMember, gangMembers, notify: mute, fireAndForget, HttpError, addBeans, publicLook, weekdayName, onEvent: (t, uid, d) => features && features.onEvent(t, uid, d) });
   // ---------- Погода на завтра: вечером накануне офисного дня ----------
   weather = require('./weather').register({ db, q, U, notify, fireAndForget, readProfile, weekdayName, features });
   // ---------- «Этаж» пишет сам: живая сводка и один утренний пуш ----------

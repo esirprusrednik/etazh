@@ -132,7 +132,8 @@ function register(ctx) {
     if (t.status === 'reg' && today() >= t.start_day) start(t);
     for (const r of q("SELECT * FROM tourneys WHERE status = 'running'").all()) advance(r);
   }
-  setInterval(() => { try { tick(); } catch (e) { console.error('tourney', e); } }, 10 * 60e3).unref();
+  // Итоги не подводим: Лиги и турнира банд в приложении больше нет. Данные и код остаются, таймер выключен
+  // setInterval(() => { try { tick(); } catch (e) { console.error('tourney', e); } }, 10 * 60e3).unref();
   gangwar.hooks.onDone = (w) => { if (w.tour_id) { try { advance(q('SELECT * FROM tourneys WHERE id = ?').get(w.tour_id)); } catch (e) { console.error('tourney', e); } } };
 
   function view(t, uid) {

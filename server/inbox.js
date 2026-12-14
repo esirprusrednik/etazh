@@ -5,7 +5,6 @@
 // То, что и так приходит пушем сразу (ход в бою, дуэль, кофе-ответ), в утренний пуш не попадает.
 
 const PUSH_FROM = 10.5, PUSH_TO = 11.5; // «Не забудь отметиться» — по будням 10:30–11:30 по Москве
-const LUNCH_FROM = 14, LUNCH_TO = 14.75; // «Как обед?» — тем, кто сегодня в офисе, 14:00–14:45
 const { streakBeans } = require('./catalog');
 
 function register(ctx) {
@@ -44,29 +43,12 @@ function register(ctx) {
         out.push({ id: `secret-${r.from_id}-${r.n}`, kind: 'secret', icon: 'lock', push: false, title: `${r.nick}: ${r.n === 1 ? 'секретное сообщение' : `${r.n} секретных сообщения`}`, text: 'Откроется только на твоём устройстве', go: { act: 'secret-open', id: r.from_id } });
       }
     } catch {}
-    // Вопрос на доске по твоей теме «Спроси меня про…»
-    try {
-      const prof = typeof u.profile === 'string' ? readProfile(u.profile) : (u.profile || {});
-      const tags = (prof.askMe || []).map((t) => t.toLocaleLowerCase('ru'));
-      if (tags.length) {
-        for (const b of q("SELECT b.id, b.text, us.nick FROM board_posts b JOIN users us ON us.id = b.user_id WHERE b.kind = 'ask' AND b.hidden = 0 AND us.company = (SELECT company FROM users WHERE id = ?) AND b.user_id != ? AND b.at > ? AND b.until >= ? ORDER BY b.at DESC LIMIT 20").all(uid, uid, U.now() - 3 * 864e5, U.msk().day)) {
-          const low = b.text.toLocaleLowerCase('ru');
-          // Падежи: «парковка» должна находить «парковку» — сравниваем по основе без окончания
-          const hit = tags.find((t) => low.includes(t.length > 5 ? t.slice(0, -2) : t));
-          if (hit) out.push({ id: `ask-${b.id}`, kind: 'ask', icon: 'help', push: false, title: `${b.nick} спрашивает про «${hit}»`, text: b.text.length > 70 ? b.text.slice(0, 70) + '…' : b.text, go: { act: 'tab', v: 'office', to: '.bboard' } });
-        }
-      }
-    } catch {}
-    // Пятничная пятиминутка: не ответил на этой неделе
-    { const td = ctx.todos && ctx.todos(); const n = td ? td.pending(uid) : 0;
-      if (n) out.push({ id: 'todos-today', kind: 'todo', icon: 'check', push: false, title: `Дела дня: ${n}`, text: 'Закроешь все — похвала и +2 зерна', go: { act: 'tab', v: 'near', to: '.todos' } }); }
+    // Доска, дела дня, волна, пятиминутка, случайный кофе и задания дня убраны из приложения — в сводку не попадают
     { const bt = ctx.battery && ctx.battery();
       if (bt) {
         if (bt.pending(uid)) out.push({ id: 'battery-week', kind: 'battery', icon: 'bolt', push: false, title: 'Батарейка недели', text: 'Пять вопросов, 30 секунд. Результат видишь только ты', go: { act: 'open', v: 'battery' } });
         for (const p of bt.needs(uid)) out.push({ id: `boost-${p.id}`, kind: 'boost', icon: 'bolt', push: false, title: `${p.nick} просит подзарядку`, text: 'Позови на кофе, пришли шоколадку или дай пять', go: { act: 'boost-open', id: p.id, nick: p.nick } });
       } }
-    if (ctx.wave) for (const x of ctx.wave.pending(uid, myGangs(uid))) out.push({ id: `wave-${x.wave.id}`, kind: 'wave', icon: 'hand', push: false, title: `Волна в «${x.gang.name}» — вставай!`, text: `Осталось ${Math.max(1, Math.ceil((x.wave.ends_at - U.now()) / 60e3))} мин. Банда ждёт`, go: { act: 'wave-open', id: x.gang.id } });
-    if (ctx.friday) for (const x of ctx.friday.pending(uid, myGangs(uid))) out.push({ id: `friday-${x.gang.id}-${x.week}`, kind: 'friday', icon: 'chat', push: false, title: `Пятиминутка «${x.gang.name}»`, text: 'Три вопроса о неделе, ответ — одна строка. +3 зерна', go: { act: 'gang-open', id: x.gang.id, to: '.friday' } });
     // Блиц: не начат или не доигран
     const set = blitz && blitz.activeSet();
     if (set) {
@@ -87,7 +69,7 @@ function register(ctx) {
       for (const g of myGangs(uid)) {
         const s = santa.view(u, g);
         if (!s.visible) continue;
-        if (s.regOpen && !s.joined) out.push({ id: `santa-join-${g.id}-${s.year}`, kind: 'santa', icon: 'gift', push: true, title: `Тайный Санта в «${g.name}»`, text: `Запись до ${ddmm(s.drawDay)}, ${s.count ? `уже ${s.count}` : 'пока никто — будь первым'}`, go: { act: 'gang-open', id: g.id, to: '.santa' } });
+        if (s.regOpen && !s.joined) out.push({ id: `santa-join-${g.id}-${s.year}`, kind: 'santa', icon: 'gift', push: true, title: 'Тайный Санта', text: `Запись до ${ddmm(s.drawDay)}, ${s.count ? `уже ${s.count}` : 'пока никто — будь первым'}`, go: { act: 'gang-open', id: g.id, to: '.santa' } });
         if (s.status === 'drawn' && s.joined && !s.myGifted && s.target) out.push({ id: `santa-gift-${g.id}-${s.year}`, kind: 'santa', icon: 'gift', push: true, title: `Подарок для ${s.target.nick}`, text: day >= santa.remindDay(s.year) && day.slice(5, 7) === '12' ? 'До Нового года пара дней — ещё успеваешь. Вручишь — отметь в карточке' : 'Когда вручишь — отметь в карточке Санты', go: { act: 'gang-open', id: g.id, to: '.santa' } });
       }
     }
@@ -96,11 +78,11 @@ function register(ctx) {
     if (ctx.gevents) {
       const ev = ctx.gevents.pending(uid);
       for (const n of ev.notes) out.push({ id: `gev-note-${n.event_id}-${n.at}`, kind: n.kind === 'cancel' ? 'gev-cancel' : 'gev-edit', icon: n.kind === 'cancel' ? 'x' : 'cal', push: false,
-        title: `${n.kind === 'cancel' ? 'Отменено' : 'Изменилось'}: ${n.title}`, text: `${n.gname} · ${n.text}`, go: { act: 'gang-open', id: n.gang_id, to: '.gevents' } });
+        title: `${n.kind === 'cancel' ? 'Отменено' : 'Изменилось'}: ${n.title}`, text: n.text, go: { act: 'gang-open', id: n.gang_id, to: '.gevents' } });
       for (const x of ev.events) {
         const e = x.event;
-        if (x.type === 'ask') out.push({ id: `gev-ask-${e.id}`, kind: 'gev', icon: 'cal', push: false, title: `${e.title} — идёшь?`, text: `${x.gname} · ${x.tail}`, go: { act: 'gang-open', id: x.gang || e.gang_id, to: '.gevents' } });
-        else out.push({ id: `gev-soon-${e.id}-${e.day}`, kind: 'gev', icon: 'cal', push: false, title: `${x.tail.startsWith('сегодня') ? 'Сегодня' : 'Завтра'}: ${e.title}`, text: `${x.gname}${e.time ? ' · ' + e.time : ''}${e.place ? ' · ' + e.place : ''}${x.maybe ? ' · ты пока «может быть»' : ''}`, go: { act: 'gang-open', id: x.gang || e.gang_id, to: '.gevents' } });
+        if (x.type === 'ask') out.push({ id: `gev-ask-${e.id}`, kind: 'gev', icon: 'cal', push: false, title: `${e.title} — идёшь?`, text: x.tail, go: { act: 'gang-open', id: x.gang || e.gang_id, to: '.gevents' } });
+        else out.push({ id: `gev-soon-${e.id}-${e.day}`, kind: 'gev', icon: 'cal', push: false, title: `${x.tail.startsWith('сегодня') ? 'Сегодня' : 'Завтра'}: ${e.title}`, text: `${[e.time, e.place].filter(Boolean).join(' · ')}${x.maybe ? ' · ты пока «может быть»' : ''}`.replace(/^ · /, '') || 'Ты идёшь', go: { act: 'gang-open', id: x.gang || e.gang_id, to: '.gevents' } });
       }
     }
     // Споры: где ещё не поставил и свои, которые пора рассудить
@@ -111,25 +93,16 @@ function register(ctx) {
       for (const g of myGangs(uid)) {
         const w = ctx.bets.waiting(uid, g.id);
         for (const b of w.judge) out.push({ id: `bet-judge-${b.id}`, kind: 'poll', icon: 'scales', push: true, title: 'Пора рассудить спор', text: b.question, go: { act: 'gang-open', id: g.id, to: '.bets' } });
-        if (w.put.length) out.push({ id: `bets-${g.id}-${w.put.map((b) => b.id).join('.')}`, kind: 'poll', icon: 'scales', push: false, title: w.put.length === 1 ? `Спор в «${g.name}»: ${w.put[0].question}` : `В «${g.name}» спорят — ставки ещё принимают`, go: { act: 'gang-open', id: g.id, to: '.bets' } });
+        if (w.put.length) out.push({ id: `bets-${g.id}-${w.put.map((b) => b.id).join('.')}`, kind: 'poll', icon: 'scales', push: false, title: w.put.length === 1 ? `Спор: ${w.put[0].question}` : 'Свои спорят — ставки ещё принимают', go: { act: 'gang-open', id: g.id, to: '.bets' } });
       }
     }
     // Опросы банды без твоего голоса
     if (ctx.polls) {
       for (const g of myGangs(uid)) {
         const n = ctx.polls.unvoted(uid, g.id);
-        if (n) out.push({ id: `polls-${g.id}-${n}`, kind: 'poll', icon: 'chart', push: false, title: n === 1 ? `Опрос в «${g.name}» ждёт твоего голоса` : `${n} опроса в «${g.name}» ждут твоего голоса`, go: { act: 'gang-open', id: g.id, to: '.polls' } });
+        if (n) out.push({ id: `polls-${g.id}-${n}`, kind: 'poll', icon: 'chart', push: false, title: n === 1 ? 'Опрос ждёт твоего голоса' : `Опросов без твоего голоса: ${n}`, go: { act: 'gang-open', id: g.id, to: '.polls' } });
       }
     }
-    // Случайный кофе: договориться или ответить
-    const p = features && features.myPair(uid);
-    if (p) {
-      if (p.canReply) out.push({ id: `coffee-reply-${p.id}`, kind: 'coffee', icon: 'coffee', push: false, title: `${p.partner.nick} зовёт на кофе`, text: p.ping.opt, go: { act: 'open', v: 'coffee' } });
-      else if (!p.ping) out.push({ id: `coffee-${p.id}`, kind: 'coffee', icon: 'coffee', push: true, title: `Кофе с ${p.partner.nick}`, text: 'Пара на этой неделе. Предложи время', go: { act: 'open', v: 'coffee' } });
-    }
-    // Задания дня — в конце: они есть каждый день и сами по себе пуш не заслуживают
-    const qs = features && features.questSummary(uid);
-    if (qs && qs.left) out.push({ id: `quests-${day}`, kind: 'quests', icon: 'target', push: false, title: qs.left === qs.total ? `Задания дня: ${qs.total}` : `Заданий дня осталось: ${qs.left} из ${qs.total}`, text: '+3 зерна за каждое', go: { act: 'tab', v: 'games', to: '.quests' } });
     return out;
   }
 
@@ -141,7 +114,7 @@ function register(ctx) {
   db.exec('CREATE TABLE IF NOT EXISTS lunch_push (user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE, day TEXT NOT NULL)');
   const markedToday = (uid, day) => !!q("SELECT 1 FROM ledger WHERE user_id = ? AND day = ? AND reason IN ('checkin', 'home')").get(uid, day)
     || !!q('SELECT 1 FROM checkins WHERE user_id = ? AND day = ?').get(uid, day);
-  // Напоминалки: утром — «отметься» (с серией и суммой), после обеда — «оцени столовую», если сегодня в офисе
+  // Напоминалка: утром — «отметься» (с серией и суммой). Пуш «Как обед?» убран вместе со столовой
   function tick() {
     const now = U.msk(), h = now.hour + now.minute / 60, day = now.day;
     if (!weekdayName(day)) return;
@@ -159,19 +132,8 @@ function register(ctx) {
         if ((prof.vacations || []).some((v) => v.from <= day && v.to >= day)) continue;
         const n = ctx.markStreak ? ctx.markStreak(u.id) : 0;
         const amt = streakBeans(n + 1);
-        const body = n >= 2 ? `Серия ${n} дн. — сегодня +${amt} зёрен. Не дай ей сгореть` : `Офис или из дома — одно нажатие, и банда знает, где ты. +${amt} зёрен`;
+        const body = n >= 2 ? `Серия ${n} дн. — сегодня +${amt} зёрен. Не дай ей сгореть` : `Офис или из дома — одно нажатие, и свои знают, где ты. +${amt} зёрен`;
         fireAndForget(notify([u.id], { title: 'Не забудь отметиться', body, url: '/#near', tag: 'checkin-remind' }));
-      }
-    }
-    if (h >= LUNCH_FROM && h < LUNCH_TO) {
-      for (const r of q('SELECT DISTINCT c.user_id AS id, c.office_id AS office FROM checkins c JOIN push_subs s ON s.user_id = c.user_id WHERE c.day = ?').all(day)) {
-        const sent = q('SELECT day FROM lunch_push WHERE user_id = ?').get(r.id);
-        if (sent && sent.day === day) continue;
-        q('INSERT INTO lunch_push (user_id, day) VALUES (?, ?) ON CONFLICT(user_id) DO UPDATE SET day = excluded.day').run(r.id, day);
-        const u = q('SELECT profile FROM users WHERE id = ?').get(r.id);
-        if (!u || readProfile(u.profile).digest === false) continue;
-        if (q('SELECT 1 FROM canteen_rates WHERE day = ? AND user_id = ?').get(day, r.id)) continue;
-        fireAndForget(notify([r.id], { title: 'Как обед?', body: 'Оцени столовую одним нажатием — коллеги поймут, идти ли завтра', url: '/#rate', tag: 'lunch-rate' }));
       }
     }
   }

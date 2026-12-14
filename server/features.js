@@ -980,7 +980,7 @@ function register(ctx) {
       bump(u.id, 'lunches'); checkAchievements(u.id);
       if (q('SELECT COUNT(*) AS n FROM lunch_joins WHERE lunch_id = ?').get(l.id).n >= 3 && flag(l.user_id, 'big_lunch')) checkAchievements(l.user_id);
     }
-    if (r.changes) fireAndForget(notify([l.user_id], { title: 'Обед компанией', body: `${u.nick} идёт с тобой в ${l.time}`, url: '/', tag: `lunch-${l.id}` }));
+    if (r.changes) fireAndForget((async () => {})([l.user_id], { title: 'Обед компанией', body: `${u.nick} идёт с тобой в ${l.time}`, url: '/', tag: `lunch-${l.id}` }));
     return { ok: true };
   });
 
@@ -996,7 +996,7 @@ function register(ctx) {
     if (!l || l.user_id !== u.id) throw bad('Можно отменить только свой сбор.');
     const joiners = q('SELECT user_id FROM lunch_joins WHERE lunch_id = ?').all(l.id).map((r) => r.user_id);
     q('DELETE FROM lunches WHERE id = ?').run(l.id);
-    fireAndForget(notify(joiners, { title: 'Обед компанией', body: `Сбор на ${l.time} отменён`, url: '/', tag: `lunch-${l.id}` }));
+    fireAndForget((async () => {})(joiners, { title: 'Обед компанией', body: `Сбор на ${l.time} отменён`, url: '/', tag: `lunch-${l.id}` }));
     return { ok: true };
   });
 
@@ -1210,9 +1210,11 @@ function register(ctx) {
         for (const r of q('SELECT id, nick, profile FROM users WHERE nick IS NOT NULL').all()) {
           const prof = readProfile(r.profile);
           if (!prof.showBday || bdayInDays(prof.bday) !== 0) continue;
-          const mates = new Set();
-          myGangs(r.id).forEach((g) => gangMembers(g.id).forEach((m) => { if (m.id !== r.id) mates.add(m.id); }));
-          fireAndForget(notify([...mates], { title: 'День рождения в банде', body: `Сегодня день рождения у ${r.nick}! Поздравь и подари ${GIFT_BEANS} зёрен.`, url: '/', tag: `bday-${r.id}` }));
+          // Своим именинника: и из бывшей банды, и добавленным по ссылке
+          const mates = new Set(ctx.circle ? ctx.circle(r.id) : []);
+          myGangs(r.id).forEach((g) => gangMembers(g.id).forEach((m) => mates.add(m.id)));
+          mates.delete(r.id);
+          fireAndForget(notify([...mates], { title: 'День рождения у своих', body: `Сегодня день рождения у ${r.nick}! Поздравь и подари ${GIFT_BEANS} зёрен.`, url: '/', tag: `bday-${r.id}` }));
         }
       }
       // Неделя банды: первый рабочий день недели, 9:30–12:00 — отпуска, больничные и дни рождения
@@ -1223,7 +1225,7 @@ function register(ctx) {
           const u = userRow(r.id);
           if (!u || !u.nick || readProfile(u.profile).monday === false) continue;
           const w = weekNote(u.id);
-          if (w) fireAndForget(notify([u.id], { title: 'Неделя банды', body: weekNoteText(w), url: '/#near', tag: 'monday' }));
+          if (w) fireAndForget(notify([u.id], { title: 'Неделя своих', body: weekNoteText(w), url: '/#near', tag: 'monday' }));
         }
       }
       // Вечером накануне рабочего дня, 19:00–20:30: кто из банды завтра в офисе. Ради этого пуша человек и ставит Этаж

@@ -168,6 +168,22 @@ const { b64url, fromB64url, moderationProblem, emailDomainAllowed } = require('.
     assert.ok(cases.has('advent') && /class="adv-strip" data-act="open" data-v="advent"/.test(src), 'строка адвента открывает календарь');
     console.log('  ✓ у каждой кнопки есть обработчик, у каждого окна — отрисовка');
   }
+  // Пуши про убранное: столовая, Лига, турнир, битвы, казна, герб, Доска, дела дня, волна. Модули остались ради данных,
+  // но слать пуши им нечем — иначе человеку приходит «Как обед?» про столовую, которой в приложении нет
+  {
+    const fs = require('node:fs'), path = require('node:path');
+    const rd = (f) => fs.readFileSync(path.join(__dirname, '..', 'server', f), 'utf8');
+    const api = rd('api.js');
+    for (const m of ['treasury', 'crestvote', 'gangwar', 'league', 'tourney', 'board', 'todos', 'wave']) {
+      const line = api.split('\n').find((l) => l.includes(`${m} = require('./${m}').register({`));
+      assert.ok(line && /notify: mute,/.test(line) && !/ notify,/.test(line), `модуль ${m} получает немой notify`);
+    }
+    assert.ok(!/title: 'Как обед|lunch-rate|Оцени столовую/.test(rd('inbox.js')), 'пуша про столовую нет');
+    assert.ok(/^\s*\/\/ setInterval/m.test(rd('league.js')) && /^\s*\/\/ setInterval/m.test(rd('tourney.js')), 'Лига и турнир итоги не подводят');
+    const sched = rd('inbox.js') + rd('features.js').slice(rd('features.js').indexOf('  function tick() {'));
+    assert.ok(!/title: '[^']*банд/i.test(sched), 'в заголовках пушей по расписанию нет слова «банда»');
+    console.log('  ✓ убранные функции не шлют пуши');
+  }
   // Журнал изменений: валидный JSON, один день — одна запись, свежие сверху
   {
     const log = JSON.parse(require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'public', 'changelog.json'), 'utf8'));

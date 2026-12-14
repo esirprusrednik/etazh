@@ -352,7 +352,7 @@ function register(ctx) {
       q('UPDATE gang_events SET reminded = 1 WHERE id = ?').run(e.id);
       const ids = q("SELECT user_id FROM gang_event_rsvp WHERE event_id = ? AND answer IN ('yes', 'maybe')").all(e.id).map((r) => r.user_id);
       const k = KINDS[e.kind] || KINDS.other;
-      if (ids.length) fireAndForget(notify(ids, { title: `${k.emoji} Сегодня: ${e.title}`, body: `${e.gname}${e.time ? ' · ' + e.time : ''}${e.place ? ' · ' + e.place : ''}`, url: `/#gang/${e.gang_id}`, tag: `gevent-${e.id}` }));
+      if (ids.length) fireAndForget(notify(ids, { title: `${k.emoji} Сегодня: ${e.title}`, body: [e.time, e.place].filter(Boolean).join(' · ') || 'Ты в списке — не забудь', url: '/#near', tag: `gevent-${e.id}` }));
     }
   }
   setInterval(() => { try { remind(); } catch (err) { console.error('gevents', err); } }, 5 * 60e3).unref();

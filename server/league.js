@@ -194,7 +194,8 @@ function register(ctx) {
     settle(period('W', addDays(d, -7)));
     settle(period('M', addDays(d.slice(0, 7) + '-01', -1)));
   }
-  setInterval(() => { try { tick(); } catch (e) { console.error('league', e); } }, 10 * 60e3).unref();
+  // Итоги не подводим: Лиги и турнира банд в приложении больше нет. Данные и код остаются, таймер выключен
+  // setInterval(() => { try { tick(); } catch (e) { console.error('league', e); } }, 10 * 60e3).unref();
 
   function lastWinners(p, company = 'mts') {
     return q("SELECT r.place, r.score, r.name, g.color, g.emoji, g.id, g.crest, g.area, g.interests, g.style FROM league_results r LEFT JOIN gangs g ON g.id = r.gang_id WHERE r.period = ? AND COALESCE(g.company, 'mts') = ? ORDER BY r.place").all(p.key, company)
