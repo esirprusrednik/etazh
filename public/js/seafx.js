@@ -118,7 +118,8 @@ function shipCells(pre, x, y) {
 function waves(c, reach, n = 3) {
   const b = c.el && c.el.parentElement ? c.el.parentElement.getBoundingClientRect() : null;
   const clip = b ? { l: b.left + window.scrollX, t: b.top + window.scrollY, w: b.width, h: b.height } : null;
-  for (let i = 0; i < n; i++) add({ k: 'wave', x: c.cx, y: c.cy, R: reach * c.s * (1 - i * 0.2), w: Math.max(1.4, c.s * 0.11) * (1 - i * 0.22), life: 1.25 + i * 0.3, delay: i * 0.17, clip });
+  // Мультяшная рябь: один-два толстых прерывистых круга, которые быстро расходятся и тают. Тонкие ровные кольца смотрелись чертежом
+  for (let i = 0; i < Math.min(n, 2); i++) add({ k: 'wave', x: c.cx, y: c.cy, R: Math.min(reach, 2.1) * c.s * (1 - i * 0.34), w: Math.max(2.6, c.s * 0.17) * (1 - i * 0.2), life: 0.75 + i * 0.2, delay: 0.05 + i * 0.16, ph: rnd(0, TAU), clip });
 }
 // Пена на месте падения: белое пятно расползается и тает
 const foam = (c, k = 1) => add({ k: 'foam', x: c.cx, y: c.cy, R: c.s * 0.95 * k, life: 2.2, delay: 0.25 });
@@ -296,7 +297,7 @@ function impact(pre, x, y) {
       add({ k: 'veil', x: 0, y: 0, life: 0.3, col: '255,236,200', a: 0.34 });
       if (!still()) slowUntil = performance.now() + 620;
       cinema(2900);
-      for (let i = 0; i < 3; i++) add({ k: 'ring', x: c2.cx, y: c2.cy, r: c2.s * 0.4, vr: c2.s * (5.5 - i * 1.2), life: 0.9 + i * 0.25, w: 3 - i * 0.7, col: '255,240,220', delay: i * 0.1 });
+      add({ k: 'ring', x: c2.cx, y: c2.cy, r: c2.s * 0.5, vr: c2.s * 4.6, life: 0.7, w: 3, col: '255,226,120' });
       cells.forEach(([a, b], i) => later(90 + i * 110, () => { const cc = cellAt(pre, a, b); if (cc) { boom(cc, 1.05); if (i % 2 === 0) shake(1); } }));
       // Когда отгремели взрывы, корабль уходит под воду: над ним кипит пена, идут пузыри, расходятся круги.
       // На воде остаётся тёмное масляное пятно и редкий дымок
@@ -305,12 +306,12 @@ function impact(pre, x, y) {
         const pts = cells.map(([a, b]) => cellAt(pre, a, b)).filter(Boolean); if (!pts.length) return;
         const kx = pts.reduce((t, q) => t + q.cx, 0) / pts.length, ky = pts.reduce((t, q) => t + q.cy, 0) / pts.length, cs = pts[0].s;
         for (const q of pts) {
-          for (let i = 0; i < 9; i++) puff('mist', { x: q.cx + rnd(-0.4, 0.4) * cs, y: q.cy + rnd(-0.25, 0.25) * cs, vx: rnd(-0.25, 0.25) * cs, vy: -rnd(0.05, 0.5) * cs, r: rnd(0.14, 0.26) * cs, grow: rnd(0.25, 0.5) * cs, life: rnd(0.9, 1.8), a: 0.6, delay: rnd(0, 1.3) });
-          for (let i = 0; i < 6; i++) add({ k: 'ring', x: q.cx + rnd(-0.35, 0.35) * cs, y: q.cy + rnd(-0.25, 0.25) * cs, r: 1, vr: cs * rnd(0.4, 0.8), life: rnd(0.5, 0.8), w: 1.1, col: '225,242,255', delay: rnd(0.1, 1.6) });
+          for (let i = 0; i < 3; i++) puff('mist', { x: q.cx + rnd(-0.4, 0.4) * cs, y: q.cy + rnd(-0.25, 0.25) * cs, vx: rnd(-0.25, 0.25) * cs, vy: -rnd(0.05, 0.5) * cs, r: rnd(0.14, 0.26) * cs, grow: rnd(0.25, 0.5) * cs, life: rnd(0.9, 1.8), a: 0.6, delay: rnd(0, 1.3) });
+          // пузыри со дна: круглые белые шарики, а не пачка тонких колец
+          for (let i = 0; i < 5; i++) add({ k: 'drop', x: q.cx + rnd(-0.35, 0.35) * cs, y: q.cy + rnd(-0.25, 0.25) * cs, vx: rnd(-6, 6), vy: -rnd(8, 22), g: 0, life: rnd(0.5, 0.9), r: rnd(2, 3.6) * (cs / 30), col: '255,255,255', delay: rnd(0.1, 1.6) });
           for (let i = 0; i < 4; i++) add({ k: 'drop', x: q.cx + rnd(-0.4, 0.4) * cs, y: q.cy, vx: rnd(-20, 20), vy: -rnd(40, 130), g: 340, life: rnd(0.4, 0.8), r: rnd(1.1, 2.2), col: '235,246,255', delay: rnd(0, 0.9) });
         }
-        for (let i = 0; i < 3; i++) add({ k: 'ring', x: kx, y: ky, r: cs * 0.5, vr: cs * (3.4 - i * 0.8), life: 1.1 + i * 0.35, w: 2.2 - i * 0.5, col: '235,244,255', delay: 0.3 + i * 0.2 });
-        waves({ cx: kx, cy: ky, s: cs, el: pts[0].el }, 3.6 + cells.length * 0.3, 4); rock({ cx: kx, cy: ky, s: cs }, 6);
+        waves({ cx: kx, cy: ky, s: cs, el: pts[0].el }, 2.1, 2); rock({ cx: kx, cy: ky, s: cs }, 6);
         if (cs >= 16) add({ k: 'slick', x: kx, y: ky, rx: cs * (0.5 + cells.length * 0.42), ry: cs * 0.42, life: 7, delay: 0.9 });
         later(430, () => shake(1, true));
       });
@@ -437,27 +438,24 @@ function frame(now) {
         break;
       }
       case 'wave': {
-        const e = 1 - (1 - u) * (1 - u), Rr = p.R * e, a = (1 - u) * Math.min(1, u * 12);
+        const e = 1 - (1 - u) * (1 - u), Rr = p.R * (0.3 + 0.7 * e), a = (1 - u) * Math.min(1, u * 10);
         ctx.save();
         if (p.clip) { ctx.beginPath(); ctx.rect(p.clip.l - sx, p.clip.t - sy, p.clip.w, p.clip.h); ctx.clip(); }
-        // тень перед гребнем — волна читается как выпуклость, а не как линия
-        ctx.strokeStyle = `rgba(0,16,52,${0.34 * a})`; ctx.lineWidth = p.w * 2.4;
-        ctx.beginPath(); ctx.ellipse(x, y + p.w * 0.9, Rr + p.w, (Rr + p.w) * 0.52, 0, 0, TAU); ctx.stroke();
-        // гребень
-        ctx.strokeStyle = `rgba(232,246,255,${0.9 * a})`; ctx.lineWidth = p.w * (1 - u * 0.45);
-        ctx.beginPath(); ctx.ellipse(x, y, Rr, Rr * 0.52, 0, 0, TAU); ctx.stroke();
-        // ближняя к нам дуга ярче: на неё падает свет
-        ctx.strokeStyle = `rgba(255,255,255,${0.75 * a})`; ctx.lineWidth = p.w * 0.6;
-        ctx.beginPath(); ctx.ellipse(x, y - p.w * 0.25, Rr, Rr * 0.52, 0, Math.PI * 0.12, Math.PI * 0.88); ctx.stroke();
+        // шесть толстых дуг со скруглёнными концами: синяя подложка и белый гребень
+        const seg = (TAU * Rr) / 6; ctx.lineCap = 'round'; ctx.setLineDash([seg * 0.56, seg * 0.44]); ctx.lineDashOffset = -(p.ph || 0) * Rr;
+        ctx.strokeStyle = `rgba(8,96,170,${0.55 * a})`; ctx.lineWidth = p.w * (1.7 - u * 0.5);
+        ctx.beginPath(); ctx.arc(x, y + p.w * 0.25, Rr, 0, TAU); ctx.stroke();
+        ctx.strokeStyle = `rgba(255,255,255,${a})`; ctx.lineWidth = p.w * (1 - u * 0.5);
+        ctx.beginPath(); ctx.arc(x, y, Rr, 0, TAU); ctx.stroke();
         ctx.restore();
         break;
       }
       case 'foam': {
-        const Rr = p.R * (0.35 + 0.65 * (1 - (1 - u) * (1 - u))), a = 0.5 * Math.min(1, u * 8) * (1 - u);
-        const g = ctx.createRadialGradient(x, y, 0, x, y, Rr);
-        g.addColorStop(0, `rgba(244,251,255,${a})`); g.addColorStop(0.7, `rgba(226,243,255,${a * 0.6})`); g.addColorStop(1, 'rgba(226,243,255,0)');
-        ctx.save(); ctx.translate(x, y); ctx.scale(1, 0.52); ctx.translate(-x, -y);
-        ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, Rr, 0, TAU); ctx.fill(); ctx.restore();
+        // плоское белое пятно пены: расползается и тает (без градиентной дымки)
+        const Rr = p.R * (0.35 + 0.65 * (1 - (1 - u) * (1 - u))), a = 0.55 * Math.min(1, u * 8) * (1 - u);
+        ctx.fillStyle = `rgba(255,255,255,${a})`;
+        for (let i = 0; i < 5; i++) { const an = (i / 5) * TAU + 0.6; ctx.beginPath(); ctx.arc(x + Math.cos(an) * Rr * 0.42, y + Math.sin(an) * Rr * 0.42, Rr * 0.44, 0, TAU); ctx.fill(); }
+        ctx.beginPath(); ctx.arc(x, y, Rr * 0.5, 0, TAU); ctx.fill();
         break;
       }
       case 'slick': {
@@ -522,11 +520,14 @@ function frame(now) {
         ctx.fillStyle = `rgba(${p.col || '214,236,255'},${(1 - u) * 0.95})`;
         ctx.beginPath(); ctx.arc(x, y, p.r, 0, TAU); ctx.fill();
         break;
-      case 'ring':
-        ctx.strokeStyle = `rgba(${p.col},${(1 - u) * 0.9})`;
-        ctx.lineWidth = p.w * (1 - u * 0.6);
-        ctx.beginPath(); ctx.ellipse(x, y, p.r + p.vr * u * p.life, (p.r + p.vr * u * p.life) * 0.58, 0, 0, TAU); ctx.stroke();
+      case 'ring': {
+        // ударное кольцо: толстые короткие штрихи по кругу, как «бум» в комиксе
+        const Rr = p.r + p.vr * (1 - (1 - u) * (1 - u)) * p.life * 0.55, seg = (TAU * Rr) / 8;
+        ctx.save(); ctx.lineCap = 'round'; ctx.setLineDash([seg * 0.42, seg * 0.58]);
+        ctx.strokeStyle = `rgba(${p.col},${(1 - u) * 0.95})`; ctx.lineWidth = Math.max(3, p.w * 2.2) * (1 - u * 0.5);
+        ctx.beginPath(); ctx.arc(x, y, Rr, 0, TAU); ctx.stroke(); ctx.restore();
         break;
+      }
       case 'glow': {
         ctx.globalCompositeOperation = 'lighter';
         const g = ctx.createRadialGradient(x, y, 0, x, y, p.r);
