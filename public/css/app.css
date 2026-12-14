@@ -3809,3 +3809,8 @@ body.calm .sea-gull { display: none; }
 :root[data-theme="dark"] .b-stage:not(.sea-night):not(.sea-tropic):not(.sea-ice) .ship-spr { filter: brightness(.9) drop-shadow(0 3px 0 rgba(2,16,56,.6)) drop-shadow(0 5px 5px rgba(0,6,30,.4)); }
 :root[data-theme="dark"] .b-stage:not(.sea-night):not(.sea-tropic):not(.sea-ice) .bc.miss::before { background: #EAF1FF; box-shadow: 0 0 0 3px rgba(20,48,120,.9), 0 3px 0 3px rgba(2,12,50,.4); }
 body.calm .b-stage .board::before { animation: none; }
+
+/* Дорожка бликов убрана: пять светлых овалов читались не как отражение, а как перистые облака поверх поля и кораблей.
+   Остаётся только мягкий свет в углу: тёплый от солнца днём, холодный от луны ночью */
+.b-stage:not(.sea-night):not(.sea-tropic):not(.sea-ice) .board::before { background: radial-gradient(58% 48% at 94% 2%, rgba(255,247,196,.5), rgba(255,238,160,.16) 46%, transparent 74%); animation: none; }
+:root[data-theme="dark"] .b-stage:not(.sea-night):not(.sea-tropic):not(.sea-ice) .board::before { background: radial-gradient(52% 44% at 6% 2%, rgba(214,228,255,.4), rgba(170,196,255,.13) 48%, transparent 76%), linear-gradient(200deg, transparent 40%, rgba(2,6,30,.32) 100%); }
