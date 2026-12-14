@@ -824,6 +824,7 @@ function createApi(db) {
       if (p.weather !== undefined) prof.weather = !!p.weather;
       if (p.monday !== undefined) prof.monday = !!p.monday;
       if (p.eve !== undefined) prof.eve = !!p.eve;
+      if (p.bdayRemind !== undefined) prof.bdayRemind = !!p.bdayRemind;
       if (p.autoSign !== undefined) prof.autoSign = !!p.autoSign;
       if (p.focus !== undefined) {
         if (p.focus === null) prof.focus = null;

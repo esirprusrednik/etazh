@@ -1725,6 +1725,7 @@ async function refresh({ all = false } = {}) {
   if (all || t === 'chats' || t === 'games') jobs.push(loadCrew());
   if (inGang()) ensureGang();
   if (all || inGang() || t === 'games' || t === 'near') { ensureGang(); jobs.push(loadGang(), loadGangExtra()); }
+  if (all || t === 'near') jobs.push(loadBirthdays());
   if (all && !S.changes) jobs.push(loadChanges());
   if (all || t === 'near') jobs.push(loadEvents(), S.experts && S.experts.q ? null : loadExperts());
   if (all || t === 'games') jobs.push(loadQuiz(), loadBlitz(), loadLeague('W').catch(() => {}), loadDuels(), loadTour());
@@ -4367,13 +4368,17 @@ function renderFeed(onlyMine = false) {
 }
 
 const FEED_ICON = { respect: 'hand', reply: 'megaphone', board: 'lunch', gang: 'flag', prank: 'dice', gift: 'gift', league: 'medal', ach: 'star' };
+async function loadBirthdays() { try { S.bdays = (await get('/api/my/birthdays')).items; } catch { /* оставляем, что было */ } }
+// Дни рождения своих на две недели вперёд. Сегодняшнего можно поздравить подарком; свой показан, чтобы видеть: его увидят
 function renderGangBirthdays() {
-  const x = S.gx;
-  if (!x || !x.birthdays.length) return '';
+  const list = S.bdays || [];
+  if (!list.length) return '';
+  const when = (b) => (b.inDays === 0 ? 'сегодня!' : b.inDays === 1 ? 'завтра' : `через ${b.inDays} ${plural(b.inDays, 'день', 'дня', 'дней')}`);
   return `<section class="card"><span class="card-title">Дни рождения</span>
-    ${x.birthdays.map((b) => `<div class="person2">${tap(b.id, `<span class="ava-wrap">${avatar(b.look, 32)}</span>`)}
-      <div class="grow"><div style="font-weight:700">${nk(b)}${b.me ? ' (ты)' : ''}</div><div class="where">${b.inDays === 0 ? 'сегодня!' : b.inDays === 1 ? 'завтра' : `через ${b.inDays} ${plural(b.inDays, 'день', 'дня', 'дней')}`} · ${esc(b.bday)}</div></div>
-      ${b.inDays === 0 && !b.me ? (b.gifted ? `<span class="small">${meG('поздравил', 'поздравила')} ✓</span>` : `<button class="btn small" data-act="gift" data-id="${b.id}">+10 ${BEAN}</button>`) : ''}</div>`).join('')}
+    ${list.map((b) => `<div class="person2">${tap(b.id, `<span class="ava-wrap">${avatar(b.look, 32)}</span>`)}
+      <div class="grow"><div style="font-weight:700">${nk(b)}${b.me ? ' (ты)' : ''}</div><div class="where">${when(b)} · ${esc(b.bday)}</div></div>
+      ${b.me ? '' : b.inDays === 0 ? (b.gifted ? `<span class="small">${meG('поздравил', 'поздравила')} ✓</span>` : `<button class="btn small" data-act="gift" data-id="${b.id}">+10 ${BEAN}</button>`)
+        : `<button class="btn small ghost" data-act="dm-open" data-id="${b.id}">Написать</button>`}</div>`).join('')}
   </section>`;
 }
 
@@ -5739,6 +5744,7 @@ function renderProfile() {
     <label class="check"><input type="checkbox" data-act="autosign-toggle" ${p.autoSign !== false ? 'checked' : ''}> <span>Таблички сами: пока включён «В фокус», аватар держит «Тихо, работаю», а после ответа «Скоро буду» или «Бегу» — «Скоро буду» на 20 минут. Свой предмет в руке потом вернётся</span></label>
     <label class="check"><input type="checkbox" data-act="monday-toggle" ${p.monday !== false ? 'checked' : ''}> <span>Неделя своих: в первый рабочий день недели около 9:30 — пуш, кто из своих в отпуске, болеет и у кого день рождения</span></label>
     <label class="check"><input type="checkbox" data-act="eve-toggle" ${p.eve !== false ? 'checked' : ''}> <span>Завтра в офисе: вечером накануне рабочего дня, около 19:00 — пуш, кто из своих будет в офисе</span></label>
+    <label class="check"><input type="checkbox" data-act="bday-toggle" ${p.bdayRemind !== false ? 'checked' : ''}> <span>Дни рождения своих: пуш накануне и в сам день, около 10:00</span></label>
     <label class="check"><input type="checkbox" data-act="weather-toggle" ${p.weather !== false ? 'checked' : ''}> <span>Погода на завтра: вечером накануне офисного дня — пуш, если ждёт дождь, снег, мороз или жара</span></label>
     <label class="check"><input type="checkbox" data-act="digest-toggle" ${p.digest !== false ? 'checked' : ''}> <span>Утренняя сводка: один пуш в рабочий день около 11:30, если есть дела и ты ещё не заходил${meG('', 'а')}</span></label>
     <label class="check"><input type="checkbox" data-act="findable-toggle" ${p.findable !== false ? 'checked' : ''}> <span>Меня можно найти по нику и рабочей почте — и позвать в свои</span></label>
@@ -6855,6 +6861,7 @@ const actions = {
   'push-nudge-hide'() { try { store.set('pushNudgeHidden', Date.now() + 7 * 864e5); } catch {} render(); },
   'g-help'() { S.gHelp = !S.gHelp; render(); },
   'autosign-toggle': (el) => run(async () => { await post('/api/me/profile', { profile: { autoSign: el.checked } }); await loadMe(); toast(el.checked ? 'Аватар сам покажет табличку, когда ты в фокусе или уже бежишь' : 'Таблички сами больше не появятся'); }, { rerender: true }),
+  'bday-toggle': (el) => run(async () => { await post('/api/me/profile', { profile: { bdayRemind: el.checked } }); await loadMe(); toast(el.checked ? 'Напомню про дни рождения своих' : 'Про дни рождения молчу'); }),
   'eve-toggle': (el) => run(async () => { await post('/api/me/profile', { profile: { eve: el.checked } }); await loadMe(); toast(el.checked ? 'Вечером пришлю, кто завтра в офисе' : 'Вечерняя сводка выключена'); }),
   'joined-push': () => run(async () => { await enablePush(); S.sheet = null; }),
   'monday-toggle': (el) => run(async () => { await post('/api/me/profile', { profile: { monday: el.checked } }); await loadMe(); toast(el.checked ? 'В понедельник пришлю, что у банды на неделе' : 'Понедельничную сводку больше не пришлю'); }),
@@ -7136,7 +7143,7 @@ const actions = {
     S.thanksTo = null; S.thxPick = false; toast(`Спасибо отправлено. Осталось ${r.left} на сегодня`);
     await Promise.all([loadGangExtra(), loadMe()]);
   }),
-  gift: (el) => run(async () => { await post('/api/gift', { to: Number(el.dataset.id) }); toast('Поздравление отправлено'); await Promise.all([loadMe(), loadFeatures(), loadGangExtra()]); }),
+  gift: (el) => run(async () => { await post('/api/gift', { to: Number(el.dataset.id) }); toast('Поздравление отправлено'); await Promise.all([loadMe(), loadFeatures(), loadBirthdays()]); }),
   'lunch-time'(el) { S.lunchTime = el.dataset.v; const pl = $('#lunch-place'); const v = pl ? pl.value : ''; render(); if ($('#lunch-place')) $('#lunch-place').value = v; },
   'lunch-create': () => run(async () => { await post('/api/lunch', { time: S.lunchTime, place: $('#lunch-place').value }); S.sheet = null; toast('Сбор открыт'); await loadFeatures(); }),
   'coffee-toggle': (el) => run(async () => { await post('/api/me/profile', { profile: { coffee: el.checked } }); await Promise.all([loadMe(), loadFeatures()]); }),

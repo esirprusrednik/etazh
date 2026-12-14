@@ -799,6 +799,25 @@ function register(ctx) {
       .sort((a, b) => a.inDays - b.inDays);
   }
 
+  // Свои человека: и бывшая банда, и добавленные по ссылке
+  function matesOf(uid) {
+    const ids = new Set(ctx.circle ? ctx.circle(uid) : []);
+    myGangs(uid).forEach((g) => gangMembers(g.id).forEach((m) => ids.add(m.id)));
+    ids.delete(uid);
+    return [...ids];
+  }
+  // Дни рождения своих на две недели вперёд (и свой — чтобы видеть, что его покажут)
+  function myBirthdays(meId) {
+    return [meId, ...matesOf(meId)].map((id) => userRow(id)).filter((r) => r && r.nick)
+      .map((r) => ({ r, prof: readProfile(r.profile) }))
+      .filter(({ prof }) => prof.showBday && prof.bday)
+      .map(({ r, prof }) => ({ id: r.id, nick: r.nick, me: r.id === meId, look: lookOf(r), bday: prof.bday, inDays: bdayInDays(prof.bday) }))
+      .filter((b) => b.inDays !== null && b.inDays <= 14)
+      .map((b) => ({ ...b, gifted: b.inDays === 0 && !!q('SELECT 1 FROM gifts WHERE from_id = ? AND to_id = ? AND day = ?').get(meId, b.id, today()) }))
+      .sort((a, b) => a.inDays - b.inDays);
+  }
+  route('GET', '/api/my/birthdays', async (req) => ({ items: myBirthdays(requireUser(req).id) }));
+
   // ---------- Респект (раньше «спасибо») ----------
   // Кто кому и за что — видит только получатель (пуш и «Мои события»). Остальным видно одно число на карточке человека.
   // Получателю +2 зерна (до 6 в день). От накрутки: один респект одному человеку в день; ответный в тот же день зёрен не даёт.
@@ -848,8 +867,7 @@ function register(ctx) {
     const toId = Number(body.to);
     const to = userRow(toId);
     if (!to || toId === u.id) throw bad('Некому дарить.');
-    const shared = myGangs(u.id).some((g) => isMember(g.id, toId));
-    if (!shared) throw bad('Подарить можно только своим — тем, кто с тобой в банде.');
+    if (!matesOf(u.id).includes(toId)) throw bad('Подарить можно только своим.');
     const prof = readProfile(to.profile);
     if (!prof.showBday || bdayInDays(prof.bday) !== 0) throw bad('Подарок можно отправить только в день рождения.');
     if (q('SELECT 1 FROM gifts WHERE from_id = ? AND to_id = ? AND day = ?').get(u.id, toId, today())) throw bad(U.g(u.look, 'Ты уже поздравил.', 'Ты уже поздравила.'));
@@ -1204,17 +1222,18 @@ function register(ctx) {
     try {
       // Случайный кофе: понедельник с 10:00
       if (dow === 1 && now.hour >= 10) pairNow(false);
-      // Дни рождения: пуш банде в 10:00
+      // Дни рождения своих, в 10:00: накануне — «завтра», в сам день — «сегодня». Выключается в профиле (bdayRemind)
       if (now.hour >= 10 && now.hour < 19 && meta.get('bday_day') !== day) {
         meta.set('bday_day', day);
+        const wants = (id) => { const x = userRow(id); return !!x && readProfile(x.profile).bdayRemind !== false; };
         for (const r of q('SELECT id, nick, profile FROM users WHERE nick IS NOT NULL').all()) {
           const prof = readProfile(r.profile);
-          if (!prof.showBday || bdayInDays(prof.bday) !== 0) continue;
-          // Своим именинника: и из бывшей банды, и добавленным по ссылке
-          const mates = new Set(ctx.circle ? ctx.circle(r.id) : []);
-          myGangs(r.id).forEach((g) => gangMembers(g.id).forEach((m) => mates.add(m.id)));
-          mates.delete(r.id);
-          fireAndForget(notify([...mates], { title: 'День рождения у своих', body: `Сегодня день рождения у ${r.nick}! Поздравь и подари ${GIFT_BEANS} зёрен.`, url: '/', tag: `bday-${r.id}` }));
+          const n = prof.showBday ? bdayInDays(prof.bday) : null;
+          if (n !== 0 && n !== 1) continue;
+          const to = matesOf(r.id).filter(wants);
+          if (!to.length) continue;
+          if (n === 0) fireAndForget(notify(to, { title: 'День рождения у своих', body: `Сегодня день рождения у ${r.nick}! Поздравь и подари ${GIFT_BEANS} зёрен.`, url: '/#near', tag: `bday-${r.id}` }));
+          else fireAndForget(notify(to, { title: 'Завтра день рождения', body: `У ${r.nick} завтра день рождения. Есть время придумать поздравление.`, url: '/#near', tag: `bday-${r.id}` }));
         }
       }
       // Неделя банды: первый рабочий день недели, 9:30–12:00 — отпуска, больничные и дни рождения
@@ -1329,7 +1348,7 @@ function register(ctx) {
     return { total: list.length, left: list.filter((id) => !done.has(id)).length };
   }
   const activeToday = (uid) => counter(uid, 'last_active') >= Number(today().replace(/-/g, ''));
-  return { streak: (uid) => counter(uid, 'day_streak'), setQuestProviders: (p) => Object.assign(prov, p), respects, onEvent, cleanup, tick, pairNow, questSummary, myPair, activeToday, cellFor, gangTomorrow, weekNote, weekNoteText, weekCounts };
+  return { myBirthdays, streak: (uid) => counter(uid, 'day_streak'), setQuestProviders: (p) => Object.assign(prov, p), respects, onEvent, cleanup, tick, pairNow, questSummary, myPair, activeToday, cellFor, gangTomorrow, weekNote, weekNoteText, weekCounts };
 }
 
 module.exports = { register, ACH, QUESTS, eveText };

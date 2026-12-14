@@ -166,6 +166,18 @@ async function step(name, fn) {
     assert.ok(view.messages[0].callText, 'это зов, а не текст');
     assert.equal((await e.post('/api/my/call', { kind: 'where', to: 999999 })).status, 400, 'не свой — не адресат');
     assert.equal((await e.post('/api/my/call', { kind: 'coffee' })).status, 400, 'на кофе без отметки в офисе не зовут');
+    // Дни рождения своих — без банды: список, сводка, подарок, выключатель напоминаний
+    const td = (await e.get('/api/state')).json.today, ddmm = `${td.slice(8, 10)}.${td.slice(5, 7)}`;
+    await f.post('/api/me/profile', { profile: { bday: ddmm } });
+    const bd = (await e.get('/api/my/birthdays')).json.items;
+    assert.ok(bd.some((x) => x.id === f.id && x.inDays === 0 && !x.me), JSON.stringify(bd));
+    assert.ok((await e.get('/api/inbox')).json.items.some((x) => x.kind === 'bday' && x.title.includes('Сегодня день рождения')), 'в сводке — у кого сегодня день рождения');
+    const gift = await e.post('/api/gift', { to: f.id });
+    assert.ok(gift.status === 200 || /зёрен/.test(gift.json.error), 'своему без банды можно подарить: ' + JSON.stringify(gift.json));
+    assert.ok(!(await a.get('/api/my/birthdays')).json.items.some((x) => x.id === f.id) || (await a.get('/api/people')).json.items.some((x) => x.id === f.id), 'чужому день рождения не показываем');
+    await e.post('/api/me/profile', { profile: { bdayRemind: false } });
+    assert.equal((await e.get('/api/me')).json.user.profile.bdayRemind, false, 'напоминания выключаются');
+    await f.post('/api/me/profile', { profile: { bday: '' } });
     await e.post(`/api/crew/${f.id}/remove`);
   });
 

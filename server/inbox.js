@@ -49,6 +49,14 @@ function register(ctx) {
         if (bt.pending(uid)) out.push({ id: 'battery-week', kind: 'battery', icon: 'bolt', push: false, title: 'Батарейка недели', text: 'Пять вопросов, 30 секунд. Результат видишь только ты', go: { act: 'open', v: 'battery' } });
         for (const p of bt.needs(uid)) out.push({ id: `boost-${p.id}`, kind: 'boost', icon: 'bolt', push: false, title: `${p.nick} просит подзарядку`, text: 'Позови на кофе, пришли шоколадку или дай пять', go: { act: 'boost-open', id: p.id, nick: p.nick } });
       } }
+    // Дни рождения своих: сегодня — пока не поздравил, завтра — чтобы не проспать
+    if (features && features.myBirthdays) {
+      for (const b of features.myBirthdays(uid)) {
+        if (b.me) continue;
+        if (b.inDays === 0 && !b.gifted) out.push({ id: `bday-${b.id}-${day}`, kind: 'bday', icon: 'cake', push: false, title: `Сегодня день рождения у ${b.nick}`, text: 'Поздравь — подарок в одно нажатие', go: { act: 'tab', v: 'near' } });
+        else if (b.inDays === 1) out.push({ id: `bday-eve-${b.id}-${day}`, kind: 'bday', icon: 'cake', push: false, title: `Завтра день рождения у ${b.nick}`, go: { act: 'tab', v: 'near' } });
+      }
+    }
     // Блиц: не начат или не доигран
     const set = blitz && blitz.activeSet();
     if (set) {
