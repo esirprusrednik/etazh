@@ -3750,3 +3750,21 @@ button.poll.fold-row { flex-direction: row; align-items: center; gap: 10px; widt
 .b-stage.play .board::before, .b-stage.done .b-sea .board::before { display: none; }
 .b-stage.play .ship-spr.h, .b-stage.done .b-sea .ship-spr.h { transform: none; }
 .aim-layer .aim-row, .aim-layer .aim-col { display: block; }
+
+/* ===== Морской бой: туман войны =====
+   Над водами противника лежит туман: каждая клетка, куда ещё не стреляли, накрыта облачком. Выстрел его разгоняет —
+   клубы разлетаются (seafx), под ними вода и отметка. Облака заходят друг на друга и сливаются в пелену; сетка рисуется поверх,
+   так что целиться по клеткам так же удобно. После боя туман снят: видно, что осталось на плаву */
+.b-stage.play .board-wrap.opp .bc:not(.miss):not(.hit):not(.sunk)::before { content: ''; position: absolute; inset: -20%; pointer-events: none; border-radius: 50%; opacity: .86;
+  background: radial-gradient(circle at 32% 40%, #fff 0 27%, rgba(255,255,255,0) 30%), radial-gradient(circle at 66% 34%, #F3F9FF 0 30%, rgba(243,249,255,0) 33%),
+    radial-gradient(circle at 50% 66%, #E6F1FB 0 33%, rgba(230,241,251,0) 36%), radial-gradient(circle at 50% 50%, rgba(236,245,253,.96) 0 46%, rgba(236,245,253,0) 60%);
+  animation: fog-breathe 7s ease-in-out infinite; animation-delay: calc(var(--sea, 0s) - var(--fd, 0s)); }
+.b-stage.play .board-wrap.opp .bc:nth-child(3n)::before { transform: rotate(70deg); --fd: 2.1s; }
+.b-stage.play .board-wrap.opp .bc:nth-child(4n+1)::before { transform: rotate(160deg) scale(1.06); --fd: 4.3s; }
+.b-stage.play .board-wrap.opp .bc:nth-child(7n+2)::before { transform: rotate(250deg) scale(.96); --fd: 5.6s; }
+@keyframes fog-breathe { 0%, 100% { opacity: .9; } 50% { opacity: .74; } }
+/* прицел и подсказка видны сквозь туман: под пальцем он редеет */
+.b-stage.play .board-wrap.opp .bc.aim:hover::before, .b-stage.play .board-wrap.opp .bc.aim:active::before, .b-stage.play .board-wrap.opp .bc.hint::before { opacity: .3; animation: none; }
+body.calm .b-stage.play .board-wrap.opp .bc::before { animation: none; }
+/* туман не вылезает за край поля */
+.b-stage.play .board-wrap.opp .board { overflow: hidden; }

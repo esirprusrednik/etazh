@@ -149,6 +149,14 @@ function sheet(name) {
 const flip = (name, o) => { const img = sheet(name); if (img) add({ k: 'flip', img, ...o }); return !!img; };
 
 // ---------- эффекты ----------
+// Туман войны над клеткой расходится от выстрела: клубы разлетаются в стороны и тают
+function fogPuff(c) {
+  const s = c.s;
+  for (let i = 0; i < 9; i++) {
+    const a = (i / 9) * TAU + rnd(-0.3, 0.3), v = rnd(1.1, 2.3) * s;
+    puff('mist', { x: c.cx + Math.cos(a) * s * 0.2, y: c.cy + Math.sin(a) * s * 0.2, vx: Math.cos(a) * v, vy: Math.sin(a) * v * 0.8, drag: 2.8, r: rnd(0.4, 0.6) * s, grow: rnd(0.3, 0.6) * s, life: rnd(0.55, 0.9), a: 0.9 });
+  }
+}
 function splash(c) {
   const s = c.s;
   add({ k: 'glow', x: c.cx, y: c.cy, r: s * 0.9, life: 0.22, col: '200,230,255', a: 0.5 });
@@ -280,6 +288,7 @@ function impact(pre, x, y) {
   later(landed ? 0 : FLIGHT * 1000, () => {
     const c2 = cellAt(pre, x, y) || c;
     rock(c2, cls.contains('miss') ? 3 : 4.2);
+    if (mine) fogPuff(c2);
     if (cls.contains('miss')) { splash(c2); punch(); return; }
     if (cls.contains('sunk')) {
       const cells = shipCells(pre, x, y);
