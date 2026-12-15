@@ -255,6 +255,12 @@ const { b64url, fromB64url, moderationProblem, emailDomainAllowed } = require('.
       assert.ok(t.kind !== 'gang_msg' && !/банд/i.test(t.title + t.text), `день ${n}: ${t.title} — ${t.text}`);
       assert.ok(!/банд/i.test(taskOf(`2026-12-${n}`, false).text));
     }
+    // Дуэлей больше нет: ни одно задание с 16-го числа на них не ссылается
+    for (let n = 16; n <= 31; n++) for (const w of [true, false]) {
+      const t = taskOf(`2026-12-${n}`, w);
+      assert.ok(t.kind !== 'duel' && !/дуэл|крестики|кости/i.test(t.title + t.text), `день ${n}: ${t.title}`);
+    }
+    assert.equal(taskOf('2026-12-16', true).kind, 'play');
     assert.equal(taskOf('2026-12-19', false).kind, 'open');
     console.log('  ✓ адвент: с 11 декабря задания без банд, прежние дни не тронуты');
   }

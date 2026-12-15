@@ -11,7 +11,7 @@ const TYPES = [
   { id: 'voice', title: 'Душа компании', icon: 'chat', score: (c) => c.msgs + c.dms, text: 'Пишешь много и по делу (и не очень). С тобой переписка живая.' },
   { id: 'responder', title: 'На подхвате', icon: 'check', score: (c) => c.replies * 2, text: 'На зовы откликаешься быстро. Таких людей ценят: с тобой всё складывается.' },
   { id: 'kind', title: 'Щедрая душа', icon: 'hand', score: (c) => c.thanks_given * 5, text: 'Не жалеешь «спасибо». Это редкое качество, и люди его запоминают.' },
-  { id: 'player', title: 'Игрок', icon: 'game', score: (c) => (c.duels_started + c.battles) * 3 + c.blitz * 2 + c.quiz_any, text: 'Дуэли, морской бой, квизы — ты здесь ради азарта. Своим с тобой не скучно.' },
+  { id: 'player', title: 'Игрок', icon: 'game', score: (c) => (c.duels_started + c.battles) * 3 + c.blitz * 2 + c.quiz_any, text: 'Морской бой, блиц, квизы — ты здесь ради азарта. Своим с тобой не скучно.' },
   { id: 'memer', title: 'Мемолог', icon: 'image', score: (c) => c.memes * 4, text: 'Мем-открытки — твой язык. Иногда одна картинка лучше трёх сообщений.' },
   { id: 'regular', title: 'Человек-офис', icon: 'office', score: (c) => c.checkins * 1.5, text: 'Отмечаешься исправно — по тебе можно сверять, кто сегодня в офисе.' }
 ];
@@ -36,7 +36,7 @@ const BADGES = [
   { id: 'kind', title: 'Щедрая душа', icon: 'hand', desc: '10 сказанных «спасибо»', test: (m) => [m.c.thanks_given, 10] },
   { id: 'thanked', title: 'Есть за что благодарить', icon: 'star', desc: '10 полученных «спасибо»', test: (m) => [m.c.thanks_got, 10] },
   { id: 'connector', title: 'Связной', icon: 'swap', desc: 'На связи один на один с 8 людьми за два месяца', test: (m) => [m.tiesCount, 8] },
-  { id: 'player', title: 'Игрок', icon: 'game', desc: '15 игр: дуэли, морской бой, блиц', test: (m) => [m.c.duels_started + m.c.battles + m.c.blitz, 15] },
+  { id: 'player', title: 'Игрок', icon: 'game', desc: '15 игр: морской бой и блиц', test: (m) => [m.c.duels_started + m.c.battles + m.c.blitz, 15] },
   { id: 'memer', title: 'Мемолог', icon: 'image', desc: '10 мем-открыток', test: (m) => [m.c.memes, 10] },
   { id: 'regular', title: 'Человек-офис', icon: 'office', desc: '20 отметок в офисе', test: (m) => [m.c.checkins, 20] },
   { id: 'streak', title: 'Без пропусков', icon: 'flame', desc: 'Серия 10 рабочих дней подряд', test: (m) => [m.c.day_streak, 10] },
@@ -154,7 +154,7 @@ function register(ctx) {
     const enough = scored[0].s >= 15;
     const quiet = c.active_days >= 10 && c.msgs + c.dms + c.calls < c.active_days;
     const main = quiet ? { id: 'watcher', title: 'Тихий наблюдатель', icon: 'help', text: 'Читаешь больше, чем пишешь. Свои тебя видят — напиши разок, удивишь.' }
-      : enough ? scored[0] : { id: 'new', title: 'Только начинаешь', icon: 'star', text: 'Стиль ещё складывается. Позови кого-нибудь на кофе, скажи спасибо, сыграй дуэль — через пару недель тут будет портрет.' };
+      : enough ? scored[0] : { id: 'new', title: 'Только начинаешь', icon: 'star', text: 'Стиль ещё складывается. Позови кого-нибудь на кофе, скажи спасибо, сыграй в морской бой — через пару недель тут будет портрет.' };
     const traits = (enough ? scored.slice(1).filter((t) => t.s >= 10).slice(0, 2).map((t) => t.title) : []);
     if (c.day_streak >= 5) traits.push(`Серия ${c.day_streak} дн.`);
     if (c.thanks_got >= 5) traits.push('Тебя благодарят');

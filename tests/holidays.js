@@ -196,6 +196,23 @@ function startServer(day, dir0) {
     });
   } finally { s1.stop(); if (s1b) s1b.stop(); }
 
+  // 16 декабря 2026, среда: дуэлей больше нет, задание дня — любая игра
+  const s16 = startServer('2026-12-16');
+  try {
+    await s16.ready;
+    const A = await new s16.Client().login('h16@mts.ru', 'ёлка_игра');
+    await step('адвент 16 декабря: вместо дуэли — выстрел в задаче дня', async () => {
+      const v = (await A.get('/api/advent')).json;
+      assert.equal(v.today.kind, 'play');
+      assert.ok(!/дуэл/i.test(v.today.title + v.today.text), v.today.text);
+      assert.equal(v.today.ready, false);
+      assert.equal((await A.post('/api/advent/open')).status, 400);
+      assert.equal((await A.post('/api/sea-daily/shoot', { x: 0, y: 0 })).status, 200);
+      assert.equal((await A.get('/api/advent')).json.today.ready, true);
+      assert.equal((await A.post('/api/advent/open')).status, 200);
+    });
+  } finally { s16.stop(); }
+
   // 19 декабря 2026, суббота: Новый год идёт, задание выходного — просто открыть окошко
   const s2 = startServer('2026-12-19');
   try {

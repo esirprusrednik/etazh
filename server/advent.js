@@ -2,6 +2,7 @@
 // Открыть можно только сегодняшнее окошко; задание проверяется по тому, что человек уже сделал в приложении сегодня.
 // В рабочие дни задания про офис и своих, в выходные и праздники — только лёгкие, без офиса.
 // С 11 декабря 2026 задания другие (WORK2): банд и общего чата больше нет. Открытые раньше окошки остаются как были.
+// С 16 декабря вместо дуэли (их убрали) — задание «Выстрел»: любая игра за день.
 // За окошко +2 зерна; за 20 окошек — ёлочная гирлянда для аватара.
 
 const GOAL = 20;
@@ -38,7 +39,7 @@ const WORK2 = [
   { kind: 'ahead', title: 'Что впереди', text: 'Ответь на событие или проголосуй в опросе. Нет ни того ни другого — заведи своё.' },
   { kind: 'checkin', title: 'Отметься', text: 'Отметься в офисе или поставь «из дома».' },
   { kind: 'call', title: 'Позови своих', text: 'Позови своих на кофе или обед — плиткой на главном экране.' },
-  { kind: 'duel', title: 'Дуэль', text: 'Сыграй дуэль — камень-ножницы-бумагу, кости или крестики-нолики.' },
+  { kind: 'play', title: 'Выстрел', text: 'Сыграй в задачу дня: хватит одного выстрела. Блиц и морской бой с человеком тоже считаются.' },
   { kind: 'ny_look', title: 'Новогодний образ', text: 'Надень новогоднее: шапку Деда Мороза, кокошник, ушанку, новогодний свитер или гирлянду.' },
   { kind: 'meme', title: 'Открытка', text: 'Отправь кому-нибудь из своих мем-открытку.' }
 ];
@@ -54,7 +55,7 @@ const REST = [
   { kind: 'ny_look', title: 'Новогодний образ', text: 'Надень новогоднее: шапку Деда Мороза, кокошник, ушанку, новогодний свитер или гирлянду.' },
   { kind: 'meme', title: 'Открытка', text: 'Отправь кому-нибудь из своих мем-открытку — можно праздничную.' },
   { kind: 'open', title: 'Окошко с сюрпризом', text: '' },
-  { kind: 'duel', title: 'Дуэль', text: 'Сыграй дуэль с кем-нибудь — хоть из дома.' }
+  { kind: 'play', title: 'Выстрел', text: 'Сыграй в задачу дня: хватит одного выстрела. Блиц и морской бой с человеком тоже считаются.' }
 ];
 
 function register(ctx) {
@@ -87,6 +88,11 @@ function register(ctx) {
         || one('SELECT 1 FROM gang_events WHERE user_id = ? AND at >= ?', uid, ds) || one('SELECT 1 FROM polls WHERE user_id = ? AND at >= ?', uid, ds);
       case 'meme': return one("SELECT 1 FROM dms WHERE from_id = ? AND type = 'meme' AND at >= ?", uid, ds) || one("SELECT 1 FROM messages WHERE user_id = ? AND type = 'meme' AND at >= ?", uid, ds);
       case 'duel': return one('SELECT 1 FROM duels WHERE (a = ? OR b = ?) AND updated_at >= ?', uid, uid, ds);
+      // Дуэлей в приложении больше нет: считается любая игра за сегодня — выстрел в задаче дня, блиц, морской бой
+      case 'play': return one('SELECT 1 FROM sea_daily WHERE user_id = ? AND day = ? AND n > 0', uid, day)
+        || one('SELECT 1 FROM blitz_runs WHERE user_id = ? AND (started_at >= ? OR finished_at >= ?)', uid, ds, ds)
+        || one('SELECT 1 FROM battles WHERE (a = ? OR b = ?) AND updated_at >= ?', uid, uid, ds)
+        || one('SELECT 1 FROM bot_games WHERE user_id = ? AND updated_at >= ?', uid, ds);
       case 'ny_look': {
         const r = q('SELECT look FROM users WHERE id = ?').get(uid);
         const look = JSON.parse((r && r.look) || '{}');
